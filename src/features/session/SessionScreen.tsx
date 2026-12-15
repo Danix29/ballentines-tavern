@@ -1,0 +1,188 @@
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { combineAdvantage, formatFormula, type RollOutcome } from '@/core/rules/d20';
+import { getEngine } from '@/core/rules/engine';
+import { TRAIT_LABEL, type Character, type RollRecord, type TraitKey } from '@/core/schemas/state';
+import type { RollPlan } from '@/features/dice3d/RollOverlay';
+import { generateImage, scenePrompt } from '@/features/media/portrait';
+import { useSession } from '@/store/session';
+import { useRuntime, keyRing } from '@/store/runtime';
+import { useSettings } from '@/store/settings';
+import { Screen } from '@/ui/kit';
+import { ChatLog } from './ChatLog';
+import { Composer } from './Composer';
+import { RoundBar } from './RoundBar';
+import { SidePanel } from './panels';
+import { RoomShare } from '@/features/multiplayer/RoomShare';
+import { collectPendingInput, triggerDirector } from './turnService';
+import { useAutoDirector } from './useAutoDirector';
+
+// Three.js + cannon-es se cargan bajo demanda (chunk aparte): arranque más ligero y OTA más pequeño.
+const RollOverlay = lazy(() => import('@/features/dice3d/RollOverlay').then((m) => ({ default: m.RollOverlay })));
+const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
+
+export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; onOpenSettings: () => void }) {
+  const { snap, backend, busy, error, activeCharacterId, setActive } = useSession();
+  const nickname = useSettings((s) => s.nickname) || 'Viajero';
+  const [tab, setTab] = useState<'ic' | 'ooc'>('ic');
+  const [panel, setPanel] = useState(false);
+  const [dice, setDice] = useState(false);
+  const [rollPlan, setRollPlan] = useState<{ plan: RollPlan; ch: Character; trait: TraitKey; reason: string } | null>(null);
+  const [whisperPrivate, setWhisperPrivate] = useState(false);
+  const [prefill, setPrefill] = useState('');
+  const [passIdx, setPassIdx] = useState(0);
+  const [privacy, setPrivacy] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [sceneImg, setSceneImg] = useState<string | null>(null);
+  const lastTyping = useRef(0);
+  const me = useMemo(() => ({ id: backend?.myId ?? '', name: nickname }), [backend?.myId, nickname]);
+  useAutoDirector(me);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1500);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => void backend?.announceKey(keyRing.hasAny()), [backend]);
+
+  const messages = useMemo(() => snap?.messages ?? [], [snap?.messages]);
+  const pendingRoll = useMemo(() => {
+    const last = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public' && m.kind === 'msg');
+    if (!last?.meta?.rollRequest) return null;
+    return messages.some((m) => m.kind === 'roll' && m.createdAt > last.createdAt) ? null : last.meta.rollRequest;
+  }, [messages]);
+
+  if (!snap || !backend) return null;
+  const mode = snap.mode;
+  const remote = backend.kind === 'remote';
+  const meInfo = snap.players.find((p) => p.id === backend.myId);
+  const spectator = meInfo?.role === 'spectator';
+  const isPass = mode === 'passplay';
+  const mine = remote ? snap.characters.filter((c) => c.ownerId === backend.myId) : snap.characters;
+  const active = isPass ? snap.characters[passIdx] : (snap.characters.find((c) => c.id === activeCharacterId) ?? mine[0]);
+  const authorName = active?.name ?? nickname;
+  const typing = snap.players.filter((p) => p.id !== backend.myId && p.typingUntil > now).map((p) => p.nickname);
+  const room = snap.room;
+  const allFailed = !!room && room.turnState === 'awaiting_ai' && !room.lockHolder && room.failedPlayers.length > 0 && snap.players.filter((p) => p.hasKey).every((p) => room.failedPlayers.includes(p.id));
+
+  const post = (text: string, channel: 'ic' | 'ooc', visibility: 'public' | 'private' = 'public') =>
+    backend.postMessage({ campaignId: snap.campaignId, channel, role: 'player', kind: 'msg', authorId: backend.myId, authorName: channel === 'ic' ? authorName : nickname, text, visibility, recipientId: null, chapter: snap.config.chapter });
+
+  const sendIC = async (text: string) => {
+    try {
+      if (mode === 'asincrono') {
+        await backend.submitAction(text, authorName);
+        await post(text, 'ic');
+        return;
+      }
+      await post(text, 'ic');
+      if (remote) return void (await backend.requestTurn());
+      if (isPass) {
+        if (passIdx < snap.characters.length - 1) setPassIdx(passIdx + 1);
+        else { setPassIdx(0); void triggerDirector(me, { activeCharacterName: snap.characters[0]?.name }); }
+        setPrivacy(true);
+        return;
+      }
+      void triggerDirector(me);
+    } catch (e) {
+      useSession.getState().setBusy(false, (e as Error).message);
+    }
+  };
+
+  const sendOOC = async (text: string) => {
+    if (whisperPrivate) {
+      await post(text, 'ooc', 'private');
+      void triggerDirector(me, { whisper: { id: backend.myId, name: nickname, text }, actions: [] });
+    } else await post(text, 'ooc');
+  };
+
+  const startRoll = () => {
+    if (!pendingRoll) return;
+    const ch = snap.characters.find((c) => c.name.toLowerCase() === (pendingRoll.character ?? '').toLowerCase()) ?? active;
+    if (!ch) return;
+    const engine = getEngine(snap.config.ruleSystem);
+    const trait = pendingRoll.trait as TraitKey;
+    const adv = combineAdvantage([pendingRoll.advantage, engine.advantageFor(ch, trait, pendingRoll.reason)]);
+    setRollPlan({ ch, trait, reason: pendingRoll.reason, plan: { label: `${ch.name} · ${TRAIT_LABEL[trait]}`, modifier: engine.modifierFor(ch, trait), advantage: adv, difficulty: pendingRoll.difficulty, reason: pendingRoll.reason } });
+  };
+
+  const onRollDone = async (o: RollOutcome | null) => {
+    const rp = rollPlan;
+    setRollPlan(null);
+    if (!o || !rp) return;
+    const rec: RollRecord = { id: crypto.randomUUID(), campaignId: snap.campaignId, playerId: backend.myId, playerName: rp.ch.name, formula: formatFormula(o.modifier, o.advantage), trait: rp.trait, reason: rp.reason, dice: o.dice, kept: o.kept, modifier: o.modifier, total: o.total, degree: o.degree, advantage: o.advantage, createdAt: Date.now() };
+    await backend.recordRoll(rec);
+    const label = { pifia: 'PIFIA', fallo: 'Fallo', exito_coste: 'Éxito con coste', exito: 'Éxito', critico: 'CRÍTICO' }[o.degree];
+    await backend.postMessage({ campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'roll', authorId: backend.myId, authorName: rp.ch.name, text: `🎲 ${rp.ch.name} — ${TRAIT_LABEL[rp.trait]}: [${o.dice.join(', ')}] ${o.modifier >= 0 ? '+' : ''}${o.modifier} = ${o.total} · ${label} (${rp.reason})`, visibility: 'public', recipientId: null, chapter: snap.config.chapter });
+    if (remote) await backend.requestTurn();
+    else void triggerDirector(me, { activeCharacterName: rp.ch.name });
+  };
+
+  const illustrate = async () => {
+    const last = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public');
+    if (!last) return;
+    try {
+      setSceneImg(await generateImage(`scene:${last.id}`, scenePrompt(last.text)));
+    } catch (e) {
+      useSession.getState().setBusy(false, (e as Error).message);
+    }
+  };
+
+  const visible = messages.filter((m) => (tab === 'ic' ? m.channel === 'ic' && m.kind !== 'summary' : m.channel === 'ooc'));
+  const canRoll = pendingRoll && !spectator && (!remote || snap.characters.some((c) => c.ownerId === backend.myId));
+  const tokens = useRuntime.getState();
+
+  if (dice) return <Suspense fallback={null}><FreeRoller onBack={() => setDice(false)} /></Suspense>;
+
+  return (
+    <div className="relative h-full">
+      <Screen
+        title={`${snap.config.title} · Cap. ${snap.config.chapter}`}
+        onBack={onExit}
+        right={<><button className="btn !px-3 !py-1.5" onClick={() => setPanel(true)} aria-label="Panel">☰</button><button className="btn !px-3 !py-1.5" onClick={onOpenSettings} aria-label="Ajustes">⚙</button></>}
+      >
+        <div className="-m-4 flex h-[calc(100%+2rem)] flex-col">
+          {room && <div className="border-b border-line px-3 py-1 text-xs text-mute">Sala <b className="text-fg">{room.code}</b> · {room.pace === 'directo' ? 'En directo' : 'Asíncrono'} · {snap.players.length} jugadores</div>}
+          {room?.pace === 'asincrono' && !spectator && <RoundBar room={room} players={snap.players} actions={snap.actions} meId={backend.myId} onAdvance={(f) => void backend.advanceRound(f)} />}
+          <div className="flex gap-2 border-b border-line px-3 py-2">
+            {(['ic', 'ooc'] as const).map((t) => <button key={t} className={`chip ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t === 'ic' ? 'En personaje' : 'Mesa (OOC)'}</button>)}
+            {tab === 'ic' && snap.config.chapter > 0 && <button className="chip ml-auto" onClick={() => void illustrate()}>🖼 Ilustrar escena</button>}
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">
+            {sceneImg && <img src={sceneImg} alt="Escena" className="mb-3 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
+            <ChatLog messages={visible} meId={backend.myId} onPickAction={(a) => setPrefill(a)} />
+            {(busy || (room?.turnState === 'awaiting_ai' && !allFailed)) && <p className="mt-3 animate-pulse text-center text-sm text-mute">🎭 El Director está escribiendo…</p>}
+            {typing.length > 0 && <p className="mt-2 text-xs text-mute">{typing.join(', ')} escribiendo…</p>}
+            {(error || allFailed) && (
+              <div className="card mt-3 border-danger text-sm">
+                <p className="text-danger">{allFailed ? `Nadie puede responder (${room?.lastError ?? 'cuota agotada'}).` : error}</p>
+                <button className="btn mt-2" onClick={() => void (remote ? backend.requestTurn() : triggerDirector(me, collectPendingInput(snap)))}>Reintentar</button>
+              </div>
+            )}
+            {!keyRing.hasAny() && !spectator && <p className="card mt-3 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
+          </div>
+          {canRoll && <button className="btn-primary mx-3 mb-2" onClick={startRoll}>🎲 Tirar {TRAIT_LABEL[pendingRoll.trait as TraitKey]} — {pendingRoll.reason}</button>}
+          {spectator ? (
+            <p className="border-t border-line p-3 text-center text-sm text-mute">Modo espectador (solo lectura)</p>
+          ) : tab === 'ic' ? (
+            <Composer prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(''); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} onDice={() => setDice(true)} />
+          ) : (
+            <>
+              {remote && <button className="mx-3 mb-1 text-left text-xs text-mute" onClick={() => setWhisperPrivate(!whisperPrivate)}>{whisperPrivate ? '🔒 Susurro privado al Director (solo tú lo ves)' : '📢 Nota a la mesa y al Director'} — tocar para cambiar</button>}
+              {!remote && <p className="mx-3 mb-1 text-xs text-mute">Susurro al Director: ajusta ritmo o corrige detalles sin romper la inmersión.</p>}
+              <Composer placeholder="Susurra al Director…" disabled={busy} onSend={(t) => void sendOOC(t)} />
+            </>
+          )}
+          <p className="px-3 pb-1 text-[10px] text-mute">Contexto ≈ {tokens.tokensIn + tokens.tokensOut} tokens usados · {tokens.calls} llamadas</p>
+        </div>
+      </Screen>
+      {privacy && (
+        <button className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-bg text-center" onClick={() => setPrivacy(false)}>
+          <p className="text-sm text-mute">Pantalla de privacidad</p>
+          <p className="my-3 text-3xl font-semibold">Pasa el móvil a {snap.characters[passIdx]?.name}</p>
+          <p className="text-sm text-mute">Toca cuando esté listo</p>
+        </button>
+      )}
+      {panel && <SidePanel onClose={() => setPanel(false)} ch={active} clocks={snap.clocks} entities={snap.entities} rolls={snap.rolls} players={snap.players} meId={backend.myId} extra={<>{mine.length > 1 && !isPass && <div className="mt-3">{mine.map((c) => <button key={c.id} className="chip mr-1" onClick={() => setActive(c.id)}>{c.name}</button>)}</div>}{room && <RoomShare code={room.code} />}</>} />}
+      {rollPlan && <Suspense fallback={null}><RollOverlay plan={rollPlan.plan} onClose={(o) => void onRollDone(o)} /></Suspense>}
+    </div>
+  );
+}
