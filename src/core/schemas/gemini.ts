@@ -61,3 +61,7 @@ export function extractJson(raw: string): unknown {
   if (start < 0 || end <= start) throw new Error('No se encontró un objeto JSON');
   return JSON.parse(body.slice(start, end + 1));
 }
+
+/** Acertijo extra generado bajo demanda (modelo rápido). */
+export const ExtraRiddleResult = z.object({ riddle: z.string().min(10), answer: z.string().min(1), hint: z.string().default('') });
+export type ExtraRiddleResult = z.infer<typeof ExtraRiddleResult>;

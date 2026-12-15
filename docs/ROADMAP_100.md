@@ -30,7 +30,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 16 | Progresión por hitos | `BASE_LISTA` | campo milestones |
 | 17 | Diario en primera persona por capítulo | `PENDIENTE` |  |
 | 18 | Reputación y rumores por facción | `PENDIENTE` |  |
-| 19 | Títulos y apodos dinámicos | `BASE_LISTA` | campo titles visible en ficha |
+| 19 | Títulos y apodos dinámicos | `IMPLEMENTADO` | se desbloquean al sacar un crítico o cerrar un capítulo; se ven en Crónicas |
 | 20 | Línea evolutiva del personaje | `PENDIENTE` |  |
 
 ## C. Mecánicas narrativas
@@ -46,13 +46,13 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 27 | Escenas de hoguera con preguntas guiadas | `PENDIENTE` |  |
 | 28 | Hilos sueltos y promesas | `BASE_LISTA` | tipo de entidad "hilo" + instrucción en el prompt |
 | 29 | Downtime entre capítulos | `PENDIENTE` |  |
-| 30 | Puntos de Determinación/Destino | `BASE_LISTA` | campo determination; sin gasto aún |
+| 30 | Puntos de Determinación/Destino | `IMPLEMENTADO` | Puntos de Destino: se ganan con el acertijo diario y se gastan para tener Ventaja en una tirada |
 
 ## D. Motor Gemini e imágenes
 
 | # | Funcionalidad | Estado | Notas |
 |---|---|---|---|
-| 31 | Modelo por tarea (rápido/avanzado) | `IMPLEMENTADO` |  |
+| 31 | Modelo por tarea (rápido/avanzado) | `IMPLEMENTADO` | por defecto gemini-4-hydrogen y gemini-3.5-flash-lite; presets + modelo personalizado; migración automática de gemini-2.5 |
 | 32 | Memoria jerárquica en 3 capas | `IMPLEMENTADO` | core/memory |
 | 33 | Extracción automática de entidades | `IMPLEMENTADO` | en resúmenes y por turno |
 | 34 | Contratos JSON Zod + reparación | `IMPLEMENTADO` |  |
@@ -61,7 +61,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 37 | Control de longitud de narración | `IMPLEMENTADO` | densidad literaria pendiente |
 | 38 | Gestor de múltiples API Keys con rotación | `IMPLEMENTADO` |  |
 | 39 | Monitor de tokens y ventana de contexto | `BASE_LISTA` | contador acumulado; falta ventana activa |
-| 40 | Retratos/escenas bajo demanda con caché | `IMPLEMENTADO` | WebP/JPEG ≤384 px en IndexedDB |
+| 40 | Retratos/escenas bajo demanda con caché | `IMPLEMENTADO` | desactivado por defecto; retratos de arquetipo locales incluidos |
 
 ## E. Dados 3D
 
@@ -70,7 +70,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 41 | Física d4–d100 con cara superior | `IMPLEMENTADO` | validado en headless (tests/physics) |
 | 42 | Ventaja/desventaja 2d20 destacando el ganador | `IMPLEMENTADO` |  |
 | 43 | Lanzamiento por acelerómetro o arrastre | `IMPLEMENTADO` | agitado sin probar en dispositivo real |
-| 44 | Sets visuales de dados | `IMPLEMENTADO` | 6 sets |
+| 44 | Sets visuales de dados | `IMPLEMENTADO` | 6 sets: 3 básicos y 3 que se desbloquean jugando |
 | 45 | Bandejas configurables | `IMPLEMENTADO` | 4 bandejas |
 | 46 | Modificadores desde la ficha y fórmulas | `IMPLEMENTADO` |  |
 | 47 | Háptica sincronizada | `IMPLEMENTADO` |  |
@@ -100,7 +100,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 61 | AMOLED Puro por defecto | `IMPLEMENTADO` | #000000 |
 | 62 | Colección de 6 temas | `IMPLEMENTADO` |  |
 | 63 | Editor de tema personalizado | `BASE_LISTA` | acento y contraste; faltan bordes |
-| 64 | Lectura inmersiva a pantalla completa | `PENDIENTE` |  |
+| 64 | Lectura inmersiva a pantalla completa | `BASE_LISTA` | Modo Novela (página editorial continua) y Modo Tarjetas; falta pantalla completa a un toque |
 | 65 | Tipografía ajustable | `BASE_LISTA` | tamaño e interlineado; falta ancho de columna |
 | 66 | Fuente para dislexia y alto contraste | `BASE_LISTA` | sin empaquetar OpenDyslexic (usa fuente del sistema) |
 | 67 | Ergonomía a una mano | `BASE_LISTA` | compositor y dados abajo |
@@ -112,7 +112,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 
 | # | Funcionalidad | Estado | Notas |
 |---|---|---|---|
-| 71 | Paisajes sonoros | `PENDIENTE` |  |
+| 71 | Paisajes sonoros | `IMPLEMENTADO` | reproductor ambiental sintetizado: lluvia, chimenea, bosque nocturno y tensión |
 | 72 | Efectos de sonido sutiles | `IMPLEMENTADO` | sintetizados, desactivables |
 | 73 | Lectura en voz alta | `IMPLEMENTADO` | speechSynthesis con tono distinto en diálogos |
 | 74 | Dictado por voz | `BASE_LISTA` | depende de SpeechRecognition del WebView |
@@ -120,7 +120,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 76 | Mapa narrativo de nodos | `PENDIENTE` |  |
 | 77 | Línea temporal visual | `PENDIENTE` |  |
 | 78 | Reloj interno del mundo | `PENDIENTE` |  |
-| 79 | Momentos memorables | `PENDIENTE` |  |
+| 79 | Momentos memorables | `IMPLEMENTADO` | marcador en la partida y archivo en Crónicas |
 | 80 | Exportador de crónica | `PENDIENTE` |  |
 
 ## I. Persistencia y comunidad
@@ -135,7 +135,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 86 | Motor de reglas extensible | `BASE_LISTA` | interfaz RulesEngine |
 | 87 | Notificaciones de turno | `PENDIENTE` |  |
 | 88 | Salón de la Fama | `PENDIENTE` |  |
-| 89 | Estadísticas del jugador | `PENDIENTE` |  |
+| 89 | Estadísticas del jugador | `IMPLEMENTADO` | críticos, pifias, capítulos y tendencia moral en Crónicas; rango de taberna |
 | 90 | Gestor de caché y limpiador | `IMPLEMENTADO` |  |
 
 ## J. OTA, GitHub y auditoría
@@ -153,4 +153,4 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 99 | Workflows GitHub Actions | `IMPLEMENTADO` | ci, ota-release, android-apk |
 | 100 | Exportador de reporte técnico | `IMPLEMENTADO` |  |
 
-**Resumen:** 55 IMPLEMENTADO · 20 BASE_LISTA · 25 PENDIENTE (total 100).
+**Resumen:** 60 IMPLEMENTADO · 19 BASE_LISTA · 21 PENDIENTE (total 100).

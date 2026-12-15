@@ -6,6 +6,7 @@ import { beep } from '@/services/audio';
 import { useRuntime } from '@/store/runtime';
 import { log } from '@/core/logger';
 import { useSettings } from '@/store/settings';
+import { useProfile } from '@/store/profile';
 import type { DiceSetId, TrayId } from './sets';
 
 interface Props {
@@ -19,7 +20,11 @@ interface Props {
 }
 
 /** Canvas WebGL con ciclo de vida completo: crea el tablero al montar y lo libera al desmontar. */
-export function DiceStage({ onBoard, onThrow, onError, setId = 'obsidiana', trayId = 'terciopelo' }: Props) {
+export function DiceStage({ onBoard, onThrow, onError, setId: setProp, trayId: trayProp }: Props) {
+  const equipped = useProfile((s) => s.equippedSet);
+  const equippedTray = useProfile((s) => s.tray);
+  const setId = setProp ?? equipped;
+  const trayId = trayProp ?? equippedTray;
   const ref = useRef<HTMLDivElement>(null);
   const boardRef = useRef<DiceBoard | null>(null);
   const throwRef = useRef(onThrow);
@@ -71,7 +76,9 @@ export function DiceStage({ onBoard, onThrow, onError, setId = 'obsidiana', tray
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setId, trayId]);
 
-  useEffect(() => boardRef.current?.setFpsCap(powerSave ? 30 : 60), [powerSave]);
+  useEffect(() => {
+    boardRef.current?.setFpsCap(powerSave ? 30 : 60);
+  }, [powerSave]);
 
   const start = useRef<{ y: number; t: number } | null>(null);
   return (

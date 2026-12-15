@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TRAITS, TRAIT_LABEL, type Character, type Clock, type RollRecord, type WorldEntity } from '@/core/schemas/state';
 import { DEGREE_LABEL } from '@/core/rules/d20';
 import { Meter, Modal } from '@/ui/kit';
+import { IconClock, IconFlame, IconKey, IconLock } from '@/ui/icons';
 import { PortraitButton } from '@/features/media/PortraitButton';
 import type { PlayerInfo } from './backend';
 
@@ -22,8 +23,8 @@ export function Compass({ x, y }: { x: number; y: number }) {
 export function ClockView({ c }: { c: Clock }) {
   return (
     <div className="mb-3">
-      <div className="mb-1 flex justify-between text-sm">
-        <span>{c.name}</span>
+      <div className="mb-1 flex items-center justify-between text-sm">
+        <span className="flex items-center gap-2"><IconClock segments={c.segments} filled={c.filled} size={22} className={c.kind === 'peligro' ? 'text-danger' : 'text-good'} />{c.name}</span>
         <span className="text-xs text-mute">{c.kind}</span>
       </div>
       <div className="flex gap-1">
@@ -55,9 +56,9 @@ export function SheetView({ ch }: { ch: Character }) {
         ))}
       </div>
       <Meter value={ch.stress} label="Estrés" color={ch.stress >= 8 ? 'bg-danger' : 'bg-accent'} />
-      <p className="mb-3 mt-1 text-xs text-mute">Determinación: {'●'.repeat(ch.determination)}{'○'.repeat(Math.max(0, 5 - ch.determination))}{ch.stress >= 8 ? ' · ⚠ En crisis' : ch.stress === 0 ? ' · Lucidez' : ''}</p>
+      <p className="mb-3 mt-1 flex items-center gap-1 text-xs text-mute">Determinación {Array.from({ length: 5 }, (_, i) => <IconFlame key={i} size={14} className={i < ch.determination ? 'text-world' : 'opacity-30'} />)}{ch.stress >= 8 ? <span className="ml-2 text-danger">En crisis</span> : ch.stress === 0 ? <span className="ml-2">Lucidez</span> : null}</p>
       {ch.quirks.map((q) => (
-        <p key={q.id} className="mb-1 text-sm"><span className={q.kind === 'virtud' ? 'text-good' : 'text-danger'}>{q.kind === 'virtud' ? '▲' : '▼'}</span> <b>{q.name}</b> <span className="text-mute">— {q.description}</span></p>
+        <p key={q.id} className="mb-1 text-sm"><span className={`mr-1 text-[10px] uppercase tracking-[0.14em] ${q.kind === 'virtud' ? 'text-good' : 'text-danger'}`}>{q.kind}</span><b className="font-medium">{q.name}</b> <span className="text-mute">— {q.description}</span></p>
       ))}
       <h4 className="label mt-4">Brújula moral</h4>
       <Compass x={ch.compass.x} y={ch.compass.y} />
@@ -72,7 +73,7 @@ export function SheetView({ ch }: { ch: Character }) {
         </div>
       ))}
       {ch.backstory && <><h4 className="label mt-4">Trasfondo</h4><p className="narr !text-sm">{ch.backstory}</p></>}
-      {ch.secret && <><h4 className="label mt-4">🔒 Secreto (solo tú)</h4><p className="narr !text-sm">{ch.secret}</p></>}
+      {ch.secret && <><h4 className="label mt-4 flex items-center gap-1.5"><IconLock size={12} />Secreto (solo tú)</h4><p className="narr !text-sm">{ch.secret}</p></>}
       {ch.scars.length > 0 && <><h4 className="label mt-4">Cicatrices</h4>{ch.scars.map((s) => <p key={s} className="text-sm">• {s}</p>)}</>}
     </div>
   );
@@ -103,7 +104,7 @@ export function PlayersView({ players, meId }: { players: PlayerInfo[]; meId: st
     <>
       {players.map((p) => (
         <p key={p.id} className="mb-1 text-sm">
-          {p.nickname}{p.id === meId ? ' (tú)' : ''} <span className="chip ml-1">{p.role}</span> {p.hasKey ? '🔑' : <span className="text-xs text-mute">sin clave</span>}
+          {p.nickname}{p.id === meId ? ' (tú)' : ''} <span className="chip ml-1">{p.role}</span> {p.hasKey ? <IconKey size={14} className="inline text-world" /> : <span className="text-xs text-mute">sin clave</span>}
         </p>
       ))}
     </>

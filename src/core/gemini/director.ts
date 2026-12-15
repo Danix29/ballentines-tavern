@@ -3,11 +3,19 @@ import type { KeyRing } from './keys';
 import { GeminiTurn, SummaryResult, extractJson } from '../schemas/gemini';
 import type { z } from 'zod';
 import { log } from '../logger';
+import { FALLBACK_SUGGESTION } from '../models';
 
 export class QuotaExhaustedError extends Error {
   constructor() {
-    super('Todas las API Keys locales han agotado su cuota');
+    super(`Todas las API Keys han agotado su cuota con este modelo. Espera un poco o prueba ${FALLBACK_SUGGESTION} en Ajustes.`);
     this.name = 'QuotaExhaustedError';
+  }
+}
+/** El modelo configurado no existe o ya no está disponible (404). Rotar claves no ayuda. */
+export class ModelUnavailableError extends Error {
+  constructor(readonly model: string) {
+    super(`El modelo «${model}» no está disponible. Prueba ${FALLBACK_SUGGESTION} en Ajustes.`);
+    this.name = 'ModelUnavailableError';
   }
 }
 export class NoKeysError extends Error {
@@ -43,6 +51,7 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
         deps.ring.markExhausted(key.id);
         continue;
       }
+      if (kind === 'notfound') throw new ModelUnavailableError(req.model);
       if (kind === 'auth') {
         deps.ring.markExhausted(key.id, 10 * 60_000);
         continue;

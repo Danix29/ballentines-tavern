@@ -7,6 +7,8 @@ import { pickTextFile, saveAndShare } from '@/services/storage/files';
 import { useSettings } from '@/store/settings';
 import { Field, Screen, Toggle } from '@/ui/kit';
 import { AccountSection } from './AccountSection';
+import { ModelSelect } from './ModelSelect';
+import { IMAGE_PRESETS, TEXT_PRESETS } from '@/core/models';
 import { KeysSection } from './KeysSection';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
@@ -35,6 +37,10 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             ))}
           </div>
           {s.theme === 'custom' && <Field label="Color de acento"><input type="color" value={s.customAccent} onChange={(e) => s.set({ customAccent: e.target.value })} className="h-10 w-full" /></Field>}
+          <span className="label">Lectura de la partida</span>
+          <div className="mb-3 flex gap-2">
+            {(['novela', 'tarjetas'] as const).map((m) => <button key={m} className={`chip flex-1 py-2 text-center ${s.readMode === m ? 'chip-on' : ''}`} onClick={() => s.set({ readMode: m })}>{m === 'novela' ? 'Modo Novela' : 'Modo Tarjetas'}</button>)}
+          </div>
           <Toggle label="Alto contraste" value={s.highContrast} onChange={(v) => s.set({ highContrast: v })} />
           <Toggle label="Fuente para dislexia" value={s.dyslexiaFont} onChange={(v) => s.set({ dyslexiaFont: v })} />
           <Field label={`Tamaño de letra: ${s.fontSize}px`}><input type="range" min={14} max={26} value={s.fontSize} onChange={(e) => s.set({ fontSize: Number(e.target.value) })} className="w-full" /></Field>
@@ -45,11 +51,11 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
 
         <div className="card">
           <h3 className="mb-2 font-semibold">Modelos Gemini</h3>
-          <Field label="Narración (avanzado)"><input className="input" value={s.narrationModel} onChange={(e) => s.set({ narrationModel: e.target.value })} /></Field>
-          <Field label="Resúmenes y extracción (rápido)"><input className="input" value={s.fastModel} onChange={(e) => s.set({ fastModel: e.target.value })} /></Field>
-          <Field label="Imágenes"><input className="input" value={s.imageModel} onChange={(e) => s.set({ imageModel: e.target.value })} /></Field>
-          <Toggle label="Generación de imágenes" hint="Solo bajo demanda; desactívala para ahorrar cuota" value={s.imagesEnabled} onChange={(v) => s.set({ imagesEnabled: v })} />
-          <p className="text-xs text-mute">Las campañas nuevas usan estos modelos. Si cambian los nombres de modelo de Google, edítalos aquí.</p>
+          <ModelSelect label="Narración (avanzado)" value={s.narrationModel} presets={TEXT_PRESETS} onChange={(v) => s.set({ narrationModel: v })} />
+          <ModelSelect label="Resúmenes y extracción (rápido)" value={s.fastModel} presets={TEXT_PRESETS} onChange={(v) => s.set({ fastModel: v })} />
+          <ModelSelect label="Imágenes" value={s.imageModel} presets={IMAGE_PRESETS} onChange={(v) => s.set({ imageModel: v })} />
+          <Toggle label="Generación de imágenes" hint="Desactivada por defecto: las claves gratuitas suelen no tener cuota de imagen. Actívala con una cuenta con facturación." value={s.imagesEnabled} onChange={(v) => s.set({ imagesEnabled: v })} />
+          <p className="text-xs text-mute">Las campañas nuevas usan estos modelos. Con «Modelo personalizado» puedes escribir cualquier ID futuro.</p>
         </div>
 
         <div className="card">

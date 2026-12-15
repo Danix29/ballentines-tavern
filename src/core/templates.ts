@@ -3,7 +3,10 @@ import type { Quirk, Tone, TraitKey } from './schemas/state';
 export interface SettingTemplate {
   id: string;
   name: string;
-  emoji: string;
+  worldName: string;
+  tagline: string;
+  /** Acento camaleónico (tripleta RGB) que tiñe halo, botón principal y detalles. */
+  accent: string;
   premise: string;
   conflict: string;
   factions: string[];
@@ -13,12 +16,12 @@ export interface SettingTemplate {
 const t = (p: Partial<Tone>): Tone => ({ crudo: 3, melancolico: 3, epico: 3, distendido: 3, intriga: 3, terror: 1, ...p }) as Tone;
 
 export const SETTINGS: SettingTemplate[] = [
-  { id: 'fantasia-oscura', name: 'Fantasía oscura', emoji: '🗡️', premise: 'Un reino marchito donde la magia cobra deudas en recuerdos.', conflict: 'El rey enfermo no muere y la corte se devora desde dentro.', factions: ['La Corte Marchita', 'Los Hijos del Bosque', 'La Hermandad de Ceniza'], tone: t({ crudo: 8, melancolico: 7, intriga: 6 }) },
-  { id: 'taberna-medieval', name: 'Taberna e intriga medieval', emoji: '🍺', premise: "La taberna Ballentine's es terreno neutral entre casas rivales; todo se negocia entre jarras.", conflict: 'Un asesinato en la bodega amenaza la tregua entre las tres casas.', factions: ['Casa Valdor', 'Gremio de Mercaderes', 'La Guardia de la Ciudad'], tone: t({ intriga: 8, distendido: 5, crudo: 4 }) },
-  { id: 'cyberpunk', name: 'Cyberpunk', emoji: '🌃', premise: 'Neo-Madrid 2089: la lluvia ácida, el neón y las corporaciones que poseen hasta tus recuerdos.', conflict: 'Un fragmento de IA robada puede liberar o esclavizar a toda la ciudad.', factions: ['Corporación Aurelia', 'Los Sin Red', 'Policía Municipal Privatizada'], tone: t({ crudo: 7, intriga: 7, melancolico: 5 }) },
-  { id: 'misterio-victoriano', name: 'Misterio victoriano', emoji: '🕯️', premise: 'Londres, 1889. La niebla esconde sociedades secretas y crímenes imposibles.', conflict: 'Cada víctima guarda un lazo con el pasado de uno de vosotros.', factions: ['Scotland Yard', 'El Club Meridiano', 'Los Huérfanos del Támesis'], tone: t({ intriga: 9, terror: 5, melancolico: 5 }) },
-  { id: 'sci-fi', name: 'Ciencia ficción', emoji: '🚀', premise: 'La nave generacional Ítaca lleva tres siglos en ruta y empieza a susurrar.', conflict: 'El ordenador central oculta el verdadero destino del viaje.', factions: ['Mando de Cubierta', 'Los Hidropónicos', 'El Coro del Núcleo'], tone: t({ intriga: 7, epico: 6, terror: 4 }) },
-  { id: 'apocaliptico', name: 'Apocalíptico', emoji: '☢️', premise: 'Veinte años después del Silencio, los supervivientes se agrupan en asentamientos frágiles.', conflict: 'Escasea el agua y alguien dentro del refugio está vendiendo vuestra posición.', factions: ['El Refugio', 'Los Carroñeros', 'Los Predicadores del Alba'], tone: t({ crudo: 8, melancolico: 8, terror: 4 }) },
+  { id: 'fantasia-oscura', name: 'Fantasía oscura', worldName: 'Orvandel', tagline: 'Reino de Ceniza', accent: '96 110 230', premise: 'Un reino marchito donde la magia cobra deudas en recuerdos.', conflict: 'El rey enfermo no muere y la corte se devora desde dentro.', factions: ['La Corte Marchita', 'Los Hijos del Bosque', 'La Hermandad de Ceniza'], tone: t({ crudo: 8, melancolico: 7, intriga: 6 }) },
+  { id: 'taberna-medieval', name: 'Taberna e intriga medieval', worldName: 'La Posada del Cuervo', tagline: 'Intriga entre jarras', accent: '217 140 66', premise: "La taberna Ballentine's es terreno neutral entre casas rivales; todo se negocia entre jarras.", conflict: 'Un asesinato en la bodega amenaza la tregua entre las tres casas.', factions: ['Casa Valdor', 'Gremio de Mercaderes', 'La Guardia de la Ciudad'], tone: t({ intriga: 8, distendido: 5, crudo: 4 }) },
+  { id: 'cyberpunk', name: 'Cyberpunk', worldName: 'Neón de Cobalto', tagline: 'Lluvia ácida y memorias en venta', accent: '56 200 220', premise: 'Neo-Madrid 2089: la lluvia ácida, el neón y las corporaciones que poseen hasta tus recuerdos.', conflict: 'Un fragmento de IA robada puede liberar o esclavizar a toda la ciudad.', factions: ['Corporación Aurelia', 'Los Sin Red', 'Policía Municipal Privatizada'], tone: t({ crudo: 7, intriga: 7, melancolico: 5 }) },
+  { id: 'misterio-victoriano', name: 'Misterio victoriano', worldName: 'Bruma Victoriana', tagline: 'Crímenes que la niebla no quiere resolver', accent: '167 139 250', premise: 'Londres, 1889. La niebla esconde sociedades secretas y crímenes imposibles.', conflict: 'Cada víctima guarda un lazo con el pasado de uno de vosotros.', factions: ['Scotland Yard', 'El Club Meridiano', 'Los Huérfanos del Támesis'], tone: t({ intriga: 9, terror: 5, melancolico: 5 }) },
+  { id: 'sci-fi', name: 'Ciencia ficción', worldName: 'Espira Astral', tagline: 'Una nave que empieza a susurrar', accent: '94 200 160', premise: 'La nave generacional Ítaca lleva tres siglos en ruta y empieza a susurrar.', conflict: 'El ordenador central oculta el verdadero destino del viaje.', factions: ['Mando de Cubierta', 'Los Hidropónicos', 'El Coro del Núcleo'], tone: t({ intriga: 7, epico: 6, terror: 4 }) },
+  { id: 'apocaliptico', name: 'Apocalíptico', worldName: 'Yermo de Sal', tagline: 'Agua, fe y traiciones', accent: '200 80 80', premise: 'Veinte años después del Silencio, los supervivientes se agrupan en asentamientos frágiles.', conflict: 'Escasea el agua y alguien dentro del refugio está vendiendo vuestra posición.', factions: ['El Refugio', 'Los Carroñeros', 'Los Predicadores del Alba'], tone: t({ crudo: 8, melancolico: 8, terror: 4 }) },
 ];
 
 export interface Dilemma {

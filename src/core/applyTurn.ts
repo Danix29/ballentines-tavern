@@ -57,3 +57,25 @@ export function applyTurn(state: WorldState, turn: GeminiTurn, activeCharacterNa
   }
   return { characters, clocks, entities };
 }
+
+/** Líneas legibles con los cambios de relojes y vínculos de un turno (para el registro de la partida). */
+export function describeChanges(before: WorldState, after: WorldState): string[] {
+  const lines: string[] = [];
+  for (const c of after.clocks) {
+    const prev = before.clocks.find((x) => x.id === c.id);
+    if (!prev) lines.push(`Nuevo reloj «${c.name}» (${c.filled}/${c.segments})`);
+    else if (prev.filled !== c.filled) lines.push(`Reloj «${c.name}»: ${prev.filled}/${c.segments} → ${c.filled}/${c.segments}`);
+  }
+  for (const ch of after.characters) {
+    const prev = before.characters.find((x) => x.id === ch.id);
+    for (const b of ch.bonds) {
+      const p = prev?.bonds.find((x) => x.name.toLowerCase() === b.name.toLowerCase());
+      if (!p) lines.push(`${ch.name} y ${b.name}: nuevo vínculo`);
+      else if (p.trust !== b.trust || p.affection !== b.affection || p.fear !== b.fear) {
+        const d = (k: 'trust' | 'affection' | 'fear', label: string) => (p[k] !== b[k] ? `${label} ${b[k] > p[k] ? '+' : ''}${b[k] - p[k]}` : '');
+        lines.push(`${ch.name} y ${b.name}: ${[d('trust', 'confianza'), d('affection', 'afecto'), d('fear', 'temor')].filter(Boolean).join(', ')}`);
+      }
+    }
+  }
+  return lines;
+}

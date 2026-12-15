@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { log } from './core/logger';
+import './ui/fonts';
 import './index.css';
 
 window.addEventListener('error', (e) => log.error('window', e.message));

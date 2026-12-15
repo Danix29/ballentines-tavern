@@ -1,4 +1,5 @@
 import { db } from '@/services/storage/db';
+import { migrateConfig } from '@/core/models';
 import type { CampaignConfig, Character, Clock, Message, RollRecord, WorldEntity } from '@/core/schemas/state';
 import type { ChangeEvent, NewMessage, SessionBackend, SessionSnapshot } from './backend';
 
@@ -30,9 +31,11 @@ export class LocalBackend implements SessionBackend {
       db.entities.where('campaignId').equals(this.campaignId).toArray(),
       db.rolls.where('campaignId').equals(this.campaignId).sortBy('createdAt'),
     ]);
+    const mig = migrateConfig(row.config);
+    if (mig.changed) await db.campaigns.update(this.campaignId, { config: mig.value });
     return {
       campaignId: this.campaignId,
-      config: row.config,
+      config: mig.value,
       mode: row.mode,
       characters: characters.map(strip) as Character[],
       messages,

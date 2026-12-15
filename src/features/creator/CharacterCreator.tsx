@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TRAITS, TRAIT_LABEL, type Character, type TraitKey } from '@/core/schemas/state';
 import { buildCharacter, emptyDraft, traitsValid, validateDraft, type CharacterDraft } from '@/core/characterBuilder';
 import { DILEMMAS, QUIRKS, TRAIT_VALUES } from '@/core/templates';
+import { ARCHETYPES, Portrait } from '@/ui/art/portraits';
 import { Field, Screen } from '@/ui/kit';
 
 const STEPS = ['Quién eres', 'Rasgos', 'Dilemas', 'Virtud y defecto', 'Vínculos', 'Secreto'] as const;
@@ -10,6 +11,7 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
   const [step, setStep] = useState(0);
   const [d, setD] = useState<CharacterDraft>(emptyDraft());
   const [errors, setErrors] = useState<string[]>([]);
+  const [arch, setArch] = useState<string>('errante');
   const patch = (p: Partial<CharacterDraft>) => setD((prev) => ({ ...prev, ...p }));
 
   const canNext = [d.name.trim().length >= 2, traitsValid(d.traits), d.dilemmaChoices.filter((c) => c !== undefined).length === DILEMMAS.length, !!d.virtue && !!d.flaw, true, true][step] ?? false;
@@ -17,14 +19,14 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
   const finish = () => {
     const errs = validateDraft(d);
     setErrors(errs);
-    if (errs.length === 0) onDone(buildCharacter(d, ownerId));
+    if (errs.length === 0) onDone({ ...buildCharacter(d, ownerId), portraitKey: `arq:${arch}` });
   };
 
   return (
     <Screen title={`Nuevo personaje · ${step + 1}/${STEPS.length}`} onBack={step === 0 ? onCancel : () => setStep(step - 1)}>
       <div className="mb-4 flex gap-1" aria-hidden>
         {STEPS.map((s, i) => (
-          <div key={s} className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-line'}`} />
+          <div key={s} className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-world' : 'bg-line'}`} />
         ))}
       </div>
       <h2 className="mb-3 text-lg font-semibold">{STEPS[step]}</h2>
@@ -34,6 +36,14 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
           <Field label="Nombre">
             <input className="input" value={d.name} onChange={(e) => patch({ name: e.target.value })} maxLength={40} placeholder="Ej. Elara Venn" autoFocus />
           </Field>
+          <span className="label">Rostro</span>
+          <div className="mb-4 grid grid-cols-4 gap-2">
+            {ARCHETYPES.map((a) => (
+              <button key={a.id} className={`overflow-hidden rounded-xl border ${arch === a.id ? 'border-world/70' : 'border-line'}`} onClick={() => setArch(a.id)} aria-label={a.name} title={a.hint}>
+                <Portrait id={a.id} tint="217 160 66" />
+              </button>
+            ))}
+          </div>
           <Field label="Concepto en una frase">
             <input className="input" value={d.concept} onChange={(e) => patch({ concept: e.target.value })} maxLength={80} placeholder="Ej. Ex-médica de guerra que huye de su pasado" />
           </Field>
@@ -70,7 +80,7 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
                 const sel = (kind === 'virtud' ? d.virtue : d.flaw)?.id === qk.id;
                 return (
                   <button key={qk.id} className={`btn mb-2 block w-full text-left ${sel ? '!border-accent' : ''}`} onClick={() => patch(kind === 'virtud' ? { virtue: qk } : { flaw: qk })}>
-                    <b>{qk.name}</b> <span className="text-mute">({TRAIT_LABEL[qk.trait as TraitKey]})</span>
+                    <b className="font-medium">{qk.name}</b> <span className="text-mute">({TRAIT_LABEL[qk.trait as TraitKey]})</span>
                     <span className="block text-xs text-mute">{qk.description}</span>
                   </button>
                 );

@@ -2,7 +2,15 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import type { CampaignConfig, Character } from '@/core/schemas/state';
 import { CampaignCreator, type PlayMode } from '@/features/creator/CampaignCreator';
 import { CharacterCreator } from '@/features/creator/CharacterCreator';
-import { Home } from '@/features/multiplayer/Home';
+import { Shell, type Tab } from '@/features/home/Shell';
+import { PlayTab } from '@/features/home/PlayTab';
+import { WorldsTab, type WorldPick } from '@/features/home/WorldsTab';
+import { DiceTab } from '@/features/home/DiceTab';
+import { TablesTab } from '@/features/home/TablesTab';
+import { RiddlesTab } from '@/features/home/RiddlesTab';
+import { ChroniclesTab } from '@/features/home/ChroniclesTab';
+import { AccountScreen } from '@/features/home/AccountScreen';
+import { NicknameGate } from '@/features/home/NicknameGate';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { SessionScreen } from '@/features/session/SessionScreen';
 import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
@@ -23,6 +31,7 @@ const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) =>
 type View =
   | { name: 'home' }
   | { name: 'settings' }
+  | { name: 'account' }
   | { name: 'dice' }
   | { name: 'newCampaign' }
   | { name: 'newChar'; cfg: CampaignConfig; mode: PlayMode; chars: Character[] }
@@ -32,7 +41,9 @@ type View =
 
 export default function App() {
   const [view, setView] = useState<View>({ name: 'home' });
-  const [back, setBack] = useState<View['name']>('home');
+  const [back, setBack] = useState<'home' | 'session' | 'account'>('home');
+  const [tab, setTab] = useState<Tab>('Jugar');
+  const [newOpts, setNewOpts] = useState<{ prefill?: WorldPick; mode?: PlayMode }>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const s = useSettings();
@@ -110,18 +121,20 @@ export default function App() {
 
   switch (view.name) {
     case 'settings':
-      return <SettingsScreen onBack={() => setView(back === 'session' ? { name: 'session' } : { name: 'home' })} />;
+      return <SettingsScreen onBack={() => setView(back === 'session' ? { name: 'session' } : back === 'account' ? { name: 'account' } : { name: 'home' })} />;
+    case 'account':
+      return <AccountScreen onBack={() => setView({ name: 'home' })} onConfig={() => { setBack('account'); setView({ name: 'settings' }); }} />;
     case 'dice':
       return <Suspense fallback={null}><FreeRoller onBack={() => setView({ name: 'home' })} /></Suspense>;
     case 'newCampaign':
-      return <CampaignCreator onlineAvailable={supabaseConfigured} onCancel={() => setView({ name: 'home' })} onDone={(cfg, mode) => setView({ name: 'newChar', cfg, mode, chars: [] })} />;
+      return <CampaignCreator prefill={newOpts.prefill} initialMode={newOpts.mode} onlineAvailable={supabaseConfigured} onCancel={() => setView({ name: 'home' })} onDone={(cfg, mode) => setView({ name: 'newChar', cfg, mode, chars: [] })} />;
     case 'newChar':
       return <CharacterCreator ownerId={deviceId()} onCancel={() => setView({ name: 'newCampaign' })} onDone={(ch) => onCharDone(ch, view)} />;
     case 'morePlayers':
       return (
         <Screen title="Pass & Play">
           <p className="mb-3 text-sm">Jugadores creados: {view.chars.map((c) => c.name).join(', ')}</p>
-          <button className="btn mb-2 w-full" onClick={() => setView({ name: 'newChar', cfg: view.cfg, mode: 'passplay', chars: view.chars })}>＋ Añadir otro jugador</button>
+          <button className="btn mb-2 w-full" onClick={() => setView({ name: 'newChar', cfg: view.cfg, mode: 'passplay', chars: view.chars })}>Añadir otro jugador</button>
           <button className="btn-primary w-full" onClick={() => void finishCampaign(view.cfg, 'passplay', view.chars)}>Empezar la partida</button>
         </Screen>
       );
@@ -129,20 +142,37 @@ export default function App() {
       return <CharacterCreator ownerId={useSession.getState().backend?.myId ?? ''} onCancel={exitSession} onDone={(ch) => void guard(async () => { await addMyCharacter(ch); setView({ name: 'session' }); })} />;
     case 'session':
       return <SessionScreen onExit={exitSession} onOpenSettings={() => { setBack('session'); setView({ name: 'settings' }); }} />;
-    default:
+    default: {
+      if (!s.nickname.trim()) return <NicknameGate onSet={(n) => s.set({ nickname: n })} />;
+      const startNew = (opts: { prefill?: WorldPick; mode?: PlayMode } = {}) => {
+        setNewOpts(opts);
+        setView({ name: 'newCampaign' });
+      };
       return (
-        <>
-          {err && <p className="bg-danger/20 p-2 text-center text-xs text-danger" onClick={() => setErr('')}>{err}</p>}
-          <Home
-            onNew={() => setView({ name: 'newCampaign' })}
-            onDice={() => setView({ name: 'dice' })}
-            onSettings={() => { setBack('home'); setView({ name: 'settings' }); }}
-            onOpenLocal={(id) => void guard(async () => { await openLocalCampaign(id); await db.campaigns.update(id, { updatedAt: Date.now() }); setView({ name: 'session' }); })}
-            onOpenRoom={(id) => void guard(async () => { const r = await openRoom(id, nick); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
-            onJoin={(code, spectator) => void guard(async () => { const r = await joinByCode(code, nick, spectator); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
-          />
-        </>
+        <Shell tab={tab} onTab={setTab} onAccount={() => setView({ name: 'account' })}>
+          {err && <p className="mb-3 rounded-2xl border border-danger/40 p-3 text-center text-xs text-danger" onClick={() => setErr('')}>{err}</p>}
+          {tab === 'Jugar' && (
+            <PlayTab
+              onNew={() => startNew()}
+              onOpenLocal={(id) => void guard(async () => { await openLocalCampaign(id); await db.campaigns.update(id, { updatedAt: Date.now() }); setView({ name: 'session' }); })}
+            />
+          )}
+          {tab === 'Mundos' && <WorldsTab onStart={(p) => startNew({ prefill: p })} onCreate={() => startNew()} />}
+          {tab === 'Dados' && <DiceTab onLauncher={() => setView({ name: 'dice' })} />}
+          {tab === 'Mesas' && (
+            <TablesTab
+              onCreateOnline={() => startNew({ mode: 'directo' })}
+              onPassPlay={() => startNew({ mode: 'passplay' })}
+              onSettings={() => { setBack('home'); setView({ name: 'settings' }); }}
+              onOpenRoom={(id) => void guard(async () => { const r = await openRoom(id, nick); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
+              onJoin={(code, spectator) => void guard(async () => { const r = await joinByCode(code, nick, spectator); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
+            />
+          )}
+          {tab === 'Acertijos' && <RiddlesTab onRumorToCampaign={(p) => startNew({ prefill: p })} />}
+          {tab === 'Crónicas' && <ChroniclesTab />}
+        </Shell>
       );
+    }
   }
 }
 

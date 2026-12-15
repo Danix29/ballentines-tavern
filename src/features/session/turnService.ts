@@ -3,6 +3,8 @@ import type { DirectorDeps } from '@/core/gemini/director';
 import { runWithTurnLock, type RunOutcome } from '@/core/turnLock';
 import type { Message } from '@/core/schemas/state';
 import { log } from '@/core/logger';
+import { useProfile } from '@/store/profile';
+import { FALLBACK_SUGGESTION } from '@/core/models';
 import { keyRing, useRuntime } from '@/store/runtime';
 import { useSession } from '@/store/session';
 import { runDirectorTurn, type TurnInput } from './director';
@@ -43,6 +45,10 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     if (input.actions.length === 0 && !input.rollReport && !input.whisper) throw new Error('No hay acciones pendientes');
     useRuntime.getState().set({ lockState: 'adquirido' });
     const turn = await runDirectorTurn(backend, snap, directorDeps(), { activeCharacterName: active?.name, ...input }, me);
+    if (turn.endChapter && !input.whisper) {
+      useProfile.getState().recordChapter();
+      useProfile.getState().addTitle('Cronista de Capítulo');
+    }
     return { endChapter: turn.endChapter && !input.whisper };
   };
   try {
@@ -52,7 +58,13 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
       return 'done';
     }
     const outcome = await runWithTurnLock(backend.lock, work);
-    store.setBusy(false, outcome.startsWith('failed') ? `Fallo del turno (${outcome})` : null);
+    const msg: Partial<Record<RunOutcome, string>> = {
+      failed_quota: `Cuota agotada en todas las claves. Prueba ${FALLBACK_SUGGESTION} en Ajustes o espera un rato.`,
+      failed_model: `El modelo de narración no está disponible. Prueba ${FALLBACK_SUGGESTION} en Ajustes.`,
+      failed_nokeys: 'No hay ninguna API Key de Gemini configurada.',
+      failed_error: 'El turno ha fallado. Puedes reintentarlo.',
+    };
+    store.setBusy(false, msg[outcome] ?? null);
     return outcome;
   } catch (e) {
     log.error('turn', 'Turno fallido', (e as Error).message);

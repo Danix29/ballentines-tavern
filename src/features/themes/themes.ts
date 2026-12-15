@@ -11,7 +11,7 @@ export const THEMES: Theme[] = [
   {
     id: 'amoled-puro',
     name: 'AMOLED Puro',
-    vars: { bg: '0 0 0', surface: '0 0 0', raised: '14 14 14', line: '44 44 46', fg: '240 240 240', mute: '150 150 155', accent: '230 230 235', 'accent-fg': '0 0 0', danger: '255 90 90', good: '90 220 140' },
+    vars: { bg: '0 0 0', surface: '0 0 0', raised: '9 9 11', line: '34 34 38', fg: '240 240 240', mute: '150 150 158', accent: '230 230 235', 'accent-fg': '0 0 0', danger: '255 90 90', good: '90 220 140' },
   },
   {
     id: 'amoled-dorada',
