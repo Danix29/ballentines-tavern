@@ -40,7 +40,7 @@ export async function createOnlineCampaign(cfg: CampaignConfig, pace: 'directo' 
   const me = await ensureSession(nickname);
   const room = await createRoom(cfg.title, pace, cfg, nickname);
   const backend = new RemoteBackend(room.id, me.id, nickname);
-  const ch = build(me.id);
+  const ch = { ...build(me.id), ownerId: me.id };
   await backend.saveCharacter(ch);
   await useSession.getState().open(backend);
   await announceAndStart(backend, ch);
@@ -58,6 +58,7 @@ export async function openRoom(roomId: string, nickname: string): Promise<{ need
   const me = await ensureSession(nickname);
   const backend = new RemoteBackend(roomId, me.id, nickname);
   await useSession.getState().open(backend);
+  await backend.announceKey(keyRing.hasAny());
   const snap = useSession.getState().snap;
   const role = snap?.players.find((p) => p.id === me.id)?.role;
   return { needsCharacter: role !== 'spectator' && !snap?.characters.some((c) => c.ownerId === me.id), spectator: role === 'spectator' };

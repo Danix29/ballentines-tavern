@@ -61,7 +61,10 @@ function facesFromGeometry(g: THREE.BufferGeometry): Omit<Face, 'value'>[] {
     }
     for (const v of [a, b, c]) grp.pts.set(key(v), v);
   }
-  return groups.map((x) => makeFace([...x.pts.values()]));
+  const faces = groups.map((x) => makeFace([...x.pts.values()]));
+  if (ni !== g) ni.dispose();
+  g.dispose();
+  return faces;
 }
 
 /** Trapezoedro pentagonal (d10): 10 caras en cometa. */

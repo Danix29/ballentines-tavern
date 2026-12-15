@@ -23,6 +23,9 @@ const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) =>
 export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; onOpenSettings: () => void }) {
   const { snap, backend, busy, error, activeCharacterId, setActive } = useSession();
   const nickname = useSettings((s) => s.nickname) || 'Viajero';
+  const tokensIn = useRuntime((s) => s.tokensIn);
+  const tokensOut = useRuntime((s) => s.tokensOut);
+  const calls = useRuntime((s) => s.calls);
   const [tab, setTab] = useState<'ic' | 'ooc'>('ic');
   const [panel, setPanel] = useState(false);
   const [dice, setDice] = useState(false);
@@ -88,10 +91,14 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   };
 
   const sendOOC = async (text: string) => {
-    if (whisperPrivate) {
-      await post(text, 'ooc', 'private');
-      void triggerDirector(me, { whisper: { id: backend.myId, name: nickname, text }, actions: [] });
-    } else await post(text, 'ooc');
+    try {
+      if (whisperPrivate) {
+        await post(text, 'ooc', 'private');
+        void triggerDirector(me, { whisper: { id: backend.myId, name: nickname, text }, actions: [] });
+      } else await post(text, 'ooc');
+    } catch (e) {
+      useSession.getState().setBusy(false, (e as Error).message);
+    }
   };
 
   const startRoll = () => {
@@ -128,7 +135,6 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
 
   const visible = messages.filter((m) => (tab === 'ic' ? m.channel === 'ic' && m.kind !== 'summary' : m.channel === 'ooc'));
   const canRoll = pendingRoll && !spectator && (!remote || snap.characters.some((c) => c.ownerId === backend.myId));
-  const tokens = useRuntime.getState();
 
   if (dice) return <Suspense fallback={null}><FreeRoller onBack={() => setDice(false)} /></Suspense>;
 
@@ -171,7 +177,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               <Composer placeholder="Susurra al Director…" disabled={busy} onSend={(t) => void sendOOC(t)} />
             </>
           )}
-          <p className="px-3 pb-1 text-[10px] text-mute">Contexto ≈ {tokens.tokensIn + tokens.tokensOut} tokens usados · {tokens.calls} llamadas</p>
+          <p className="px-3 pb-1 text-[10px] text-mute">Contexto ≈ {tokensIn + tokensOut} tokens usados · {calls} llamadas</p>
         </div>
       </Screen>
       {privacy && (

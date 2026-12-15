@@ -58,9 +58,11 @@ export const useSession = create<SessionState>((set, get) => ({
           break;
         case 'clocks': snap.clocks = upsert(snap.clocks, e.row); break;
         case 'entities': snap.entities = upsert(snap.entities, e.row); break;
-        case 'characters': snap.characters = upsert(snap.characters, { ...e.row, secret: snap.characters.find((c) => c.id === e.row.id)?.secret ?? '' }); break;
+        case 'characters': snap.characters = upsert(snap.characters, { ...e.row, secret: e.row.secret || snap.characters.find((c) => c.id === e.row.id)?.secret || '' }); break;
+        case 'config': snap.config = e.row; break;
+        case 'resync': return { snap: e.row };
         case 'rolls': snap.rolls = upsert(snap.rolls, e.row); break;
-        case 'room': snap.room = e.row; if (snap.room.roundNo !== s.snap.room?.roundNo) snap.actions = []; break;
+        case 'room': snap.room = e.row; if (e.row.config) snap.config = e.row.config; if (snap.room.roundNo !== s.snap.room?.roundNo) snap.actions = []; break;
         case 'players':
           snap.players = e.deleted ? snap.players.filter((p) => p.id !== e.row.id) : [...snap.players.filter((p) => p.id !== e.row.id), e.row];
           break;

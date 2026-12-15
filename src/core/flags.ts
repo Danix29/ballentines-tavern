@@ -24,7 +24,7 @@ export const getFlags = (): Flags => current;
 export async function loadRemoteFlags(repo: string | undefined, fetcher: typeof fetch = fetch): Promise<Flags> {
   if (!repo || repo.includes('TU_USUARIO')) return current;
   try {
-    const res = await fetcher(`https://raw.githubusercontent.com/${repo}/main/flags.json`, { cache: 'no-store' });
+    const res = await fetcher(`https://raw.githubusercontent.com/${repo}/main/public/flags.json`, { cache: 'no-store' });
     if (res.ok) current = mergeFlags(DEFAULT_FLAGS, await res.json());
   } catch {
     /* sin red: se conservan los flags actuales */

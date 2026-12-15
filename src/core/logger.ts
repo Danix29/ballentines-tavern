@@ -23,16 +23,18 @@ function safeData(data: unknown): unknown {
   try {
     return JSON.parse(redact(JSON.stringify(data, (_k, v) => (v instanceof Error ? { name: v.name, message: v.message } : v))));
   } catch {
-    return String(data);
+    return redact(String(data));
   }
 }
 
 function push(level: LogLevel, scope: string, msg: string, data?: unknown): void {
-  buffer.push({ t: Date.now(), level, scope, msg: redact(msg), data: safeData(data) });
+  const safeMsg = redact(msg);
+  const safe = safeData(data);
+  buffer.push({ t: Date.now(), level, scope, msg: safeMsg, data: safe });
   if (buffer.length > MAX) buffer.shift();
   listeners.forEach((l) => l());
-  if (level === 'error') console.error(`[${scope}]`, msg, data ?? '');
-  else if (level === 'warn') console.warn(`[${scope}]`, msg);
+  if (level === 'error') console.error(`[${scope}]`, safeMsg, safe ?? '');
+  else if (level === 'warn') console.warn(`[${scope}]`, safeMsg);
 }
 
 export const log = {

@@ -25,8 +25,21 @@ export async function ensureSession(nickname: string): Promise<Me> {
   return { id: user.id, nickname: nick, isAnonymous: user.is_anonymous ?? false, email: user.email ?? undefined };
 }
 
+/** Estado de la sesión actual sin crearla (null si no hay). */
+export async function currentMe(nickname: string): Promise<Me | null> {
+  const { data: { session } } = await getSupabase().auth.getSession();
+  const user = session?.user;
+  return user ? { id: user.id, nickname, isAnonymous: user.is_anonymous ?? false, email: user.email ?? undefined } : null;
+}
+
 /** Vincula correo+contraseña a la cuenta anónima conservando el mismo user id. */
 export async function linkAccount(email: string, password: string): Promise<void> {
+  const sb = getSupabase();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    const { error: anonError } = await sb.auth.signInAnonymously();
+    if (anonError) throw new Error(anonError.message);
+  }
   const { error } = await getSupabase().auth.updateUser({ email, password });
   if (error) throw new Error(error.message);
 }

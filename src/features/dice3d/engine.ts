@@ -24,7 +24,9 @@ export function webglAvailable(): boolean {
   if (webglProbe === null) {
     try {
       const c = document.createElement('canvas');
-      webglProbe = !!(c.getContext('webgl2') || c.getContext('webgl'));
+      const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
+      webglProbe = !!gl;
+      gl?.getExtension('WEBGL_lose_context')?.loseContext(); // no dejar el contexto de prueba vivo
     } catch {
       webglProbe = false;
     }
@@ -242,18 +244,14 @@ export class DiceBoard {
       this.rollStart = performance.now();
       this.stillSince = 0;
     });
+    if (this.disposed || this.dice.length === 0) return []; // cancelado a mitad de tirada
     const raw = this.dice.map((d) => readTopValue(d.shape, new THREE.Quaternion(d.body.quaternion.x, d.body.quaternion.y, d.body.quaternion.z, d.body.quaternion.w)));
     const results: number[] = [];
     types.forEach((t, i) => {
       const mine = this.dice.map((d, k) => ({ d, v: raw[k] as number })).filter((x) => x.d.group === i);
       results.push(t === 'd100' ? combineD100(mine[0]!.v, mine[1]!.v) : (mine[0]!.v as number));
     });
-    const first = results[0];
-    if (types.every((t) => t === 'd20') && first !== undefined) {
-      if (results.includes(20)) this.opts.onHaptic?.('crit');
-      else if (results.includes(1)) this.opts.onHaptic?.('fumble');
-    }
-    return results;
+    return results; // crítico/pifia: háptica y sonido los gestiona RollOverlay según el grado
   }
 
   private rollStart = 0;

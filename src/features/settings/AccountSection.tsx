@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ensureSession, linkAccount, signInWithEmail, type Me } from '@/services/supabase/auth';
+import { useEffect, useState } from 'react';
+import { currentMe, ensureSession, linkAccount, signInWithEmail, type Me } from '@/services/supabase/auth';
 import { supabaseConfigured } from '@/services/supabase/client';
 import { useSettings } from '@/store/settings';
 
@@ -9,6 +9,9 @@ export function AccountSection() {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (supabaseConfigured) void currentMe(nickname).then(setMe).catch(() => setMe(null));
+  }, [nickname]);
   if (!supabaseConfigured) return <div className="card text-sm text-mute">Multijugador no configurado (ver docs/SUPABASE_SETUP.md).</div>;
   const run = async (fn: () => Promise<void>, ok: string) => {
     try { await fn(); setMsg(ok); setMe(await ensureSession(nickname)); } catch (e) { setMsg((e as Error).message); }
