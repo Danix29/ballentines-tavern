@@ -1,0 +1,72 @@
+import type { Quirk, Tone, TraitKey } from './schemas/state';
+
+export interface SettingTemplate {
+  id: string;
+  name: string;
+  emoji: string;
+  premise: string;
+  conflict: string;
+  factions: string[];
+  tone: Tone;
+}
+
+const t = (p: Partial<Tone>): Tone => ({ crudo: 3, melancolico: 3, epico: 3, distendido: 3, intriga: 3, terror: 1, ...p }) as Tone;
+
+export const SETTINGS: SettingTemplate[] = [
+  { id: 'fantasia-oscura', name: 'Fantasía oscura', emoji: '🗡️', premise: 'Un reino marchito donde la magia cobra deudas en recuerdos.', conflict: 'El rey enfermo no muere y la corte se devora desde dentro.', factions: ['La Corte Marchita', 'Los Hijos del Bosque', 'La Hermandad de Ceniza'], tone: t({ crudo: 8, melancolico: 7, intriga: 6 }) },
+  { id: 'taberna-medieval', name: 'Taberna e intriga medieval', emoji: '🍺', premise: "La taberna Ballentine's es terreno neutral entre casas rivales; todo se negocia entre jarras.", conflict: 'Un asesinato en la bodega amenaza la tregua entre las tres casas.', factions: ['Casa Valdor', 'Gremio de Mercaderes', 'La Guardia de la Ciudad'], tone: t({ intriga: 8, distendido: 5, crudo: 4 }) },
+  { id: 'cyberpunk', name: 'Cyberpunk', emoji: '🌃', premise: 'Neo-Madrid 2089: la lluvia ácida, el neón y las corporaciones que poseen hasta tus recuerdos.', conflict: 'Un fragmento de IA robada puede liberar o esclavizar a toda la ciudad.', factions: ['Corporación Aurelia', 'Los Sin Red', 'Policía Municipal Privatizada'], tone: t({ crudo: 7, intriga: 7, melancolico: 5 }) },
+  { id: 'misterio-victoriano', name: 'Misterio victoriano', emoji: '🕯️', premise: 'Londres, 1889. La niebla esconde sociedades secretas y crímenes imposibles.', conflict: 'Cada víctima guarda un lazo con el pasado de uno de vosotros.', factions: ['Scotland Yard', 'El Club Meridiano', 'Los Huérfanos del Támesis'], tone: t({ intriga: 9, terror: 5, melancolico: 5 }) },
+  { id: 'sci-fi', name: 'Ciencia ficción', emoji: '🚀', premise: 'La nave generacional Ítaca lleva tres siglos en ruta y empieza a susurrar.', conflict: 'El ordenador central oculta el verdadero destino del viaje.', factions: ['Mando de Cubierta', 'Los Hidropónicos', 'El Coro del Núcleo'], tone: t({ intriga: 7, epico: 6, terror: 4 }) },
+  { id: 'apocaliptico', name: 'Apocalíptico', emoji: '☢️', premise: 'Veinte años después del Silencio, los supervivientes se agrupan en asentamientos frágiles.', conflict: 'Escasea el agua y alguien dentro del refugio está vendiendo vuestra posición.', factions: ['El Refugio', 'Los Carroñeros', 'Los Predicadores del Alba'], tone: t({ crudo: 8, melancolico: 8, terror: 4 }) },
+];
+
+export interface Dilemma {
+  id: string;
+  question: string;
+  options: { text: string; compass: { x: number; y: number }; trait: TraitKey; backstory: string }[];
+}
+
+export const DILEMMAS: Dilemma[] = [
+  {
+    id: 'hambruna',
+    question: 'Durante una hambruna, encuentras comida suficiente para ti o para todo tu barrio durante una semana.',
+    options: [
+      { text: 'La reparto entre todos, aunque yo pase hambre.', compass: { x: -45, y: -10 }, trait: 'empatia', backstory: 'Una vez lo sacrificó todo por su gente y aún carga con el hambre y el orgullo de aquel invierno.' },
+      { text: 'Me la quedo: sobrevivir es lo primero.', compass: { x: 45, y: 10 }, trait: 'sigilo', backstory: 'Aprendió pronto que la gratitud no llena el estómago, y no se arrepiente… del todo.' },
+    ],
+  },
+  {
+    id: 'traicion',
+    question: 'Tu mejor amigo ha cometido un crimen grave y la autoridad te pregunta directamente.',
+    options: [
+      { text: 'Miento por él. La lealtad no se negocia.', compass: { x: -20, y: 40 }, trait: 'labia', backstory: 'Mintió por quien quería y aprendió cuánto pesa una mentira que protege.' },
+      { text: 'Digo la verdad. La justicia está por encima.', compass: { x: 20, y: -45 }, trait: 'temple', backstory: 'Entregó a quien más quería por una idea de justicia que todavía discute consigo.' },
+    ],
+  },
+  {
+    id: 'poder',
+    question: 'Se te ofrece un poder enorme a cambio de olvidar para siempre a alguien que amaste.',
+    options: [
+      { text: 'Rechazo: mis recuerdos son lo que soy.', compass: { x: -30, y: 20 }, trait: 'empatia', backstory: 'Prefiere cargar con su pérdida antes que renunciar a lo que le hizo humano.' },
+      { text: 'Acepto: el poder permite proteger a más gente.', compass: { x: 35, y: -20 }, trait: 'ingenio', backstory: 'Hizo un trato frío y racional; a veces siente un hueco que no sabe nombrar.' },
+    ],
+  },
+];
+
+const q = (id: string, kind: Quirk['kind'], name: string, description: string, trait?: TraitKey): Quirk => ({ id, kind, name, description, trait });
+
+export const QUIRKS: Quirk[] = [
+  q('v-labia', 'virtud', 'Lengua de plata', 'Ventaja al convencer o negociar.', 'labia'),
+  q('v-ojo', 'virtud', 'Ojo de lince', 'Ventaja al investigar o descubrir detalles.', 'ingenio'),
+  q('v-templ', 'virtud', 'Corazón de hierro', 'Ventaja al resistir miedo o presión.', 'temple'),
+  q('v-sombra', 'virtud', 'Paso de sombra', 'Ventaja al moverse sin ser visto.', 'sigilo'),
+  q('v-confi', 'virtud', 'Confidente', 'Ventaja al consolar o leer a alguien.', 'empatia'),
+  q('d-orgullo', 'defecto', 'Orgullo herido', 'Desventaja al pedir ayuda o ceder.', 'labia'),
+  q('d-curios', 'defecto', 'Curiosidad insaciable', 'Desventaja al resistir investigar lo prohibido.', 'temple'),
+  q('d-temblor', 'defecto', 'Manos temblorosas', 'Desventaja al actuar con sigilo bajo presión.', 'sigilo'),
+  q('d-rencor', 'defecto', 'Rencor', 'Desventaja al tratar con quien te ofendió.', 'empatia'),
+  q('d-dudas', 'defecto', 'Dudas paralizantes', 'Desventaja al improvisar planes.', 'ingenio'),
+];
+
+export const TRAIT_VALUES = [3, 2, 1, 0, -1] as const;
