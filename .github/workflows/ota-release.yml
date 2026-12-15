@@ -1,0 +1,57 @@
+name: OTA Release
+# Publica el bundle web (dist.zip + version.json) en GitHub Releases para que los móviles se actualicen solos.
+#  - Tag `ota-v<versión>` (debe coincidir con package.json) o ejecución manual.
+#  - Versiones con guion (0.2.0-beta.1) → canal beta (release móvil `ota-beta-latest`); el resto → stable.
+on:
+  push:
+    tags: ['ota-v*']
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'Novedades (changelog) de esta versión'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_OTA_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Versión y canal
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$VERSION" == *-* ]]; then CHANNEL=beta; TAG=ota-beta-latest; else CHANNEL=stable; TAG="ota-v$VERSION"; fi
+          if [[ "${{ github.ref_type }}" == "tag" && "${{ github.ref_name }}" != "ota-v$VERSION" ]]; then
+            echo "::error::El tag ${{ github.ref_name }} no coincide con package.json (ota-v$VERSION)"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"; echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"; echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - run: npm run typecheck && npm test
+      - run: npm run build
+      - name: Notas
+        run: |
+          NOTES="${{ github.event.inputs.notes }}"
+          if [ -z "$NOTES" ]; then NOTES="$(git log -n 15 --pretty='- %s' )"; fi
+          printf '%s\n' "$NOTES" > NOTES.md
+      - name: Empaquetar bundle OTA
+        run: node scripts/make-ota.mjs --repo "${{ github.repository }}" --channel "${{ steps.meta.outputs.channel }}" --tag "${{ steps.meta.outputs.tag }}" --notes NOTES.md
+      - name: Publicar Release
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if [ "${{ steps.meta.outputs.channel }}" = "beta" ]; then
+            gh release delete "$TAG" --cleanup-tag -y || true
+            gh release create "$TAG" ota-out/dist.zip ota-out/version.json --prerelease --title "OTA beta ${{ steps.meta.outputs.version }}" --notes-file NOTES.md
+          else
+            gh release create "$TAG" ota-out/dist.zip ota-out/version.json --latest --title "OTA ${{ steps.meta.outputs.version }}" --notes-file NOTES.md
+          fi
