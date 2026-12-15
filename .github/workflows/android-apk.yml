@@ -1,0 +1,40 @@
+name: Android APK
+# APK debug firmado con la clave de depuración: suficiente para compartir entre amigos.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['apk-v*']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_OTA_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Compilar APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ballentines-tavern-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Adjuntar a Release (solo con tag apk-v*)
+        if: github.ref_type == 'tag'
+        run: gh release create "${{ github.ref_name }}" android/app/build/outputs/apk/debug/app-debug.apk --title "APK ${{ github.ref_name }}" --notes "APK debug de Ballentine's Tavern"
