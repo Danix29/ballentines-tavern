@@ -17,7 +17,7 @@ Sin Supabase la app funciona en modo solitario y Pass & Play. Añade tu API Key 
 ```
 npm run android:sync && npm run android:open
 ```
-Requiere Android Studio (JDK 21). Para el APK en la nube: workflow **Android APK**.
+Requiere Android Studio (JDK 21, Node 24+). Para el APK en la nube: workflow **Android APK**.
 
 ## Actualizaciones OTA
 1. Sube la versión en `package.json` (p. ej. `0.1.1`) y haz commit.
