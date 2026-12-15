@@ -1,0 +1,96 @@
+import { classifyError, type Generate, type GenRequest } from './client';
+import type { KeyRing } from './keys';
+import { GeminiTurn, SummaryResult, extractJson } from '../schemas/gemini';
+import type { z } from 'zod';
+import { log } from '../logger';
+
+export class QuotaExhaustedError extends Error {
+  constructor() {
+    super('Todas las API Keys locales han agotado su cuota');
+    this.name = 'QuotaExhaustedError';
+  }
+}
+export class NoKeysError extends Error {
+  constructor() {
+    super('No hay ninguna API Key de Gemini configurada');
+    this.name = 'NoKeysError';
+  }
+}
+
+export interface DirectorDeps {
+  ring: KeyRing;
+  generate: Generate;
+  onMetrics?: (m: { model: string; latencyMs: number; tokensIn: number; tokensOut: number }) => void;
+}
+
+/** Ejecuta una petición rotando claves ante 429. Lanza QuotaExhaustedError si no queda ninguna. */
+export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Promise<string> {
+  if (!deps.ring.hasAny()) throw new NoKeysError();
+  const tried = new Set<string>();
+  for (;;) {
+    const key = deps.ring.available().find((k) => !tried.has(k.id));
+    if (!key) throw new QuotaExhaustedError();
+    tried.add(key.id);
+    const t0 = Date.now();
+    try {
+      const res = await deps.generate(key.key, req);
+      deps.onMetrics?.({ model: req.model, latencyMs: Date.now() - t0, tokensIn: res.tokensIn, tokensOut: res.tokensOut });
+      return res.text;
+    } catch (e) {
+      const kind = classifyError(e);
+      log.warn('gemini', `Fallo (${kind}) con ${key.label}`, { model: req.model, msg: (e as Error).message });
+      if (kind === 'quota') {
+        deps.ring.markExhausted(key.id);
+        continue;
+      }
+      if (kind === 'auth') {
+        deps.ring.markExhausted(key.id, 10 * 60_000);
+        continue;
+      }
+      throw e;
+    }
+  }
+}
+
+/** Pide JSON, valida con Zod y, si llega malformado, hace UN reintento silencioso de reparación. */
+export async function generateStructured<T extends z.ZodType>(
+  deps: DirectorDeps,
+  schema: T,
+  req: GenRequest,
+  repairModel: string,
+): Promise<{ data: z.infer<T> | null; raw: string; repaired: boolean }> {
+  const raw = await callWithRotation(deps, { ...req, json: true });
+  const first = tryParse(schema, raw);
+  if (first.ok) return { data: first.data, raw, repaired: false };
+  log.warn('gemini', 'JSON inválido; intentando reparación', { error: first.error.slice(0, 300) });
+  const repairPrompt = `El siguiente JSON no cumple el contrato. Error: ${first.error}\n\nDevuelve ÚNICAMENTE el JSON corregido, sin texto adicional.\n\nJSON original:\n${raw.slice(0, 6000)}`;
+  const fixedRaw = await callWithRotation(deps, { model: repairModel, prompt: repairPrompt, json: true, temperature: 0.1, system: req.system });
+  const second = tryParse(schema, fixedRaw);
+  if (second.ok) return { data: second.data, raw: fixedRaw, repaired: true };
+  log.error('gemini', 'Reparación fallida', { error: second.error.slice(0, 300) });
+  return { data: null, raw: fixedRaw || raw, repaired: true };
+}
+
+function tryParse<T extends z.ZodType>(schema: T, raw: string): { ok: true; data: z.infer<T> } | { ok: false; error: string } {
+  try {
+    const parsed = schema.safeParse(extractJson(raw));
+    return parsed.success ? { ok: true, data: parsed.data } : { ok: false, error: parsed.error.message };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** Turno principal. Si todo falla, degrada a narración plana en vez de perder la respuesta. */
+export async function generateTurn(deps: DirectorDeps, req: GenRequest, repairModel: string): Promise<GeminiTurn> {
+  const { data, raw } = await generateStructured(deps, GeminiTurn, req, repairModel);
+  if (data) return data;
+  const plain = raw.replace(/```(?:json)?|```/g, '').trim();
+  if (!plain) throw new Error('Gemini devolvió una respuesta vacía');
+  return GeminiTurn.parse({ narration: plain });
+}
+
+export async function generateSummary(deps: DirectorDeps, req: GenRequest): Promise<SummaryResult> {
+  const { data } = await generateStructured(deps, SummaryResult, req, req.model);
+  if (!data) throw new Error('No se pudo generar el resumen del capítulo');
+  return data;
+}
