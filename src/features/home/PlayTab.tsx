@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react';
+import { SETTINGS } from '@/core/templates';
+import type { Character } from '@/core/schemas/state';
+import { applyWorldAccent } from '@/core/world';
+import { db, type CampaignRow } from '@/services/storage/db';
+import { IconArchive, IconArrow, IconPlus } from '@/ui/icons';
+import { Eyebrow } from '@/ui/kit';
+import { CharacterPortrait } from './CharacterPortrait';
+
+interface Active {
+  row: CampaignRow;
+  character?: Character;
+  turn: number;
+}
+
+export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal: (id: string) => void }) {
+  const [rows, setRows] = useState<CampaignRow[] | null>(null);
+  const [active, setActive] = useState<Active | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    void db.campaigns.orderBy('updatedAt').reverse().toArray().then((all) => setRows(all.filter((r) => !r.archived)));
+  }, [version]);
+
+  useEffect(() => {
+    const row = rows?.[0];
+    if (!row) {
+      setActive(null);
+      applyWorldAccent(undefined);
+      return;
+    }
+    applyWorldAccent(SETTINGS.find((s) => s.id === row.config.settingId)?.accent);
+    void (async () => {
+      const [ch, turn] = await Promise.all([
+        db.characters.where('campaignId').equals(row.id).first(),
+        db.messages.where('campaignId').equals(row.id).filter((m) => m.role === 'narrator' && m.visibility === 'public').count(),
+      ]);
+      setActive({ row, character: ch as Character | undefined, turn });
+    })();
+    return () => applyWorldAccent(undefined);
+  }, [rows]);
+
+  const tpl = SETTINGS.find((s) => s.id === active?.row.config.settingId);
+  const others = (rows ?? []).slice(1);
+
+  return (
+    <div className="mx-auto max-w-md">
+      {active ? (
+        <section className="pt-6 text-center">
+          <CharacterPortrait character={active.character} tint={tpl?.accent} />
+          <h2 className="display mt-8 text-[34px] leading-tight">{active.row.config.title}</h2>
+          <Eyebrow className="mt-2">Capítulo {active.row.config.chapter} · Turno {Math.max(1, active.turn)}</Eyebrow>
+          <button className="btn-primary mt-6 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={() => onOpenLocal(active.row.id)}>
+            Continúa tu historia <IconArrow size={18} />
+          </button>
+        </section>
+      ) : rows ? (
+        <section className="pt-10 text-center">
+          <h2 className="display text-4xl">La taberna espera</h2>
+          <p className="narr narr-i mt-3 text-mute">Aún no hay ninguna historia en marcha. Elige un mundo y empieza la primera.</p>
+        </section>
+      ) : null}
+
+      <button className="card mt-8 flex w-full items-center gap-3 text-left" onClick={onNew}>
+        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-world"><IconPlus size={18} /></span>
+        <span className="flex-1 whitespace-nowrap text-[15px]">Nueva campaña</span>
+        <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.14em] text-mute">Solitario · Online</span>
+      </button>
+
+      <div className="mt-8">
+        <Eyebrow>Otras campañas</Eyebrow>
+        {others.length === 0 ? (
+          <p className="narr narr-i mt-3 text-mute">No hay otras campañas.</p>
+        ) : (
+          others.map((c) => (
+            <div key={c.id} className="card mt-3 flex items-center gap-3 !py-3">
+              <button className="flex-1 text-left" onClick={() => onOpenLocal(c.id)}>
+                <span className="display block text-xl">{c.config.title}</span>
+                <span className="text-[11px] uppercase tracking-[0.16em] text-mute">Capítulo {c.config.chapter} · {c.mode === 'solo' ? 'Solitario' : 'Pass & Play'}</span>
+              </button>
+              <button className="p-2 text-mute" aria-label="Archivar campaña" onClick={() => void db.campaigns.update(c.id, { archived: true }).then(() => setVersion((v) => v + 1))}>
+                <IconArchive size={18} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

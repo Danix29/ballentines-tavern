@@ -7,7 +7,11 @@ import { generateImage, scenePrompt } from '@/features/media/portrait';
 import { useSession } from '@/store/session';
 import { useRuntime, keyRing } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
-import { Screen } from '@/ui/kit';
+import { Embers } from '@/ui/Embers';
+import { IconBack, IconBook, IconCards, IconD20, IconGear, IconImage, IconSheet, IconWhisper } from '@/ui/icons';
+import { applyWorldAccent } from '@/core/world';
+import { SETTINGS } from '@/core/templates';
+import { useProfile } from '@/store/profile';
 import { ChatLog } from './ChatLog';
 import { Composer } from './Composer';
 import { RoundBar } from './RoundBar';
@@ -26,6 +30,9 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const tokensIn = useRuntime((s) => s.tokensIn);
   const tokensOut = useRuntime((s) => s.tokensOut);
   const calls = useRuntime((s) => s.calls);
+  const readMode = useSettings((s) => s.readMode);
+  const setSettings = useSettings((s) => s.set);
+  const profile = useProfile();
   const [tab, setTab] = useState<'ic' | 'ooc'>('ic');
   const [panel, setPanel] = useState(false);
   const [dice, setDice] = useState(false);
@@ -45,6 +52,11 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     return () => clearInterval(t);
   }, []);
   useEffect(() => void backend?.announceKey(keyRing.hasAny()), [backend]);
+  const settingId = snap?.config.settingId;
+  useEffect(() => {
+    applyWorldAccent(SETTINGS.find((t) => t.id === settingId)?.accent);
+    return () => applyWorldAccent(undefined);
+  }, [settingId]);
 
   const messages = useMemo(() => snap?.messages ?? [], [snap?.messages]);
   const pendingRoll = useMemo(() => {
@@ -116,9 +128,11 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     setRollPlan(null);
     if (!o || !rp) return;
     const rec: RollRecord = { id: crypto.randomUUID(), campaignId: snap.campaignId, playerId: backend.myId, playerName: rp.ch.name, formula: formatFormula(o.modifier, o.advantage), trait: rp.trait, reason: rp.reason, dice: o.dice, kept: o.kept, modifier: o.modifier, total: o.total, degree: o.degree, advantage: o.advantage, createdAt: Date.now() };
+    profile.recordRoll(o.degree);
+    if (o.degree === 'critico') profile.addTitle('Mano de Fortuna');
     await backend.recordRoll(rec);
     const label = { pifia: 'PIFIA', fallo: 'Fallo', exito_coste: 'Éxito con coste', exito: 'Éxito', critico: 'CRÍTICO' }[o.degree];
-    await backend.postMessage({ campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'roll', authorId: backend.myId, authorName: rp.ch.name, text: `🎲 ${rp.ch.name} — ${TRAIT_LABEL[rp.trait]}: [${o.dice.join(', ')}] ${o.modifier >= 0 ? '+' : ''}${o.modifier} = ${o.total} · ${label} (${rp.reason})`, visibility: 'public', recipientId: null, chapter: snap.config.chapter });
+    await backend.postMessage({ campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'roll', authorId: backend.myId, authorName: rp.ch.name, text: `${rp.ch.name} — ${TRAIT_LABEL[rp.trait]}: [${o.dice.join(', ')}] ${o.modifier >= 0 ? '+' : ''}${o.modifier} = ${o.total} · ${label} (${rp.reason})`, visibility: 'public', recipientId: null, chapter: snap.config.chapter });
     if (remote) await backend.requestTurn();
     else void triggerDirector(me, { activeCharacterName: rp.ch.name });
   };
@@ -138,52 +152,76 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
 
   if (dice) return <Suspense fallback={null}><FreeRoller onBack={() => setDice(false)} /></Suspense>;
 
+  const scene = messages.filter((m) => m.role === 'narrator' && m.visibility === 'public' && m.chapter === snap.config.chapter).length;
+  const mark = (m: { text: string }) => profile.addMoment({ campaign: snap.config.title, author: 'Director', text: m.text.length > 280 ? `${m.text.slice(0, 277)}…` : m.text });
+
   return (
-    <div className="relative h-full">
-      <Screen
-        title={`${snap.config.title} · Cap. ${snap.config.chapter}`}
-        onBack={onExit}
-        right={<><button className="btn !px-3 !py-1.5" onClick={() => setPanel(true)} aria-label="Panel">☰</button><button className="btn !px-3 !py-1.5" onClick={onOpenSettings} aria-label="Ajustes">⚙</button></>}
-      >
-        <div className="-m-4 flex h-[calc(100%+2rem)] flex-col">
-          {room && <div className="border-b border-line px-3 py-1 text-xs text-mute">Sala <b className="text-fg">{room.code}</b> · {room.pace === 'directo' ? 'En directo' : 'Asíncrono'} · {snap.players.length} jugadores</div>}
-          {room?.pace === 'asincrono' && !spectator && <RoundBar room={room} players={snap.players} actions={snap.actions} meId={backend.myId} onAdvance={(f) => void backend.advanceRound(f)} />}
-          <div className="flex gap-2 border-b border-line px-3 py-2">
-            {(['ic', 'ooc'] as const).map((t) => <button key={t} className={`chip ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t === 'ic' ? 'En personaje' : 'Mesa (OOC)'}</button>)}
-            {tab === 'ic' && snap.config.chapter > 0 && <button className="chip ml-auto" onClick={() => void illustrate()}>🖼 Ilustrar escena</button>}
-          </div>
-          <div className="flex-1 overflow-y-auto p-3">
-            {sceneImg && <img src={sceneImg} alt="Escena" className="mb-3 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
-            <ChatLog messages={visible} meId={backend.myId} onPickAction={(a) => setPrefill(a)} />
-            {(busy || (room?.turnState === 'awaiting_ai' && !allFailed)) && <p className="mt-3 animate-pulse text-center text-sm text-mute">🎭 El Director está escribiendo…</p>}
-            {typing.length > 0 && <p className="mt-2 text-xs text-mute">{typing.join(', ')} escribiendo…</p>}
-            {(error || allFailed) && (
-              <div className="card mt-3 border-danger text-sm">
-                <p className="text-danger">{allFailed ? `Nadie puede responder (${room?.lastError ?? 'cuota agotada'}).` : error}</p>
-                <button className="btn mt-2" onClick={() => void (remote ? backend.requestTurn() : triggerDirector(me, collectPendingInput(snap)))}>Reintentar</button>
-              </div>
-            )}
-            {!keyRing.hasAny() && !spectator && <p className="card mt-3 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
-          </div>
-          {canRoll && <button className="btn-primary mx-3 mb-2" onClick={startRoll}>🎲 Tirar {TRAIT_LABEL[pendingRoll.trait as TraitKey]} — {pendingRoll.reason}</button>}
-          {spectator ? (
-            <p className="border-t border-line p-3 text-center text-sm text-mute">Modo espectador (solo lectura)</p>
-          ) : tab === 'ic' ? (
-            <Composer prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(''); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} onDice={() => setDice(true)} />
-          ) : (
-            <>
-              {remote && <button className="mx-3 mb-1 text-left text-xs text-mute" onClick={() => setWhisperPrivate(!whisperPrivate)}>{whisperPrivate ? '🔒 Susurro privado al Director (solo tú lo ves)' : '📢 Nota a la mesa y al Director'} — tocar para cambiar</button>}
-              {!remote && <p className="mx-3 mb-1 text-xs text-mute">Susurro al Director: ajusta ritmo o corrige detalles sin romper la inmersión.</p>}
-              <Composer placeholder="Susurra al Director…" disabled={busy} onSend={(t) => void sendOOC(t)} />
-            </>
-          )}
-          <p className="px-3 pb-1 text-[10px] text-mute">Contexto ≈ {tokensIn + tokensOut} tokens usados · {calls} llamadas</p>
+    <div className="relative flex h-full flex-col">
+      <Embers count={8} />
+      <header className="relative z-10 flex items-center gap-1 border-b border-line px-2 py-2">
+        <button className="flex h-10 w-10 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la partida"><IconBack size={20} /></button>
+        <div className="min-w-0 flex-1 text-center">
+          <h1 className="display truncate text-xl leading-tight">{snap.config.title}</h1>
+          <p className="text-[10px] uppercase tracking-[0.16em] text-mute">Capítulo {snap.config.chapter} · Escena {Math.max(1, scene)}</p>
         </div>
-      </Screen>
+        <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Modo de lectura">
+          {([['novela', IconBook, 'Modo Novela'], ['tarjetas', IconCards, 'Modo Tarjetas']] as const).map(([id, Ico, label]) => (
+            <button key={id} className={`flex h-8 w-8 items-center justify-center rounded-full ${readMode === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} aria-label={label} aria-pressed={readMode === id} onClick={() => setSettings({ readMode: id })}><Ico size={16} /></button>
+          ))}
+        </div>
+        <button className="flex h-10 w-10 items-center justify-center rounded-full text-mute" onClick={onOpenSettings} aria-label="Ajustes"><IconGear size={20} /></button>
+      </header>
+      {room && <div className="relative z-10 border-b border-line px-4 py-1.5 text-[11px] uppercase tracking-[0.14em] text-mute">Sala <span className="text-fg">{room.code}</span> · {room.pace === 'directo' ? 'En directo' : 'Asíncrono'} · {snap.players.length} jugadores</div>}
+      {room?.pace === 'asincrono' && !spectator && <RoundBar room={room} players={snap.players} actions={snap.actions} meId={backend.myId} onAdvance={(f) => void backend.advanceRound(f)} />}
+
+      <div className="relative z-10 flex gap-2 px-4 py-2">
+        {(['ic', 'ooc'] as const).map((t) => <button key={t} className={`chip ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t === 'ic' ? 'En personaje' : 'Mesa (OOC)'}</button>)}
+      </div>
+
+      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {sceneImg && <img src={sceneImg} alt="Escena ilustrada" className="mb-4 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
+        <ChatLog messages={visible} meId={backend.myId} mode={readMode} onPickAction={(a) => setPrefill(a)} onMark={mark} />
+        {(busy || (room?.turnState === 'awaiting_ai' && !allFailed)) && <p className="mt-4 animate-pulse text-center text-sm italic text-mute">El Director está escribiendo…</p>}
+        {typing.length > 0 && <p className="mt-2 text-xs text-mute">{typing.join(', ')} escribiendo…</p>}
+        {(error || allFailed) && (
+          <div className="card mt-4 border-danger/50 text-sm">
+            <p className="text-danger">{allFailed ? `Nadie puede responder (${room?.lastError ?? 'cuota agotada'}).` : error}</p>
+            <button className="btn mt-2" onClick={() => void (remote ? backend.requestTurn() : triggerDirector(me, collectPendingInput(snap)))}>Reintentar</button>
+          </div>
+        )}
+        {!keyRing.hasAny() && !spectator && <p className="card mt-4 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
+      </div>
+
+      <div className="relative z-10 border-t border-line bg-bg">
+        {canRoll && (
+          <button className="btn-primary mx-3 mt-3 flex w-[calc(100%-1.5rem)] items-center justify-center gap-2" onClick={startRoll}>
+            <IconD20 size={18} />Tirar {TRAIT_LABEL[pendingRoll.trait as TraitKey]} · {pendingRoll.reason}
+          </button>
+        )}
+        {spectator ? (
+          <p className="p-3 text-center text-sm text-mute">Modo espectador (solo lectura)</p>
+        ) : (
+          <>
+            <div className="flex justify-around px-2 pt-2 text-mute">
+              {([[IconSheet, 'Ficha', () => setPanel(true)], [IconWhisper, 'Susurro', () => setTab(tab === 'ooc' ? 'ic' : 'ooc')], [IconD20, 'Dados', () => setDice(true)], [IconImage, 'Ilustrar', () => void illustrate()]] as const).map(([Ico, label, fn]) => (
+                <button key={label} className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] uppercase tracking-[0.14em] ${label === 'Susurro' && tab === 'ooc' ? 'text-world' : ''}`} onClick={fn}><Ico size={20} />{label}</button>
+              ))}
+            </div>
+            {tab === 'ooc' && remote && <button className="mx-4 mb-1 text-left text-[11px] uppercase tracking-[0.12em] text-mute" onClick={() => setWhisperPrivate(!whisperPrivate)}>{whisperPrivate ? 'Susurro privado: solo tú lo ves' : 'Nota a la mesa y al Director'} · tocar para cambiar</button>}
+            {tab === 'ic' ? (
+              <Composer prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(''); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} />
+            ) : (
+              <Composer placeholder="Susurra al Director…" disabled={busy} onSend={(t) => void sendOOC(t)} />
+            )}
+          </>
+        )}
+        <p className="px-4 pb-1 text-center text-[10px] uppercase tracking-[0.14em] text-mute">{tokensIn + tokensOut} tokens · {calls} llamadas</p>
+      </div>
+
       {privacy && (
-        <button className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-bg text-center" onClick={() => setPrivacy(false)}>
-          <p className="text-sm text-mute">Pantalla de privacidad</p>
-          <p className="my-3 text-3xl font-semibold">Pasa el móvil a {snap.characters[passIdx]?.name}</p>
+        <button className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-bg px-6 text-center" onClick={() => setPrivacy(false)}>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-mute">Pantalla de privacidad</p>
+          <p className="display my-4 text-5xl leading-tight">Pasa el móvil a {snap.characters[passIdx]?.name}</p>
           <p className="text-sm text-mute">Toca cuando esté listo</p>
         </button>
       )}

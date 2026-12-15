@@ -14,7 +14,7 @@ export interface GenResult {
 }
 export type Generate = (apiKey: string, req: GenRequest) => Promise<GenResult>;
 
-export type ErrorKind = 'quota' | 'auth' | 'network' | 'other';
+export type ErrorKind = 'quota' | 'auth' | 'notfound' | 'network' | 'other';
 
 /** Clasifica errores del SDK/red. 429 y RESOURCE_EXHAUSTED → cuota. */
 export function classifyError(e: unknown): ErrorKind {
@@ -22,6 +22,7 @@ export function classifyError(e: unknown): ErrorKind {
   const status = err?.status ?? err?.code;
   const msg = (err?.message ?? String(e)).toLowerCase();
   if (status === 429 || msg.includes('resource_exhausted') || msg.includes('quota') || msg.includes('"code":429') || msg.includes('rate limit')) return 'quota';
+  if (status === 404 || msg.includes('is not found') || msg.includes('not_found') || msg.includes('no longer available')) return 'notfound';
   if (status === 401 || status === 403 || msg.includes('api key not valid') || msg.includes('permission_denied')) return 'auth';
   if (err?.name === 'AbortError' || msg.includes('failed to fetch') || msg.includes('network') || msg.includes('timeout') || msg.includes('timed out')) return 'network';
   return 'other';

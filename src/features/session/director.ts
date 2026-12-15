@@ -1,4 +1,4 @@
-import { applyTurn } from '@/core/applyTurn';
+import { applyTurn, describeChanges } from '@/core/applyTurn';
 import { generateSummary, generateTurn, type DirectorDeps } from '@/core/gemini/director';
 import { buildSummaryPrompt, buildSystemPrompt, buildTurnPrompt } from '@/core/gemini/prompts';
 import { buildSections, formatMessage, pendingForSummary } from '@/core/memory/memory';
@@ -57,6 +57,10 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
       ...after.entities.filter((e, i) => !same(e, before.entities[i])).map((e) => backend.saveEntity(e)),
       ...after.characters.filter((c, i) => !same(c, before.characters[i])).map((c) => backend.saveCharacter(c)),
     ]);
+    const events = describeChanges(before, after);
+    if (events.length) {
+      await backend.postMessage({ campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'system', authorId: backend.myId, authorName: 'Crónica', text: events.join(' · '), visibility: 'public', recipientId: null, chapter: config.chapter });
+    }
     await maybeSummarize(backend, snap, deps, turn.endChapter);
     // En salas remotas el capítulo lo incrementa release_ai_turn(p_end_chapter) de forma atómica (el titular del lock puede no ser el anfitrión).
     if (turn.endChapter && backend.kind === 'local') await backend.saveConfig({ ...config, chapter: config.chapter + 1 });

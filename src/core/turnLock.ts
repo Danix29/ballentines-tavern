@@ -1,4 +1,4 @@
-import { QuotaExhaustedError, NoKeysError } from './gemini/director';
+import { QuotaExhaustedError, NoKeysError, ModelUnavailableError } from './gemini/director';
 import { log } from './logger';
 
 export interface ClaimResult {
@@ -12,7 +12,7 @@ export interface TurnLockApi {
   release(success: boolean, error?: string, endChapter?: boolean): Promise<void>;
 }
 
-export type RunOutcome = 'done' | 'busy' | 'idle' | 'failed_quota' | 'failed_nokeys' | 'failed_error';
+export type RunOutcome = 'done' | 'busy' | 'idle' | 'failed_quota' | 'failed_nokeys' | 'failed_model' | 'failed_error';
 
 /** 90 s: timeout de Gemini (40 s) + posible reparación JSON + resumen, sin expirar a mitad de turno. */
 export const LOCK_TTL_SECONDS = 90;
@@ -29,7 +29,7 @@ export async function runWithTurnLock(api: TurnLockApi, work: () => Promise<void
     await api.release(true, undefined, res?.endChapter === true);
     return 'done';
   } catch (e) {
-    const outcome: RunOutcome = e instanceof QuotaExhaustedError ? 'failed_quota' : e instanceof NoKeysError ? 'failed_nokeys' : 'failed_error';
+    const outcome: RunOutcome = e instanceof QuotaExhaustedError ? 'failed_quota' : e instanceof NoKeysError ? 'failed_nokeys' : e instanceof ModelUnavailableError ? 'failed_model' : 'failed_error';
     log.warn('turnlock', `Turno fallido (${outcome}); liberando lock para failover`, { msg: (e as Error).message });
     await api.release(false, outcome).catch((re) => log.error('turnlock', 'No se pudo liberar el lock', re));
     return outcome;

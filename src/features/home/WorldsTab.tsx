@@ -1,0 +1,111 @@
+import { useEffect, useMemo, useState } from 'react';
+import { SETTINGS, type SettingTemplate } from '@/core/templates';
+import { TONES, type Tone } from '@/core/schemas/state';
+import { applyWorldAccent } from '@/core/world';
+import { useMyWorlds } from '@/store/myWorlds';
+import { WorldArt } from '@/ui/art/worlds';
+import { IconArrow, IconPlus, IconTrash } from '@/ui/icons';
+import { Modal } from '@/ui/kit';
+
+export interface WorldPick {
+  settingId: string;
+  premise?: string;
+  conflict?: string;
+  factions?: string[];
+  tone?: Tone;
+  title?: string;
+}
+interface Entry { id: string; settingId: string; name: string; tagline: string; accent: string; premise: string; conflict: string; factions: string[]; tone: Tone; custom: boolean }
+
+const TONE_NAMES: Record<(typeof TONES)[number], string> = { crudo: 'crudo', melancolico: 'melancólico', epico: 'épico', distendido: 'distendido', intriga: 'intriga', terror: 'terror psicológico' };
+const fromTemplate = (t: SettingTemplate): Entry => ({ id: t.id, settingId: t.id, name: t.worldName, tagline: t.tagline, accent: t.accent, premise: t.premise, conflict: t.conflict, factions: t.factions, tone: t.tone, custom: false });
+
+export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => void; onCreate: () => void }) {
+  const mine = useMyWorlds((s) => s.worlds);
+  const removeWorld = useMyWorlds((s) => s.remove);
+  const [mode, setMode] = useState<'main' | 'mine'>('main');
+  const [sel, setSel] = useState(1);
+  const [about, setAbout] = useState(false);
+
+  const entries = useMemo<Entry[]>(() => {
+    if (mode === 'main') return SETTINGS.map(fromTemplate);
+    return mine.map((w) => {
+      const base = SETTINGS.find((s) => s.id === w.settingId) ?? (SETTINGS[0] as SettingTemplate);
+      return { id: w.id, settingId: w.settingId, name: w.name, tagline: 'Mundo propio', accent: base.accent, premise: w.premise, conflict: w.conflict, factions: w.factions, tone: w.tone, custom: true };
+    });
+  }, [mode, mine]);
+
+  const current = entries[Math.min(sel, entries.length - 1)];
+  useEffect(() => {
+    applyWorldAccent(current?.accent);
+    return () => applyWorldAccent(undefined);
+  }, [current?.accent]);
+  useEffect(() => setSel(mode === 'main' ? 1 : 0), [mode]);
+
+  return (
+    <div className="mx-auto max-w-md">
+      {current ? (
+        <section className="relative -mx-4 overflow-hidden">
+          <WorldArt settingId={current.settingId} className="h-[440px] w-full" />
+          <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-bg via-bg/80 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 px-5 pb-2 text-center">
+            <h2 className="display text-[38px] leading-none">{current.name}</h2>
+            <p className="narr narr-i mx-auto mt-2 line-clamp-2 max-w-xs text-mute">{current.premise}</p>
+            <button className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] underline underline-offset-4" onClick={() => setAbout(true)}>Acerca de este mundo</button>
+            <button className="btn-primary mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={() => onStart({ settingId: current.settingId, premise: current.premise, conflict: current.conflict, factions: current.factions, tone: current.tone, title: current.custom ? current.name : undefined })}>
+              Empieza tu historia <IconArrow size={18} />
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="pt-10 text-center">
+          <h2 className="display text-3xl">Aún no has creado mundos</h2>
+          <p className="narr narr-i mt-2 text-mute">Un mundo propio guarda premisa, conflicto, facciones y tono para reutilizarlos.</p>
+        </section>
+      )}
+
+      <div className="mt-6 grid grid-cols-2 rounded-full border border-line p-1" role="tablist">
+        {(['main', 'mine'] as const).map((m) => (
+          <button key={m} role="tab" aria-selected={mode === m} className={`rounded-full py-2 text-[11px] font-medium uppercase tracking-[0.16em] ${mode === m ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => setMode(m)}>
+            {m === 'main' ? 'Mundos principales' : 'Mis mundos'}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {entries.map((e, i) => (
+          <div key={e.id} className={`relative overflow-hidden rounded-[20px] border ${i === sel ? 'border-world/60' : 'border-line'}`}>
+            <button className="block w-full text-left" onClick={() => setSel(i)} aria-label={`Elegir ${e.name}`}>
+              <WorldArt settingId={e.settingId} className="h-36 w-full" />
+              <div className="absolute inset-0 bg-gradient-to-t from-bg/90 via-transparent to-transparent" />
+              <span className="display absolute left-3 top-1 text-5xl leading-none text-transparent" style={{ WebkitTextStroke: '1px rgba(255,255,255,0.55)' }}>{i + 1}</span>
+              <span className="absolute inset-x-3 bottom-2 block">
+                <span className="display block text-lg leading-tight">{e.name}</span>
+                {i === sel && <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-world">Elegido</span>}
+              </span>
+            </button>
+            {e.custom && (
+              <button className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-mute" aria-label="Eliminar mundo" onClick={() => removeWorld(e.id)}><IconTrash size={14} /></button>
+            )}
+          </div>
+        ))}
+        {mode === 'mine' && (
+          <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={onCreate}>
+            <IconPlus size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Crear mundo</span>
+          </button>
+        )}
+      </div>
+
+      {about && current && (
+        <Modal title={current.name} onClose={() => setAbout(false)}>
+          <p className="label">Conflicto central</p>
+          <p className="narr mb-4">{current.conflict}</p>
+          <p className="label">Facciones</p>
+          <ul className="narr mb-4">{current.factions.map((f) => <li key={f}>{f}</li>)}</ul>
+          <p className="label">Tono</p>
+          <p className="narr">{TONES.filter((t) => (current.tone[t] ?? 0) >= 5).map((t) => TONE_NAMES[t]).join(', ') || 'equilibrado'}</p>
+        </Modal>
+      )}
+    </div>
+  );
+}

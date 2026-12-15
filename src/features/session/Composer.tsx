@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { IconMic, IconSend, IconStop } from '@/ui/icons';
 
 interface SpeechRec { start(): void; stop(): void; lang: string; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null }
 
@@ -8,7 +9,7 @@ const SpeechCtor = (() => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 })();
 
-export function Composer({ placeholder, disabled, onSend, onTyping, onDice, extraLeft, prefill }: { placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; onDice?: () => void; extraLeft?: React.ReactNode; prefill?: string }) {
+export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, prefill }: { placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; extraLeft?: React.ReactNode; prefill?: string }) {
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
   const rec = useRef<SpeechRec | null>(null);
@@ -51,9 +52,8 @@ export function Composer({ placeholder, disabled, onSend, onTyping, onDice, extr
         onChange={(e) => { setText(e.target.value); onTyping?.(); }}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
       />
-      {SpeechCtor && <button className="btn !px-3" onClick={dictate} aria-label="Dictar por voz">{listening ? '⏹' : '🎤'}</button>}
-      {onDice && <button className="btn !px-3" onClick={onDice} aria-label="Mesa de dados">🎲</button>}
-      <button className="btn-primary !px-4" disabled={disabled || !shown.trim()} onClick={send}>➤</button>
+      {SpeechCtor && <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line text-mute" onClick={dictate} aria-label="Dictar por voz">{listening ? <IconStop size={18} /> : <IconMic size={18} />}</button>}
+      <button className="btn-primary !px-3.5" disabled={disabled || !shown.trim()} onClick={send}><IconSend size={18} /></button>
     </div>
   );
 }

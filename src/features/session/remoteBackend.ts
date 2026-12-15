@@ -4,6 +4,7 @@ import type { CampaignConfig, Character, Clock, Message, RollRecord, WorldEntity
 import type { ChangeEvent, NewMessage, SessionBackend, SessionSnapshot, RoomInfo } from './backend';
 import type { ClaimResult } from '@/core/turnLock';
 import { log } from '@/core/logger';
+import { migrateConfig } from '@/core/models';
 import { characterToRow, toAction, toCharacter, toClock, toEntity, toMessage, toPlayer, toRoll, toRoom } from './remoteMap';
 
 const fail = (e: { message: string } | null, ctx: string) => {
@@ -41,7 +42,7 @@ export class RemoteBackend implements SessionBackend {
     const { data: secrets } = await this.sb.from('character_secrets').select('*');
     const secretOf = new Map((secrets ?? []).map((s) => [s.character_id as string, s.secret as string]));
     const rd = await this.sb.from('round_actions').select('*').eq('room_id', r).eq('round_no', info.roundNo);
-    const cfg = room.data.config as CampaignConfig;
+    const cfg = migrateConfig(room.data.config as CampaignConfig).value; // migración en memoria (el anfitrión la persiste al guardar)
     return {
       campaignId: r,
       config: cfg,
@@ -189,9 +190,20 @@ export async function joinRoom(code: string, nickname: string, spectator: boolea
   fail(error, 'unirse');
   return toRoom(data);
 }
-export async function myRooms() {
+export interface RoomSummary { id: string; code: string; name: string; pace: 'directo' | 'asincrono'; turnState: string; roundNo: number; players: number; answered: number }
+
+/** Mesas del usuario con su estado: ritmo, turno del Director y cuántos han respondido en la ronda asíncrona. */
+export async function myRooms(): Promise<RoomSummary[]> {
   const sb = getSupabase();
-  const { data, error } = await sb.from('rooms').select('id, code, name, pace, status, updated_at').order('updated_at', { ascending: false });
+  const { data, error } = await sb.from('rooms').select('id, code, name, pace, status, turn_state, round_no, updated_at').eq('status', 'activa').order('updated_at', { ascending: false });
   fail(error, 'salas');
-  return data ?? [];
+  return Promise.all(
+    (data ?? []).map(async (r) => {
+      const [p, a] = await Promise.all([
+        sb.from('room_players').select('user_id', { count: 'exact', head: true }).eq('room_id', r.id).neq('role', 'spectator'),
+        r.pace === 'asincrono' ? sb.from('round_actions').select('user_id', { count: 'exact', head: true }).eq('room_id', r.id).eq('round_no', r.round_no) : Promise.resolve({ count: 0 }),
+      ]);
+      return { id: r.id, code: r.code, name: r.name, pace: r.pace, turnState: r.turn_state, roundNo: r.round_no, players: p.count ?? 0, answered: a.count ?? 0 };
+    }),
+  );
 }

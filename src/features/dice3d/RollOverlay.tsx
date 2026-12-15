@@ -6,8 +6,9 @@ import { haptic } from '@/services/haptics';
 import { beep } from '@/services/audio';
 import { webglAvailable, type DiceBoard } from './engine';
 import { DiceStage } from './DiceStage';
-import { DICE_SETS, TRAYS, type DiceSetId, type TrayId } from './sets';
-import { loadJson, saveJson } from '@/services/storage/prefs';
+import { useProfile } from '@/store/profile';
+import { combineAdvantage } from '@/core/rules/d20';
+import { IconFlame } from '@/ui/icons';
 
 export interface RollPlan {
   label: string;
@@ -17,7 +18,6 @@ export interface RollPlan {
   reason?: string;
 }
 
-const LOOK_KEY = 'bt.dice.look';
 
 /** Tirada d20 ligero a pantalla completa (3D con físicas o Tirada Rápida 2D). */
 export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: RollOutcome | null) => void }) {
@@ -25,7 +25,10 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
   const [webglFailed, setWebglFailed] = useState(false);
   const quick = quick2D || webglFailed || !webglAvailable();
   const setSettings = useSettings((s) => s.set);
-  const [look, setLook] = useState(() => loadJson(LOOK_KEY, { set: 'obsidiana' as DiceSetId, tray: 'terciopelo' as TrayId }));
+  const equipped = useProfile((s) => s.equippedSet);
+  const tray = useProfile((s) => s.tray);
+  const destiny = useProfile((s) => s.destiny);
+  const spendDestiny = useProfile((s) => s.spendDestiny);
   const [adv, setAdv] = useState<Advantage>(plan.advantage);
   const [outcome, setOutcome] = useState<RollOutcome | null>(null);
   const [rolling, setRolling] = useState(false);
@@ -96,7 +99,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
 
       <div className="relative min-h-0 flex-1">
         {!quick ? (
-          <DiceStage onBoard={(b) => (board.current = b)} onThrow={doRoll} onError={() => setWebglFailed(true)} setId={look.set} trayId={look.tray} />
+          <DiceStage onBoard={(b) => (board.current = b)} onThrow={doRoll} onError={() => setWebglFailed(true)} setId={equipped} trayId={tray} />
         ) : (
           <div className="flex h-full items-center justify-center gap-6">
             {(tumble.length ? tumble : outcome?.dice ?? Array(adv === 'none' ? 1 : 2).fill('?')).map((v, i) => (
@@ -125,13 +128,12 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
               ))}
             </div>
             <div className="flex gap-2">
-              <select className="input !py-2 text-xs" value={look.set} onChange={(e) => { const l = { ...look, set: e.target.value as DiceSetId }; setLook(l); saveJson(LOOK_KEY, l); }}>
-                {DICE_SETS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <select className="input !py-2 text-xs" value={look.tray} onChange={(e) => { const l = { ...look, tray: e.target.value as TrayId }; setLook(l); saveJson(LOOK_KEY, l); }}>
-                {TRAYS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <button className="btn !py-2 text-xs" onClick={() => setSettings({ quick2D: !quick })}>{quick ? '3D' : '2D rápido'}</button>
+              {destiny > 0 && adv !== 'advantage' && (
+                <button className="btn flex flex-1 items-center justify-center gap-2 !py-2 text-xs" disabled={rolling} onClick={() => { if (spendDestiny()) setAdv(combineAdvantage([adv, 'advantage'])); }}>
+                  <IconFlame size={16} className="text-world" />Gastar Destino · Ventaja ({destiny})
+                </button>
+              )}
+              <button className="btn !py-2 text-xs" onClick={() => setSettings({ quick2D: !quick2D })}>{quick2D ? 'Dados 3D' : 'Tirada 2D'}</button>
             </div>
             <button className="btn-primary w-full" disabled={rolling} onClick={() => void doRoll(0.6)}>{rolling ? 'Rodando…' : `Tirar (${formatFormula(plan.modifier, adv)})`}</button>
           </>

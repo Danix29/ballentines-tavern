@@ -16,7 +16,7 @@ export function KeysSection() {
       <p className="mb-2 text-xs text-mute">Nunca se suben a Supabase ni las ve nadie. La primera es la principal; si agota su cuota (429) se rota a la siguiente. Consíguela gratis en aistudio.google.com.</p>
       {keyRing.list().map((k, i) => (
         <div key={k.id} className="mb-1 flex items-center justify-between text-sm">
-          <span>{i === 0 ? '⭐ ' : ''}{k.label} <span className="text-mute">{KeyRing.mask(k.key)}</span>{keyRing.isCoolingDown(k.id) ? ' ⏳' : ''}</span>
+          <span>{i === 0 ? '(principal) ' : ''}{k.label} <span className="text-mute">{KeyRing.mask(k.key)}</span>{keyRing.isCoolingDown(k.id) ? ' (en pausa)' : ''}</span>
           <button className="text-danger" onClick={() => { keyRing.remove(k.id); refresh(); }}>Quitar</button>
         </div>
       ))}
