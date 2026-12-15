@@ -3,7 +3,8 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { log } from '@/core/logger';
 import { isUpdateAvailable, manifestUrl, validateManifest, type VersionManifest } from './version';
 
-export const OTA_REPO = import.meta.env.VITE_OTA_REPO ?? '';
+/** Repositorio público con las Releases OTA (se puede sobrescribir con VITE_OTA_REPO). */
+export const OTA_REPO = import.meta.env.VITE_OTA_REPO || 'Danix29/ballentines-tavern';
 export const isNative = (): boolean => Capacitor.isNativePlatform();
 export const otaConfigured = (): boolean => !!OTA_REPO && !OTA_REPO.includes('TU_USUARIO');
 
