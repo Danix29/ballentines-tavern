@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ballentine\'s Tavern</string>
+    <string name="title_activity_main">Ballentine\'s Tavern</string>
+    <string name="package_name">com.ballentinestavern.app</string>
+    <string name="custom_url_scheme">com.ballentinestavern.app</string>
+</resources>
