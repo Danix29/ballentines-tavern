@@ -7,7 +7,7 @@ import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { SessionScreen } from '@/features/session/SessionScreen';
 import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
 import { applyTheme } from '@/features/themes/themes';
-import { confirmBoot } from '@/features/ota/updater';
+import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
 import { supabaseConfigured } from '@/services/supabase/client';
 import { deviceId } from '@/features/session/flows';
 import { useSession } from '@/store/session';
@@ -48,7 +48,7 @@ export default function App() {
 
   useEffect(() => {
     void confirmBoot();
-    void loadRemoteFlags(import.meta.env.VITE_OTA_REPO);
+    void loadRemoteFlags(OTA_REPO);
   }, []);
 
   const guard = async (fn: () => Promise<void>) => {
