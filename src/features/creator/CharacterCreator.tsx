@@ -1,0 +1,122 @@
+import { useState } from 'react';
+import { TRAITS, TRAIT_LABEL, type Character, type TraitKey } from '@/core/schemas/state';
+import { buildCharacter, emptyDraft, traitsValid, validateDraft, type CharacterDraft } from '@/core/characterBuilder';
+import { DILEMMAS, QUIRKS, TRAIT_VALUES } from '@/core/templates';
+import { Field, Screen } from '@/ui/kit';
+
+const STEPS = ['Quién eres', 'Rasgos', 'Dilemas', 'Virtud y defecto', 'Vínculos', 'Secreto'] as const;
+
+export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: string; onDone: (c: Character) => void; onCancel: () => void }) {
+  const [step, setStep] = useState(0);
+  const [d, setD] = useState<CharacterDraft>(emptyDraft());
+  const [errors, setErrors] = useState<string[]>([]);
+  const patch = (p: Partial<CharacterDraft>) => setD((prev) => ({ ...prev, ...p }));
+
+  const canNext = [d.name.trim().length >= 2, traitsValid(d.traits), d.dilemmaChoices.filter((c) => c !== undefined).length === DILEMMAS.length, !!d.virtue && !!d.flaw, true, true][step] ?? false;
+
+  const finish = () => {
+    const errs = validateDraft(d);
+    setErrors(errs);
+    if (errs.length === 0) onDone(buildCharacter(d, ownerId));
+  };
+
+  return (
+    <Screen title={`Nuevo personaje · ${step + 1}/${STEPS.length}`} onBack={step === 0 ? onCancel : () => setStep(step - 1)}>
+      <div className="mb-4 flex gap-1" aria-hidden>
+        {STEPS.map((s, i) => (
+          <div key={s} className={`h-1 flex-1 rounded-full ${i <= step ? 'bg-accent' : 'bg-line'}`} />
+        ))}
+      </div>
+      <h2 className="mb-3 text-lg font-semibold">{STEPS[step]}</h2>
+
+      {step === 0 && (
+        <>
+          <Field label="Nombre">
+            <input className="input" value={d.name} onChange={(e) => patch({ name: e.target.value })} maxLength={40} placeholder="Ej. Elara Venn" autoFocus />
+          </Field>
+          <Field label="Concepto en una frase">
+            <input className="input" value={d.concept} onChange={(e) => patch({ concept: e.target.value })} maxLength={80} placeholder="Ej. Ex-médica de guerra que huye de su pasado" />
+          </Field>
+        </>
+      )}
+
+      {step === 1 && (
+        <>
+          <p className="mb-3 text-sm text-mute">Asigna cada valor ({TRAIT_VALUES.map((v) => (v > 0 ? `+${v}` : v)).join(', ')}) a un rasgo. Cada valor se usa una vez.</p>
+          {TRAITS.map((k) => (
+            <TraitRow key={k} k={k} value={d.traits[k]} used={Object.entries(d.traits).filter(([kk]) => kk !== k).map(([, v]) => v as number)} onChange={(v) => patch({ traits: { ...d.traits, [k]: v } })} />
+          ))}
+        </>
+      )}
+
+      {step === 2 &&
+        DILEMMAS.map((dl, i) => (
+          <div key={dl.id} className="card mb-3">
+            <p className="mb-2 text-sm">{dl.question}</p>
+            {dl.options.map((o, oi) => (
+              <button key={o.text} className={`btn mb-2 block w-full text-left ${d.dilemmaChoices[i] === oi ? '!border-accent' : ''}`} onClick={() => { const c = [...d.dilemmaChoices]; c[i] = oi as 0 | 1; patch({ dilemmaChoices: c }); }}>
+                {o.text}
+              </button>
+            ))}
+          </div>
+        ))}
+
+      {step === 3 && (
+        <>
+          {(['virtud', 'defecto'] as const).map((kind) => (
+            <div key={kind} className="mb-4">
+              <span className="label">{kind === 'virtud' ? 'Virtud (ventaja)' : 'Defecto (desventaja)'}</span>
+              {QUIRKS.filter((qk) => qk.kind === kind).map((qk) => {
+                const sel = (kind === 'virtud' ? d.virtue : d.flaw)?.id === qk.id;
+                return (
+                  <button key={qk.id} className={`btn mb-2 block w-full text-left ${sel ? '!border-accent' : ''}`} onClick={() => patch(kind === 'virtud' ? { virtue: qk } : { flaw: qk })}>
+                    <b>{qk.name}</b> <span className="text-mute">({TRAIT_LABEL[qk.trait as TraitKey]})</span>
+                    <span className="block text-xs text-mute">{qk.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </>
+      )}
+
+      {step === 4 && (
+        <>
+          <Field label="Un aliado"><input className="input" value={d.ally} onChange={(e) => patch({ ally: e.target.value })} maxLength={40} /></Field>
+          <Field label="Un rival"><input className="input" value={d.rival} onChange={(e) => patch({ rival: e.target.value })} maxLength={40} /></Field>
+          <Field label="Alguien a quien debes algo"><input className="input" value={d.debt} onChange={(e) => patch({ debt: e.target.value })} maxLength={40} /></Field>
+        </>
+      )}
+
+      {step === 5 && (
+        <Field label="Un secreto que nadie en la mesa conoce (solo lo ve tu Director privado)">
+          <textarea className="input min-h-28" value={d.secret} onChange={(e) => patch({ secret: e.target.value })} maxLength={500} />
+        </Field>
+      )}
+
+      {errors.map((e) => <p key={e} className="mb-1 text-sm text-danger">{e}</p>)}
+      <div className="mt-4 flex gap-2">
+        {step < STEPS.length - 1 ? (
+          <button className="btn-primary flex-1" disabled={!canNext} onClick={() => setStep(step + 1)}>Siguiente</button>
+        ) : (
+          <button className="btn-primary flex-1" onClick={finish}>Crear personaje</button>
+        )}
+      </div>
+    </Screen>
+  );
+}
+
+function TraitRow({ k, value, used, onChange }: { k: TraitKey; value?: number; used: number[]; onChange: (v: number) => void }) {
+  return (
+    <div className="mb-2 flex items-center gap-2">
+      <span className="w-24 text-sm">{TRAIT_LABEL[k]}</span>
+      <div className="flex flex-1 gap-1">
+        {TRAIT_VALUES.map((v) => (
+          <button key={v} disabled={used.includes(v)} className={`chip flex-1 py-2 text-center disabled:opacity-25 ${value === v ? 'chip-on' : ''}`} onClick={() => onChange(v)}>
+            {v > 0 ? `+${v}` : v}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
