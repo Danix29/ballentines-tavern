@@ -22,7 +22,8 @@ const LOOK_KEY = 'bt.dice.look';
 /** Tirada d20 ligero a pantalla completa (3D con físicas o Tirada Rápida 2D). */
 export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: RollOutcome | null) => void }) {
   const quick2D = useSettings((s) => s.quick2D);
-  const quick = quick2D || !webglAvailable();
+  const [webglFailed, setWebglFailed] = useState(false);
+  const quick = quick2D || webglFailed || !webglAvailable();
   const setSettings = useSettings((s) => s.set);
   const [look, setLook] = useState(() => loadJson(LOOK_KEY, { set: 'obsidiana' as DiceSetId, tray: 'terciopelo' as TrayId }));
   const [adv, setAdv] = useState<Advantage>(plan.advantage);
@@ -61,6 +62,11 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
       }
       try {
         const values = await board.current.roll(Array(adv === 'none' ? 1 : 2).fill('d20'), power);
+        if (values.length === 0) {
+          busy.current = false;
+          setRolling(false);
+          return;
+        }
         finish(resolveRoll(values, plan.modifier, adv, plan.difficulty));
       } catch {
         busy.current = false;
@@ -90,7 +96,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
 
       <div className="relative min-h-0 flex-1">
         {!quick ? (
-          <DiceStage onBoard={(b) => (board.current = b)} onThrow={doRoll} setId={look.set} trayId={look.tray} />
+          <DiceStage onBoard={(b) => (board.current = b)} onThrow={doRoll} onError={() => setWebglFailed(true)} setId={look.set} trayId={look.tray} />
         ) : (
           <div className="flex h-full items-center justify-center gap-6">
             {(tumble.length ? tumble : outcome?.dice ?? Array(adv === 'none' ? 1 : 2).fill('?')).map((v, i) => (

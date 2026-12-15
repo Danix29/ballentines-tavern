@@ -21,6 +21,7 @@ export interface RoomInfo {
   lockExpires: number;
   failedPlayers: string[];
   lastError: string | null;
+  config: CampaignConfig | null;
 }
 export interface RoundAction {
   userId: string;
@@ -52,7 +53,9 @@ export type ChangeEvent =
   | { table: 'rolls'; row: RollRecord }
   | { table: 'room'; row: RoomInfo }
   | { table: 'players'; row: PlayerInfo; deleted?: boolean }
-  | { table: 'actions'; row: RoundAction };
+  | { table: 'actions'; row: RoundAction }
+  | { table: 'config'; row: CampaignConfig }
+  | { table: 'resync'; row: SessionSnapshot };
 
 export type NewMessage = Omit<Message, 'id' | 'createdAt' | 'meta'> & { meta?: Message['meta'] };
 

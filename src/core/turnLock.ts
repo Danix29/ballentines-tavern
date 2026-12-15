@@ -9,23 +9,24 @@ export interface ClaimResult {
 }
 export interface TurnLockApi {
   claim(ttlSeconds: number): Promise<ClaimResult>;
-  release(success: boolean, error?: string): Promise<void>;
+  release(success: boolean, error?: string, endChapter?: boolean): Promise<void>;
 }
 
 export type RunOutcome = 'done' | 'busy' | 'idle' | 'failed_quota' | 'failed_nokeys' | 'failed_error';
 
-export const LOCK_TTL_SECONDS = 45;
+/** 90 s: timeout de Gemini (40 s) + posible reparación JSON + resumen, sin expirar a mitad de turno. */
+export const LOCK_TTL_SECONDS = 90;
 
 /**
  * Ejecuta `work` bajo el Turn Lock atómico. Si falla por cuota/sin claves/red, libera el lock
  * en estado "fallido" para que otro jugador con clave propia pueda reclamar el turno (failover).
  */
-export async function runWithTurnLock(api: TurnLockApi, work: () => Promise<void>, ttl = LOCK_TTL_SECONDS): Promise<RunOutcome> {
+export async function runWithTurnLock(api: TurnLockApi, work: () => Promise<void | { endChapter?: boolean }>, ttl = LOCK_TTL_SECONDS): Promise<RunOutcome> {
   const claim = await api.claim(ttl);
   if (!claim.granted) return claim.reason === 'not_awaiting' ? 'idle' : 'busy';
   try {
-    await work();
-    await api.release(true);
+    const res = await work();
+    await api.release(true, undefined, res?.endChapter === true);
     return 'done';
   } catch (e) {
     const outcome: RunOutcome = e instanceof QuotaExhaustedError ? 'failed_quota' : e instanceof NoKeysError ? 'failed_nokeys' : 'failed_error';

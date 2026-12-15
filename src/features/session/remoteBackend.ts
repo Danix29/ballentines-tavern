@@ -70,7 +70,17 @@ export class RemoteBackend implements SessionBackend {
     on('round_actions', f, (p) => cb({ table: 'actions', row: toAction(p.new) }));
     on('room_players', f, (p) => cb(p.eventType === 'DELETE' ? { table: 'players', row: toPlayer(p.old), deleted: true } : { table: 'players', row: toPlayer(p.new) }));
     on('rooms', `id=eq.${this.roomId}`, (p) => cb({ table: 'room', row: toRoom(p.new) }));
-    ch.subscribe((status) => log.info('realtime', `canal ${status}`));
+    let connected = false;
+    let dropped = false;
+    ch.subscribe((status) => {
+      log.info('realtime', `canal ${status}`);
+      if (status === 'SUBSCRIBED') {
+        // Tras una reconexión se pudieron perder eventos: recarga el snapshot completo.
+        if (connected && dropped) void this.load().then((snap) => cb({ table: 'resync', row: snap })).catch((e: Error) => log.warn('realtime', 'resync fallido', e.message));
+        connected = true;
+        dropped = false;
+      } else if (connected && (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) dropped = true;
+    });
     this.channel = ch;
     return () => void this.sb.removeChannel(ch);
   }
@@ -121,8 +131,9 @@ export class RemoteBackend implements SessionBackend {
     fail(error, 'tirada');
   }
   async saveConfig(cfg: CampaignConfig) {
+    // Solo el anfitrión puede (RLS rooms_upd); para el resto es un no-op silencioso: no debe romper el turno.
     const { error } = await this.sb.from('rooms').update({ config: cfg }).eq('id', this.roomId);
-    fail(error, 'config');
+    if (error) log.warn('session', 'saveConfig rechazado', error.message);
   }
   async requestTurn() {
     const { error } = await this.sb.rpc('request_ai_turn', { p_room: this.roomId });
@@ -138,8 +149,8 @@ export class RemoteBackend implements SessionBackend {
       }
       return data as ClaimResult;
     },
-    release: async (success: boolean, err?: string) => {
-      const { error } = await this.sb.rpc('release_ai_turn', { p_room: this.roomId, p_success: success, p_error: err ?? null });
+    release: async (success: boolean, err?: string, endChapter?: boolean) => {
+      const { error } = await this.sb.rpc('release_ai_turn', { p_room: this.roomId, p_success: success, p_error: err ?? null, p_end_chapter: endChapter === true });
       fail(error, 'release_ai_turn');
     },
   };

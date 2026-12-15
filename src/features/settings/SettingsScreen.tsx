@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { THEMES } from '@/features/themes/themes';
 import { DiagnosticsPanel } from '@/features/diagnostics/DiagnosticsPanel';
 import { OtaPanel } from '@/features/ota/OtaPanel';
@@ -15,23 +15,13 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [diagOpen, setDiagOpen] = useState(false);
   const [cacheKb, setCacheKb] = useState(0);
   const [msg, setMsg] = useState('');
-  const wake = useRef<WakeLockSentinel | null>(null);
   useEffect(() => void imageCacheBytes().then((b) => setCacheKb(Math.round(b / 1024))), []);
-  useEffect(() => () => void wake.current?.release(), []);
 
   const tapVersion = () => {
     const n = taps + 1;
     setTaps(n);
     if (n >= 5) { setDiagOpen(true); s.set({ diagnostics: true }); setTaps(0); }
   };
-  const keepAwake = async (v: boolean) => {
-    s.set({ keepAwake: v });
-    try {
-      if (v) wake.current = await navigator.wakeLock.request('screen');
-      else { await wake.current?.release(); wake.current = null; }
-    } catch { /* no soportado */ }
-  };
-
   return (
     <Screen title="Ajustes" onBack={onBack}>
       <div className="space-y-4 pb-8">
@@ -68,7 +58,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           <Toggle label="Modo ahorro (30 FPS en 3D)" value={s.powerSave} onChange={(v) => s.set({ powerSave: v })} />
           <Toggle label="Vibración háptica" value={s.haptics} onChange={(v) => s.set({ haptics: v })} />
           <Toggle label="Efectos de sonido" value={s.sound} onChange={(v) => s.set({ sound: v })} />
-          <Toggle label="Pantalla siempre encendida" value={s.keepAwake} onChange={(v) => void keepAwake(v)} />
+          <Toggle label="Pantalla siempre encendida" value={s.keepAwake} onChange={(v) => s.set({ keepAwake: v })} />
         </div>
 
         <AccountSection />

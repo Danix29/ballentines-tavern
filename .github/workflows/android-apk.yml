@@ -37,4 +37,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Adjuntar a Release (solo con tag apk-v*)
         if: github.ref_type == 'tag'
-        run: gh release create "${{ github.ref_name }}" android/app/build/outputs/apk/debug/app-debug.apk --title "APK ${{ github.ref_name }}" --notes "APK debug de Ballentine's Tavern"
+        run: gh release create "${{ github.ref_name }}" android/app/build/outputs/apk/debug/app-debug.apk --latest=false --title "APK ${{ github.ref_name }}" --notes "APK debug de Ballentine's Tavern"

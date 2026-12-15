@@ -14,7 +14,8 @@ export function FreeRoller({ onBack }: { onBack: () => void }) {
   const [err, setErr] = useState('');
   const board = useRef<DiceBoard | null>(null);
   const busy = useRef(false);
-  const quick = useSettings((s) => s.quick2D) || !webglAvailable();
+  const [webglFailed, setWebglFailed] = useState(false);
+  const quick = useSettings((s) => s.quick2D) || webglFailed || !webglAvailable();
 
   const roll = async (power = 0.6) => {
     if (busy.current) return;
@@ -25,6 +26,7 @@ export function FreeRoller({ onBack }: { onBack: () => void }) {
       let dice: number[];
       if (quick || !board.current) dice = Array.from({ length: f.count }, () => 1 + Math.floor(Math.random() * f.sides));
       else dice = await board.current.roll(Array(f.count).fill(`d${f.sides}`) as RollDie[], power);
+      if (dice.length === 0) return; // cancelado
       const { kept, total } = evalFormula(f, dice);
       setResult(`${formula} → [${dice.join(', ')}]${f.keep ? ` conserva [${kept.join(', ')}]` : ''}${f.modifier ? ` ${f.modifier > 0 ? '+' : ''}${f.modifier}` : ''} = ${total}`);
     } catch (e) {
@@ -38,7 +40,7 @@ export function FreeRoller({ onBack }: { onBack: () => void }) {
     <Screen title="Mesa de dados" onBack={onBack}>
       <div className="flex h-full flex-col gap-3">
         <div className="min-h-64 flex-1 overflow-hidden rounded-2xl border border-line">
-          {!quick && <DiceStage onBoard={(b) => (board.current = b)} onThrow={(p) => void roll(p)} />}
+          {!quick && <DiceStage onBoard={(b) => (board.current = b)} onThrow={(p) => void roll(p)} onError={() => setWebglFailed(true)} />}
           {quick && <p className="p-6 text-center text-mute">Modo 2D rápido activo (Ajustes o WebGL no disponible).</p>}
         </div>
         <div className="flex flex-wrap gap-2">

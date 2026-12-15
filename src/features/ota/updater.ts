@@ -14,7 +14,7 @@ export type OtaState =
   | { phase: 'uptodate'; version: string }
   | { phase: 'available'; manifest: VersionManifest }
   | { phase: 'downloading'; percent: number; manifest: VersionManifest }
-  | { phase: 'ready'; manifest: VersionManifest }
+  | { phase: 'ready'; manifest: VersionManifest; bundleId: string }
   | { phase: 'error'; message: string };
 
 export async function checkForUpdate(channel: 'stable' | 'beta', current: string = __APP_VERSION__): Promise<OtaState> {
@@ -31,7 +31,7 @@ export async function checkForUpdate(channel: 'stable' | 'beta', current: string
 }
 
 /** Descarga el bundle (verifica SHA-256) y lo deja preparado; applyUpdate lo activa. */
-export async function downloadUpdate(manifest: VersionManifest, onProgress: (p: number) => void): Promise<void> {
+export async function downloadUpdate(manifest: VersionManifest, onProgress: (p: number) => void): Promise<string> {
   if (!isNative()) throw new Error('Las actualizaciones OTA solo funcionan en la app Android');
   const sub = await CapacitorUpdater.addListener('updaterEvent', (e) => {
     if (e.type === 'download') onProgress(e.data.percent);
@@ -39,17 +39,15 @@ export async function downloadUpdate(manifest: VersionManifest, onProgress: (p: 
   try {
     const bundle = await CapacitorUpdater.download({ url: manifest.url, version: manifest.version, checksum: manifest.sha256 });
     log.info('ota', `Bundle ${manifest.version} descargado`, { id: bundle.id });
+    return bundle.id;
   } finally {
     await sub.remove();
   }
 }
 
 /** Activa el bundle descargado y recarga. Si no llama a notifyAppReady a tiempo, el plugin revierte solo. */
-export async function applyUpdate(version: string): Promise<void> {
-  const { bundles } = await CapacitorUpdater.list();
-  const target = bundles.find((b) => b.version === version);
-  if (!target) throw new Error('Bundle no encontrado');
-  await CapacitorUpdater.set({ id: target.id });
+export async function applyUpdate(bundleId: string): Promise<void> {
+  await CapacitorUpdater.set({ id: bundleId });
 }
 
 /** Confirma el arranque correcto: cancela el rollback automático. Llamar tras el primer render. */

@@ -223,7 +223,8 @@ begin
   return jsonb_build_object('granted', true, 'seq', r.turn_seq);
 end $$;
 
-create or replace function public.release_ai_turn(p_room uuid, p_success boolean, p_error text default null)
+drop function if exists public.release_ai_turn(uuid, boolean, text);
+create or replace function public.release_ai_turn(p_room uuid, p_success boolean, p_error text default null, p_end_chapter boolean default false)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare r public.rooms;
 begin
@@ -233,7 +234,10 @@ begin
     update public.rooms
        set turn_state = 'idle', turn_seq = turn_seq + 1, lock_holder = null, lock_expires = null,
            failed_players = '{}', last_error = null,
-           round_no = case when pace = 'asincrono' then round_no + 1 else round_no end, updated_at = now()
+           round_no = case when pace = 'asincrono' then round_no + 1 else round_no end,
+           -- el cierre de capítulo se hace aquí (atómico): el titular del lock puede no ser el anfitrión (RLS rooms_upd)
+           config = case when p_end_chapter then jsonb_set(config, '{chapter}', to_jsonb(coalesce((config->>'chapter')::int, 1) + 1)) else config end,
+           updated_at = now()
      where id = p_room;
   else
     update public.rooms
@@ -255,7 +259,9 @@ begin
   if r.pace <> 'asincrono' then raise exception 'La sala no es asíncrona'; end if;
   if r.turn_state = 'awaiting_ai' then return jsonb_build_object('advanced', false, 'reason', 'ya_en_curso'); end if;
   select count(*) into v_total from public.room_players where room_id = p_room and role <> 'spectator';
-  select count(*) into v_ready from public.round_actions where room_id = p_room and round_no = r.round_no and ready;
+  select count(*) into v_ready from public.round_actions ra
+   where ra.room_id = p_room and ra.round_no = r.round_no and ra.ready
+     and exists (select 1 from public.room_players rp where rp.room_id = p_room and rp.user_id = ra.user_id and rp.role <> 'spectator');
   if v_ready = 0 then return jsonb_build_object('advanced', false, 'missing', v_total, 'reason', 'sin_acciones'); end if;
   if v_ready < v_total and not (p_force and r.host_id = auth.uid()) then
     return jsonb_build_object('advanced', false, 'missing', v_total - v_ready, 'reason', 'faltan');
@@ -264,14 +270,26 @@ begin
   return jsonb_build_object('advanced', true, 'round', r.round_no);
 end $$;
 
+revoke all on function public.create_room(text, text, jsonb, text) from public, anon;
+revoke all on function public.join_room(text, text, boolean) from public, anon;
+revoke all on function public.request_ai_turn(uuid) from public, anon;
+revoke all on function public.claim_ai_turn(uuid, integer) from public, anon;
+revoke all on function public.release_ai_turn(uuid, boolean, text, boolean) from public, anon;
+revoke all on function public.advance_async_round(uuid, boolean) from public, anon;
+revoke all on function public.is_room_member(uuid) from public, anon;
+revoke all on function public.is_room_host(uuid) from public, anon;
+revoke all on function public.is_active_player(uuid) from public, anon;
+revoke all on function public.is_lock_holder(uuid) from public, anon;
 grant execute on function public.create_room(text, text, jsonb, text) to authenticated;
 grant execute on function public.join_room(text, text, boolean) to authenticated;
 grant execute on function public.request_ai_turn(uuid) to authenticated;
 grant execute on function public.claim_ai_turn(uuid, integer) to authenticated;
-grant execute on function public.release_ai_turn(uuid, boolean, text) to authenticated;
+grant execute on function public.release_ai_turn(uuid, boolean, text, boolean) to authenticated;
 grant execute on function public.advance_async_round(uuid, boolean) to authenticated;
-revoke execute on function public.create_room(text, text, jsonb, text) from anon;
-revoke execute on function public.join_room(text, text, boolean) from anon;
+grant execute on function public.is_room_member(uuid) to authenticated;
+grant execute on function public.is_room_host(uuid) to authenticated;
+grant execute on function public.is_active_player(uuid) to authenticated;
+grant execute on function public.is_lock_holder(uuid) to authenticated;
 
 -- ---------- RLS -------------------------------------------------------------
 alter table public.profiles enable row level security;
@@ -304,18 +322,24 @@ create policy players_upd on public.room_players for update to authenticated usi
 create policy players_del on public.room_players for delete to authenticated using (user_id = auth.uid());
 
 create policy chars_sel on public.characters for select to authenticated using (public.is_room_member(room_id));
-create policy chars_ins on public.characters for insert to authenticated with check (owner_id = auth.uid() and public.is_room_member(room_id));
-create policy chars_upd on public.characters for update to authenticated using (public.is_room_member(room_id) and (owner_id = auth.uid() or public.is_lock_holder(room_id)));
+create policy chars_ins on public.characters for insert to authenticated with check (owner_id = auth.uid() and public.is_active_player(room_id));
+create policy chars_upd on public.characters for update to authenticated using (public.is_room_member(room_id) and (owner_id = auth.uid() or public.is_lock_holder(room_id)))
+  with check (
+    public.is_room_member(room_id) and (owner_id = auth.uid() or public.is_lock_holder(room_id))
+    -- room_id y owner_id inmutables
+    and exists (select 1 from public.characters c where c.id = characters.id and c.room_id = characters.room_id and c.owner_id = characters.owner_id)
+  );
 create policy chars_del on public.characters for delete to authenticated using (owner_id = auth.uid());
 
-create policy secrets_all on public.character_secrets for all to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+create policy secrets_all on public.character_secrets for all to authenticated using (owner_id = auth.uid() and exists (select 1 from public.characters c where c.id = character_id and c.owner_id = auth.uid()))
+  with check (owner_id = auth.uid() and exists (select 1 from public.characters c where c.id = character_id and c.owner_id = auth.uid()));
 
 -- Mensajes: los privados solo los ven autor y destinatario. El narrador público exige ser el titular del lock.
 create policy msgs_sel on public.campaign_messages for select to authenticated using (
   public.is_room_member(room_id) and (visibility = 'public' or author_id = auth.uid() or recipient_id = auth.uid())
 );
 create policy msgs_ins on public.campaign_messages for insert to authenticated with check (
-  author_id = auth.uid() and public.is_room_member(room_id) and (
+  author_id = auth.uid() and public.is_active_player(room_id) and (
     role <> 'narrator'
     or (visibility = 'public' and public.is_lock_holder(room_id))
     or (visibility = 'private' and recipient_id = auth.uid())

@@ -1,4 +1,4 @@
-import type { Character, Clock, Message, RollRecord, WorldEntity } from '@/core/schemas/state';
+import type { CampaignConfig, Character, Clock, Message, RollRecord, WorldEntity } from '@/core/schemas/state';
 import type { PlayerInfo, RoomInfo, RoundAction } from './backend';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -39,6 +39,7 @@ export const toRoom = (r: Row): RoomInfo => ({
   lockExpires: ts(r.lock_expires),
   failedPlayers: r.failed_players ?? [],
   lastError: r.last_error ?? null,
+  config: (r.config as CampaignConfig | undefined) ?? null,
 });
 
 /** El secreto NO viaja en `data`: va a character_secrets (RLS solo dueño). */

@@ -46,6 +46,29 @@ export default function App() {
     r.dataset.dyslexia = s.dyslexiaFont ? '1' : '0';
   }, [s.theme, s.customAccent, s.highContrast, s.fontSize, s.lineHeight, s.dyslexiaFont]);
 
+  // Pantalla encendida: Wake Lock con re-adquisición al volver a primer plano (el SO lo libera al ocultar la app).
+  useEffect(() => {
+    if (!s.keepAwake || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let alive = true;
+    const acquire = async () => {
+      try {
+        lock = await navigator.wakeLock.request('screen');
+        if (!alive) void lock.release();
+      } catch (e) {
+        log.warn('wakelock', (e as Error).message);
+      }
+    };
+    const onVis = () => document.visibilityState === 'visible' && void acquire();
+    void acquire();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVis);
+      void lock?.release();
+    };
+  }, [s.keepAwake]);
+
   useEffect(() => {
     void confirmBoot();
     void loadRemoteFlags(OTA_REPO);
@@ -73,7 +96,7 @@ export default function App() {
   const finishCampaign = (cfg: CampaignConfig, mode: PlayMode, chars: Character[]) =>
     guard(async () => {
       if (mode === 'solo' || mode === 'passplay') await createLocalCampaign(cfg, mode, chars, nick);
-      else await createOnlineCampaign(cfg, mode, () => chars[0] as Character, nick);
+      else await createOnlineCampaign(cfg, mode, (ownerId) => ({ ...(chars[0] as Character), ownerId }), nick);
       setView({ name: 'session' });
     });
 

@@ -75,6 +75,7 @@ export class LocalBackend implements SessionBackend {
   }
   async saveConfig(cfg: CampaignConfig) {
     await db.campaigns.update(this.campaignId, { config: cfg, updatedAt: Date.now() });
+    this.emit({ table: 'config', row: cfg });
   }
   async requestTurn() {}
   lock = {

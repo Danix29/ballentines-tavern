@@ -58,7 +58,8 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
       ...after.characters.filter((c, i) => !same(c, before.characters[i])).map((c) => backend.saveCharacter(c)),
     ]);
     await maybeSummarize(backend, snap, deps, turn.endChapter);
-    if (turn.endChapter) await backend.saveConfig({ ...config, chapter: config.chapter + 1 });
+    // En salas remotas el capítulo lo incrementa release_ai_turn(p_end_chapter) de forma atómica (el titular del lock puede no ser el anfitrión).
+    if (turn.endChapter && backend.kind === 'local') await backend.saveConfig({ ...config, chapter: config.chapter + 1 });
   }
   return turn;
 }

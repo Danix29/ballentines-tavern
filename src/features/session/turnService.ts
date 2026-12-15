@@ -35,14 +35,15 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
   const store = useSession.getState();
   store.setBusy(true);
   useRuntime.getState().set({ lockState: backend.kind === 'remote' ? 'reclamando…' : 'local' });
-  const work = async () => {
+  const work = async (): Promise<void | { endChapter?: boolean }> => {
     const snap = useSession.getState().snap;
     if (!snap) return;
     const input = { ...collectPendingInput(snap), ...extra };
     const active = snap.characters.find((c) => c.id === useSession.getState().activeCharacterId);
     if (input.actions.length === 0 && !input.rollReport && !input.whisper) throw new Error('No hay acciones pendientes');
     useRuntime.getState().set({ lockState: 'adquirido' });
-    await runDirectorTurn(backend, snap, directorDeps(), { activeCharacterName: active?.name, ...input }, me);
+    const turn = await runDirectorTurn(backend, snap, directorDeps(), { activeCharacterName: active?.name, ...input }, me);
+    return { endChapter: turn.endChapter && !input.whisper };
   };
   try {
     if (backend.kind === 'local' || extra?.whisper) {

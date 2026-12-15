@@ -20,8 +20,8 @@ export function OtaPanel({ auto }: { auto?: boolean }) {
   const install = async (m: Extract<OtaState, { phase: 'available' }>['manifest']) => {
     try {
       setState({ phase: 'downloading', percent: 0, manifest: m });
-      await downloadUpdate(m, (percent) => setState({ phase: 'downloading', percent, manifest: m }));
-      setState({ phase: 'ready', manifest: m });
+      const bundleId = await downloadUpdate(m, (percent) => setState({ phase: 'downloading', percent, manifest: m }));
+      setState({ phase: 'ready', manifest: m, bundleId });
     } catch (e) {
       setState({ phase: 'error', message: (e as Error).message });
     }
@@ -58,7 +58,7 @@ export function OtaPanel({ auto }: { auto?: boolean }) {
       {state.phase === 'ready' && (
         <div className="mt-2">
           <p className="text-sm text-good">Versión {state.manifest.version} lista.</p>
-          <button className="btn-primary mt-2" onClick={() => void applyUpdate(state.manifest.version).catch((e) => setState({ phase: 'error', message: (e as Error).message }))}>Reiniciar y aplicar</button>
+          <button className="btn-primary mt-2" onClick={() => void applyUpdate(state.bundleId).catch((e) => setState({ phase: 'error', message: (e as Error).message }))}>Reiniciar y aplicar</button>
           <p className="mt-1 text-xs text-mute">Si la nueva versión falla al arrancar, se vuelve sola a la anterior.</p>
         </div>
       )}

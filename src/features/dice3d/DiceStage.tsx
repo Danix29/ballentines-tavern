@@ -12,12 +12,14 @@ interface Props {
   onBoard: (b: DiceBoard | null) => void;
   /** Gesto de lanzamiento (toque, arrastre o agitado) con potencia 0..1. */
   onThrow: (power: number) => void;
+  /** Se invoca si no se pudo crear el contexto WebGL (el padre pasa a modo 2D). */
+  onError?: () => void;
   setId?: DiceSetId;
   trayId?: TrayId;
 }
 
 /** Canvas WebGL con ciclo de vida completo: crea el tablero al montar y lo libera al desmontar. */
-export function DiceStage({ onBoard, onThrow, setId = 'obsidiana', trayId = 'terciopelo' }: Props) {
+export function DiceStage({ onBoard, onThrow, onError, setId = 'obsidiana', trayId = 'terciopelo' }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const boardRef = useRef<DiceBoard | null>(null);
   const throwRef = useRef(onThrow);
@@ -46,6 +48,7 @@ export function DiceStage({ onBoard, onThrow, setId = 'obsidiana', trayId = 'ter
     } catch (e) {
       log.error('dice3d', 'No se pudo iniciar WebGL', (e as Error).message);
       canvas.remove();
+      onError?.();
       return;
     }
     boardRef.current = board;
