@@ -1,0 +1,32 @@
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+/** Guarda un archivo de texto y lo comparte (Android) o lo descarga (web). */
+export async function saveAndShare(filename: string, content: string, mime = 'application/json'): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    const res = await Filesystem.writeFile({ path: filename, data: content, directory: Directory.Cache, encoding: Encoding.UTF8 });
+    await Share.share({ title: filename, url: res.uri });
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function pickTextFile(accept = '.json'): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => {
+      const f = input.files?.[0];
+      if (!f) return reject(new Error('Sin archivo'));
+      void f.text().then(resolve, reject);
+    };
+    input.click();
+  });
+}

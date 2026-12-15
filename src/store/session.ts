@@ -1,0 +1,83 @@
+import { create } from 'zustand';
+import type { ChangeEvent, SessionBackend, SessionSnapshot } from '@/features/session/backend';
+import { log } from '@/core/logger';
+
+const upsert = <T extends { id: string }>(arr: T[], row: T): T[] => {
+  const i = arr.findIndex((x) => x.id === row.id);
+  if (i < 0) return [...arr, row];
+  const next = arr.slice();
+  next[i] = row;
+  return next;
+};
+
+interface SessionState {
+  backend: SessionBackend | null;
+  snap: SessionSnapshot | null;
+  busy: boolean;
+  error: string | null;
+  /** Personaje activo en este dispositivo (Pass & Play cambia de uno a otro). */
+  activeCharacterId: string | null;
+  open: (b: SessionBackend, activeCharacterId?: string | null) => Promise<void>;
+  close: () => void;
+  apply: (e: ChangeEvent) => void;
+  setBusy: (busy: boolean, error?: string | null) => void;
+  setActive: (id: string | null) => void;
+  patchConfig: (patch: Partial<SessionSnapshot['config']>) => void;
+}
+
+let unsub: (() => void) | null = null;
+
+export const useSession = create<SessionState>((set, get) => ({
+  backend: null,
+  snap: null,
+  busy: false,
+  error: null,
+  activeCharacterId: null,
+  async open(b, activeCharacterId = null) {
+    get().close();
+    const snap = await b.load();
+    const mine = snap.characters.find((c) => c.ownerId === b.myId);
+    set({ backend: b, snap, busy: false, error: null, activeCharacterId: activeCharacterId ?? mine?.id ?? snap.characters[0]?.id ?? null });
+    unsub = b.subscribe((e) => get().apply(e));
+    log.info('session', `Sesión abierta (${b.kind})`, { campaign: snap.campaignId });
+  },
+  close() {
+    unsub?.();
+    unsub = null;
+    get().backend?.close();
+    set({ backend: null, snap: null, busy: false, error: null });
+  },
+  apply(e) {
+    set((s) => {
+      if (!s.snap) return s;
+      const snap = { ...s.snap };
+      switch (e.table) {
+        case 'messages':
+          if (snap.messages.some((m) => m.id === e.row.id)) return s;
+          snap.messages = [...snap.messages, e.row].sort((a, b) => a.createdAt - b.createdAt);
+          break;
+        case 'clocks': snap.clocks = upsert(snap.clocks, e.row); break;
+        case 'entities': snap.entities = upsert(snap.entities, e.row); break;
+        case 'characters': snap.characters = upsert(snap.characters, { ...e.row, secret: snap.characters.find((c) => c.id === e.row.id)?.secret ?? '' }); break;
+        case 'rolls': snap.rolls = upsert(snap.rolls, e.row); break;
+        case 'room': snap.room = e.row; if (snap.room.roundNo !== s.snap.room?.roundNo) snap.actions = []; break;
+        case 'players':
+          snap.players = e.deleted ? snap.players.filter((p) => p.id !== e.row.id) : [...snap.players.filter((p) => p.id !== e.row.id), e.row];
+          break;
+        case 'actions':
+          if (e.row.roundNo === snap.room?.roundNo) snap.actions = [...snap.actions.filter((a) => a.userId !== e.row.userId), e.row];
+          break;
+      }
+      return { snap };
+    });
+  },
+  setBusy: (busy, error = null) => set({ busy, error }),
+  setActive: (id) => set({ activeCharacterId: id }),
+  patchConfig(patch) {
+    const { snap, backend } = get();
+    if (!snap || !backend) return;
+    const config = { ...snap.config, ...patch };
+    set({ snap: { ...snap, config } });
+    void backend.saveConfig(config);
+  },
+}));
