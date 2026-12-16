@@ -1,3 +1,9 @@
+/** Resumen para el bloque plegado de claves: "3/4 activas" o "Sin claves". */
+export function keySummary(ring: { list(): { id: string }[]; status(id: string): string }): string {
+  const keys = ring.list();
+  return keys.length ? `${keys.filter((k) => ring.status(k.id) === 'activa').length}/${keys.length} activas` : 'Sin claves';
+}
+
 export interface StoredKey {
   id: string;
   label: string;
@@ -105,6 +111,7 @@ export class KeyRing {
   }
   clearCooldown(id: string): void {
     this.cooldown.delete(id);
+    this.cooldown.delete(slot(id, 'tts'));
     this.persistCooldowns();
   }
   markInvalid(id: string): void {

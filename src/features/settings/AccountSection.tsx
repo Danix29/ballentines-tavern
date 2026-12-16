@@ -5,6 +5,7 @@ import { useSettings } from '@/store/settings';
 
 export function AccountSection() {
   const nickname = useSettings((s) => s.nickname);
+  const set = useSettings((s) => s.set);
   const [me, setMe] = useState<Me | null>(null);
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
@@ -12,12 +13,20 @@ export function AccountSection() {
   useEffect(() => {
     if (supabaseConfigured) void currentMe(nickname).then(setMe).catch(() => setMe(null));
   }, [nickname]);
-  if (!supabaseConfigured) return <div className="card text-sm text-mute">Multijugador no configurado (ver docs/SUPABASE_SETUP.md).</div>;
+  const nick = (
+    <label className="mb-3 block">
+      <span className="label">Apodo</span>
+      <input className="input" value={nickname} maxLength={32} onChange={(e) => set({ nickname: e.target.value })} placeholder="Viajero" />
+    </label>
+  );
+  if (!supabaseConfigured) return <div>{nick}<div className="card text-sm text-mute">Multijugador no configurado (ver docs/SUPABASE_SETUP.md).</div></div>;
   const run = async (fn: () => Promise<void>, ok: string) => {
     try { await fn(); setMsg(ok); setMe(await ensureSession(nickname)); } catch (e) { setMsg((e as Error).message); }
   };
   return (
-    <div className="card">
+    <div>
+      {nick}
+      <div className="card">
       <h3 className="mb-1 font-semibold">Cuenta</h3>
       <p className="mb-2 text-xs text-mute">{me ? (me.isAnonymous ? 'Sesión anónima: vincula un correo para no perder tus personajes si cambias de móvil.' : `Cuenta: ${me.email}`) : 'Entras como invitado con tu apodo.'}</p>
       <input className="input mb-2" type="email" placeholder="correo" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
@@ -27,6 +36,7 @@ export function AccountSection() {
         <button className="btn flex-1" onClick={() => void run(() => signInWithEmail(email, pw), 'Sesión iniciada')}>Entrar</button>
       </div>
       {msg && <p className="mt-2 text-xs text-mute">{msg}</p>}
+      </div>
     </div>
   );
 }

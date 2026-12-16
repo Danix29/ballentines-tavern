@@ -66,7 +66,7 @@ describe('cableado de la auditoría 0.2.3 y activos', () => {
     expect(read('android/app/src/main/res/values/ic_launcher_background.xml')).toContain('#000000');
     expect(read('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml')).toContain('ic_launcher_monochrome');
     expect(JSON.parse(read('public/manifest.webmanifest')).background_color).toBe('#000000');
-    expect(fs.existsSync('public/icon-512.png')).toBe(true);
+    expect(fs.existsSync('public/icons/icon-512.png')).toBe(true);
   });
   it('0.3.0 en package.json y changelog', () => {
     expect(CHANGELOG.length).toBeGreaterThan(0);

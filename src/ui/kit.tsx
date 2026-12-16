@@ -66,7 +66,7 @@ export function Toggle({ label, value, onChange, hint }: { label: string; value:
 
 export function Modal({ onClose, children, title }: { onClose: () => void; children: ReactNode; title: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center" onClick={onClose}>
+    <div className="safe-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center" onClick={onClose}>
       <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-line bg-surface p-5 sm:rounded-[28px]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="display text-2xl">{title}</h2>

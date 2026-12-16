@@ -16,6 +16,9 @@
 html[data-dyslexia='1'] { --font-narr: 'OpenDyslexic', 'Comic Sans MS', sans-serif; --font-ui: 'OpenDyslexic', 'Comic Sans MS', sans-serif; }
 html[data-dyslexia='1'] .narr { letter-spacing: 0.02em; }
 html, body, #root { height: 100%; }
+/* Zonas seguras (Dynamic Island, barra de gestos): cabeceras y barras inferiores quedan siempre visibles. */
+#root { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.safe-overlay { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 body {
   margin: 0; background: rgb(var(--c-bg)); color: rgb(var(--c-fg)); font-family: var(--font-ui);
   -webkit-tap-highlight-color: transparent; overscroll-behavior: none; -webkit-font-smoothing: antialiased;

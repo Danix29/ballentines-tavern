@@ -103,7 +103,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
   const label = outcome && degreeKind(outcome.degree) ? (plan.system === 'pbta-2d6' ? (outcome.degree === 'critico' ? 'Doble seis' : 'Doble uno') : outcome.degree === 'critico' ? 'Crítico natural' : 'Pifia natural') : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-bg">
+    <div className="safe-overlay fixed inset-0 z-50 flex flex-col bg-bg">
       <div className="flex items-center justify-between border-b border-line px-4 py-2">
         <div>
           <p className="text-sm font-semibold">{plan.label}</p>

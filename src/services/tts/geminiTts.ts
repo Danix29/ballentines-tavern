@@ -82,9 +82,21 @@ export async function synthesize(req: TtsRequest, voiceName: string, signal: Abo
 let controller: AbortController | null = null;
 let release: (() => void) | null = null;
 
+/** WAV mudo mínimo: reproducirlo dentro del gesto deja el elemento autorizado para el audio que llega tras la red. */
+const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==';
+let player: HTMLAudioElement | null = null;
+const element = (): HTMLAudioElement => (player instanceof Audio ? player : (player = new Audio()));
+
+function unlockAudio(): void {
+  const audio = element();
+  audio.src = SILENCE;
+  void audio.play()?.catch(() => undefined);
+}
+
 function play(blob: Blob, ctx: TtsContext): Promise<void> {
   const url = URL.createObjectURL(blob);
-  const audio = new Audio(url);
+  const audio = element();
+  audio.src = url;
   return new Promise<void>((resolve, reject) => {
     const finish = (error?: Error) => {
       release = null;
@@ -104,6 +116,7 @@ function play(blob: Blob, ctx: TtsContext): Promise<void> {
 /** Capa 1: caché local y, si hace falta, Gemini TTS. Lanza para que la cascada pase a la voz del dispositivo. */
 export const geminiProvider: TtsProvider = {
   id: 'gemini',
+  prime: unlockAudio,
   isAvailable: () => (useSettings.getState().ttsAi ?? true) && typeof Audio !== 'undefined',
   async speak(req, ctx) {
     const voice = useSettings.getState().ttsGeminiVoice || 'Charon';
