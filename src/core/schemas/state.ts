@@ -99,7 +99,7 @@ export const CampaignConfig = z.object({
   factions: z.array(z.string()).default([]),
   tone: Tone,
   length: z.enum(['breve', 'media', 'extensa']).default('media'),
-  ruleSystem: z.enum(['d20-ligero']).default('d20-ligero'),
+  ruleSystem: z.enum(['d20-ligero', 'pbta-2d6', 'narrativo']).default('d20-ligero'),
   narrationModel: z.string(),
   fastModel: z.string(),
   recentTurns: z.number().int().min(4).max(30).default(12),

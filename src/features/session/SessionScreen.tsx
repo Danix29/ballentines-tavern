@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { combineAdvantage, formatFormula, type RollOutcome } from '@/core/rules/d20';
+import { combineAdvantage, type RollOutcome } from '@/core/rules/d20';
 import { getEngine } from '@/core/rules/engine';
 import { TRAIT_LABEL, type Character, type RollRecord, type TraitKey } from '@/core/schemas/state';
 import type { RollPlan } from '@/features/dice3d/RollOverlay';
@@ -17,7 +17,7 @@ import { Composer } from './Composer';
 import { RoundBar } from './RoundBar';
 import { SidePanel } from './panels';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
-import { collectPendingInput, triggerDirector } from './turnService';
+import { cancelTurn, collectPendingInput, triggerDirector } from './turnService';
 import { useAutoDirector } from './useAutoDirector';
 
 // Three.js + cannon-es se cargan bajo demanda (chunk aparte): arranque más ligero y OTA más pequeño.
@@ -25,7 +25,8 @@ const RollOverlay = lazy(() => import('@/features/dice3d/RollOverlay').then((m) 
 const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
 
 export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; onOpenSettings: () => void }) {
-  const { snap, backend, busy, error, activeCharacterId, setActive } = useSession();
+  const { snap, backend, busy, error, wait, activeCharacterId, setActive } = useSession();
+  const openedFor = useRef<string | null>(null);
   const nickname = useSettings((s) => s.nickname) || 'Viajero';
   const tokensIn = useRuntime((s) => s.tokensIn);
   const tokensOut = useRuntime((s) => s.tokensOut);
@@ -48,10 +49,19 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   useAutoDirector(me);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1500);
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
   useEffect(() => void backend?.announceKey(keyRing.hasAny()), [backend]);
+  // Apertura vacía (la escena inicial falló, p. ej. por un 503): al entrar se vuelve a generar sola.
+  const campaignId = snap?.campaignId;
+  const hasNarrator = !!snap?.messages.some((m) => m.role === 'narrator' && m.visibility === 'public');
+  const localBackend = backend?.kind === 'local';
+  useEffect(() => {
+    if (!campaignId || !localBackend || hasNarrator || openedFor.current === campaignId || !keyRing.hasAny()) return;
+    openedFor.current = campaignId;
+    void triggerDirector({ id: backend?.myId ?? '', name: nickname });
+  }, [campaignId, localBackend, hasNarrator, backend?.myId, nickname]);
   const settingId = snap?.config.settingId;
   useEffect(() => {
     applyWorldAccent(SETTINGS.find((t) => t.id === settingId)?.accent);
@@ -120,14 +130,14 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     const engine = getEngine(snap.config.ruleSystem);
     const trait = pendingRoll.trait as TraitKey;
     const adv = combineAdvantage([pendingRoll.advantage, engine.advantageFor(ch, trait, pendingRoll.reason)]);
-    setRollPlan({ ch, trait, reason: pendingRoll.reason, plan: { label: `${ch.name} · ${TRAIT_LABEL[trait]}`, modifier: engine.modifierFor(ch, trait), advantage: adv, difficulty: pendingRoll.difficulty, reason: pendingRoll.reason } });
+    setRollPlan({ ch, trait, reason: pendingRoll.reason, plan: { label: `${ch.name} · ${TRAIT_LABEL[trait]}`, modifier: engine.modifierFor(ch, trait), advantage: adv, difficulty: pendingRoll.difficulty, reason: pendingRoll.reason, system: snap.config.ruleSystem } });
   };
 
   const onRollDone = async (o: RollOutcome | null) => {
     const rp = rollPlan;
     setRollPlan(null);
     if (!o || !rp) return;
-    const rec: RollRecord = { id: crypto.randomUUID(), campaignId: snap.campaignId, playerId: backend.myId, playerName: rp.ch.name, formula: formatFormula(o.modifier, o.advantage), trait: rp.trait, reason: rp.reason, dice: o.dice, kept: o.kept, modifier: o.modifier, total: o.total, degree: o.degree, advantage: o.advantage, createdAt: Date.now() };
+    const rec: RollRecord = { id: crypto.randomUUID(), campaignId: snap.campaignId, playerId: backend.myId, playerName: rp.ch.name, formula: getEngine(snap.config.ruleSystem).formula(o.modifier, o.advantage), trait: rp.trait, reason: rp.reason, dice: o.dice, kept: o.kept, modifier: o.modifier, total: o.total, degree: o.degree, advantage: o.advantage, createdAt: Date.now() };
     profile.recordRoll(o.degree);
     if (o.degree === 'critico') profile.addTitle('Mano de Fortuna');
     await backend.recordRoll(rec);
@@ -148,7 +158,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   };
 
   const visible = messages.filter((m) => (tab === 'ic' ? m.channel === 'ic' && m.kind !== 'summary' : m.channel === 'ooc'));
-  const canRoll = pendingRoll && !spectator && (!remote || snap.characters.some((c) => c.ownerId === backend.myId));
+  const canRoll = pendingRoll && getEngine(snap.config.ruleSystem).usesDice && !spectator && (!remote || snap.characters.some((c) => c.ownerId === backend.myId));
 
   if (dice) return <Suspense fallback={null}><FreeRoller onBack={() => setDice(false)} /></Suspense>;
 
@@ -181,7 +191,13 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
       <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {sceneImg && <img src={sceneImg} alt="Escena ilustrada" className="mb-4 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
         <ChatLog messages={visible} meId={backend.myId} mode={readMode} onPickAction={(a) => setPrefill(a)} onMark={mark} />
-        {(busy || (room?.turnState === 'awaiting_ai' && !allFailed)) && <p className="mt-4 animate-pulse text-center text-sm italic text-mute">El Director está escribiendo…</p>}
+        {wait ? (
+          <div className="card mt-4 text-center" role="status" aria-live="polite">
+            <p className="narr narr-i">El Director de Juego tiene que pensarlo muy bien… dame 30 segundos.</p>
+            <p className="display mt-2 text-4xl tabular-nums">{Math.max(0, Math.ceil((wait - now) / 1000))}</p>
+            <button className="btn mt-3 !py-2 text-xs" onClick={cancelTurn}>Cancelar</button>
+          </div>
+        ) : (busy || (room?.turnState === 'awaiting_ai' && !allFailed)) && <p className="mt-4 animate-pulse text-center text-sm italic text-mute">El Director está escribiendo…</p>}
         {typing.length > 0 && <p className="mt-2 text-xs text-mute">{typing.join(', ')} escribiendo…</p>}
         {(error || allFailed) && (
           <div className="card mt-4 border-danger/50 text-sm">

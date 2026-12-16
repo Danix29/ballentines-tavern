@@ -130,8 +130,8 @@ export function createDieShape(type: DieType, radius = 1): DieShape {
   return { type, faces, geometry: buildGeometry(faces), radius };
 }
 
-/** Valor de la cara superior en el mundo (d4: cara contra el suelo). */
-export function readTopValue(shape: DieShape, quaternion: THREE.Quaternion): number {
+/** Cara ganadora en el mundo (d4: la cara contra el suelo). */
+export function readTopFace(shape: DieShape, quaternion: THREE.Quaternion): Face {
   const up = new THREE.Vector3(0, 1, 0);
   const sign = shape.type === 'd4' ? -1 : 1;
   let best = shape.faces[0]!;
@@ -143,8 +143,11 @@ export function readTopValue(shape: DieShape, quaternion: THREE.Quaternion): num
       best = f;
     }
   }
-  return best.value;
+  return best;
 }
+
+/** Valor de la cara superior en el mundo (d4: cara contra el suelo). */
+export const readTopValue = (shape: DieShape, quaternion: THREE.Quaternion): number => readTopFace(shape, quaternion).value;
 
 /** d100 = decenas (d10 con valor 10→00) + unidades (10→0); 00+0 = 100. */
 export function combineD100(tensFace: number, unitsFace: number): number {

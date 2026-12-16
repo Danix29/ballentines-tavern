@@ -1,6 +1,7 @@
 import type { CampaignConfig } from '../schemas/state';
 import { TONES } from '../schemas/state';
 import type { PromptSections } from '../memory/memory';
+import { getEngine } from '../rules/engine';
 
 const LENGTH_GUIDE = {
   breve: '1 párrafo corto (60-110 palabras)',
@@ -29,7 +30,7 @@ Prioriza psicología de personajes, relaciones, dilemas morales, secretos, reloj
 Tono: ${toneText(config)}. Longitud de la narración: ${LENGTH_GUIDE[config.length]}.
 Premisa: ${config.premise || 'libre'}. Conflicto central: ${config.conflict || 'por descubrir'}. Facciones: ${config.factions.join('; ') || 'por definir'}.
 
-REGLAS (d20 ligero): tirada = 1d20 + rasgo (-1..+4). Ventaja/Desventaja = 2d20. Grados: Pifia (1), Fallo, Éxito con coste (el jugador sufre una complicación que TÚ describes tras la tirada), Éxito, Crítico (20).
+${getEngine(config.ruleSystem).promptRules}
 - Pide tirada (rollRequest) SOLO cuando el resultado sea incierto y dramático. Nunca tires por el jugador ni inventes el resultado: espera el resultado que te envíen.
 - Si recibes un resultado de tirada, narra sus consecuencias según el grado.
 - Rasgos válidos: temple, ingenio, labia, sigilo, empatia.

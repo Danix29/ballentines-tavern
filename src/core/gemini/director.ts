@@ -3,7 +3,7 @@ import type { KeyRing } from './keys';
 import { GeminiTurn, SummaryResult, extractJson } from '../schemas/gemini';
 import type { z } from 'zod';
 import { log } from '../logger';
-import { FALLBACK_SUGGESTION } from '../models';
+import { FALLBACK_SUGGESTION, modelCascade } from '../models';
 
 export class QuotaExhaustedError extends Error {
   constructor() {
@@ -18,6 +18,20 @@ export class ModelUnavailableError extends Error {
     this.name = 'ModelUnavailableError';
   }
 }
+/** El modelo está saturado (503 / high demand). Es temporal: se prueba el siguiente de la cascada. */
+export class ModelOverloadedError extends Error {
+  constructor(readonly model: string) {
+    super(`El modelo «${model}» está saturado.`);
+    this.name = 'ModelOverloadedError';
+  }
+}
+/** Toda la cascada de modelos falló en esta pasada (saturación, cuota o modelos no disponibles). */
+export class DirectorBusyError extends Error {
+  constructor(readonly cause?: unknown) {
+    super('Ningún modelo ha podido responder en esta pasada.');
+    this.name = 'DirectorBusyError';
+  }
+}
 export class NoKeysError extends Error {
   constructor() {
     super('No hay ninguna API Key de Gemini configurada');
@@ -26,6 +40,7 @@ export class NoKeysError extends Error {
 }
 
 export interface DirectorDeps {
+  signal?: AbortSignal;
   ring: KeyRing;
   generate: Generate;
   onMetrics?: (m: { model: string; latencyMs: number; tokensIn: number; tokensOut: number }) => void;
@@ -41,7 +56,7 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
     tried.add(key.id);
     const t0 = Date.now();
     try {
-      const res = await deps.generate(key.key, req);
+      const res = await deps.generate(key.key, { signal: deps.signal, ...req });
       deps.onMetrics?.({ model: req.model, latencyMs: Date.now() - t0, tokensIn: res.tokensIn, tokensOut: res.tokensOut });
       return res.text;
     } catch (e) {
@@ -53,6 +68,7 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
         continue;
       }
       log.warn('gemini', `Fallo (${kind}) con ${key.label}`, { model: req.model, msg: (e as Error).message });
+      if (kind === 'overload') throw new ModelOverloadedError(req.model);
       if (kind === 'notfound') throw new ModelUnavailableError(req.model);
       if (kind === 'auth') {
         deps.ring.markInvalid(key.id);
@@ -63,19 +79,41 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
   }
 }
 
+/** Prueba los modelos de la cascada en orden; ante saturación, cuota o modelo no disponible pasa al siguiente. */
+export async function callWithCascade(deps: DirectorDeps, req: GenRequest, models: readonly string[]): Promise<string> {
+  let last: unknown;
+  for (const model of models) {
+    try {
+      const text = await callWithRotation(deps, { ...req, model });
+      if (model !== models[0]) log.info('gemini', `Respondió el modelo de respaldo «${model}»`);
+      return text;
+    } catch (e) {
+      if (e instanceof ModelOverloadedError || e instanceof ModelUnavailableError || e instanceof QuotaExhaustedError) {
+        last = e;
+        log.info('gemini', `Modelo «${model}» no disponible ahora (${e.name}); probando el siguiente`);
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw new DirectorBusyError(last);
+}
+
 /** Pide JSON, valida con Zod y, si llega malformado, hace UN reintento silencioso de reparación. */
 export async function generateStructured<T extends z.ZodType>(
   deps: DirectorDeps,
   schema: T,
   req: GenRequest,
   repairModel: string,
+  models?: readonly string[],
 ): Promise<{ data: z.infer<T> | null; raw: string; repaired: boolean }> {
-  const raw = await callWithRotation(deps, { ...req, json: true });
+  const raw = models ? await callWithCascade(deps, { ...req, json: true }, models) : await callWithRotation(deps, { ...req, json: true });
   const first = tryParse(schema, raw);
   if (first.ok) return { data: first.data, raw, repaired: false };
   log.warn('gemini', 'JSON inválido; intentando reparación', { error: first.error.slice(0, 300) });
   const repairPrompt = `El siguiente JSON no cumple el contrato. Error: ${first.error}\n\nDevuelve ÚNICAMENTE el JSON corregido, sin texto adicional.\n\nJSON original:\n${raw.slice(0, 6000)}`;
-  const fixedRaw = await callWithRotation(deps, { model: repairModel, prompt: repairPrompt, json: true, temperature: 0.1, system: req.system });
+  const repairReq = { model: repairModel, prompt: repairPrompt, json: true, temperature: 0.1, system: req.system };
+  const fixedRaw = models ? await callWithCascade(deps, repairReq, [repairModel, ...models.filter((m) => m !== repairModel)]) : await callWithRotation(deps, repairReq);
   const second = tryParse(schema, fixedRaw);
   if (second.ok) return { data: second.data, raw: fixedRaw, repaired: true };
   log.error('gemini', 'Reparación fallida', { error: second.error.slice(0, 300) });
@@ -93,7 +131,7 @@ function tryParse<T extends z.ZodType>(schema: T, raw: string): { ok: true; data
 
 /** Turno principal. Si todo falla, degrada a narración plana en vez de perder la respuesta. */
 export async function generateTurn(deps: DirectorDeps, req: GenRequest, repairModel: string): Promise<GeminiTurn> {
-  const { data, raw } = await generateStructured(deps, GeminiTurn, req, repairModel);
+  const { data, raw } = await generateStructured(deps, GeminiTurn, req, repairModel, modelCascade(req.model));
   if (data) return data;
   const plain = raw.replace(/```(?:json)?|```/g, '').trim();
   if (!plain) throw new Error('Gemini devolvió una respuesta vacía');

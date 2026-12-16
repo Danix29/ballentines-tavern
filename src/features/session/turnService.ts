@@ -5,12 +5,16 @@ import type { Message } from '@/core/schemas/state';
 import { log } from '@/core/logger';
 import { useProfile } from '@/store/profile';
 import { FALLBACK_SUGGESTION } from '@/core/models';
+import { OPENING_ACTION } from '@/core/opening';
+import { DirectorBusyError } from '@/core/gemini/director';
+import { friendlyMessage } from '@/core/gemini/errors';
+import { AbortedError, runWithPatience } from '@/core/patience';
 import { keyRing, useRuntime } from '@/store/runtime';
 import { useSession } from '@/store/session';
 import { runDirectorTurn, type TurnInput } from './director';
 import type { SessionSnapshot } from './backend';
 
-export const directorDeps = (): DirectorDeps => ({ ring: keyRing, generate: geminiGenerate, onMetrics: (m) => useRuntime.getState().metric(m) });
+export const directorDeps = (signal?: AbortSignal): DirectorDeps => ({ ring: keyRing, generate: geminiGenerate, signal, onMetrics: (m) => useRuntime.getState().metric(m) });
 
 /** Reúne lo pendiente desde el último mensaje público del Director. */
 export function collectPendingInput(snap: SessionSnapshot): TurnInput {
@@ -24,16 +28,29 @@ export function collectPendingInput(snap: SessionSnapshot): TurnInput {
   } else {
     actions = since.filter((m: Message) => m.channel === 'ic' && m.role === 'player' && m.kind === 'msg').map((m) => ({ name: m.authorName, text: m.text }));
   }
+  // Apertura fallida (0 escenas del Director): se regenera la escena inicial en vez de quedarse sin acciones.
+  if (!lastNarr && actions.length === 0 && rolls.length === 0) actions = [OPENING_ACTION];
   return { actions, ooc, rollReport: rolls.length ? rolls.join('\n') : undefined };
 }
 
 let running = false;
+let controller: AbortController | null = null;
+/** Presupuesto máximo de un turno: por debajo del TTL del Turn Lock (90 s). */
+const TURN_BUDGET_MS = 80_000;
+
+/** Cancela la espera/reintentos del Director en curso. */
+export function cancelTurn(): void {
+  controller?.abort();
+}
 
 /** Dispara un turno del Director (con Turn Lock en salas online). */
 export async function triggerDirector(me: { id: string; name: string }, extra?: Partial<TurnInput>): Promise<RunOutcome> {
   const { backend } = useSession.getState();
   if (!backend || running) return 'busy';
   running = true;
+  controller = new AbortController();
+  const signal = controller.signal;
+  const budgetEnd = Date.now() + TURN_BUDGET_MS;
   const store = useSession.getState();
   store.setBusy(true);
   useRuntime.getState().set({ lockState: backend.kind === 'remote' ? 'reclamando…' : 'local' });
@@ -44,7 +61,12 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     const active = snap.characters.find((c) => c.id === useSession.getState().activeCharacterId);
     if (input.actions.length === 0 && !input.rollReport && !input.whisper) throw new Error('No hay acciones pendientes');
     useRuntime.getState().set({ lockState: 'adquirido' });
-    const turn = await runDirectorTurn(backend, snap, directorDeps(), { activeCharacterName: active?.name, ...input }, me);
+    const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal), { activeCharacterName: active?.name, ...input }, me), {
+      isRetryable: (e) => e instanceof DirectorBusyError,
+      signal,
+      deadline: budgetEnd,
+      onWait: (until) => useSession.getState().setWait(until),
+    });
     if (turn.endChapter && !input.whisper) {
       useProfile.getState().recordChapter();
       useProfile.getState().addTitle('Cronista de Capítulo');
@@ -61,17 +83,24 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     const msg: Partial<Record<RunOutcome, string>> = {
       failed_quota: `Cuota agotada en todas las claves. Prueba ${FALLBACK_SUGGESTION} en Ajustes o espera un rato.`,
       failed_model: `El modelo de narración no está disponible. Prueba ${FALLBACK_SUGGESTION} en Ajustes.`,
+      failed_busy: `El Director sigue sin poder responder. Reintenta en un rato o prueba ${FALLBACK_SUGGESTION} en Ajustes.`,
       failed_nokeys: 'No hay ninguna API Key de Gemini configurada.',
       failed_error: 'El turno ha fallado. Puedes reintentarlo.',
     };
     store.setBusy(false, msg[outcome] ?? null);
     return outcome;
   } catch (e) {
+    if (e instanceof AbortedError) {
+      store.setBusy(false, null);
+      return 'failed_error';
+    }
     log.error('turn', 'Turno fallido', (e as Error).message);
-    store.setBusy(false, (e as Error).message);
+    store.setBusy(false, friendlyMessage(e));
     return 'failed_error';
   } finally {
     running = false;
+    controller = null;
+    useSession.getState().setWait(null);
     useRuntime.getState().set({ lockState: 'libre' });
   }
 }

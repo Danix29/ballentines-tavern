@@ -6,6 +6,7 @@ import { clearImageCache, exportBackup, importBackup, imageCacheBytes } from '@/
 import { pickTextFile, saveAndShare } from '@/services/storage/files';
 import { useSettings } from '@/store/settings';
 import { Field, Screen, Toggle } from '@/ui/kit';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { AccountSection } from './AccountSection';
 import { ModelSelect } from './ModelSelect';
 import { IMAGE_PRESETS, TEXT_PRESETS } from '@/core/models';
@@ -79,7 +80,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           {msg && <p className="mt-2 text-xs text-mute">{msg}</p>}
         </div>
 
-        <OtaPanel />
+        <ErrorBoundary label="actualizaciones" compact><OtaPanel /></ErrorBoundary>
         <button className="w-full py-3 text-center text-xs text-mute" onClick={tapVersion}>Ballentine&apos;s Tavern v{__APP_VERSION__}{taps > 0 ? ` (${5 - taps})` : ''}</button>
         {s.diagnostics && <button className="btn w-full" onClick={() => setDiagOpen(true)}>Abrir diagnóstico</button>}
       </div>

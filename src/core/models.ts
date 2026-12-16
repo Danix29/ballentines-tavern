@@ -26,3 +26,7 @@ export function migrateModels<T extends { narrationModel?: string; fastModel?: s
 }
 
 export const migrateConfig = (cfg: CampaignConfig): { value: CampaignConfig; changed: boolean } => migrateModels(cfg);
+
+/** Cascada descendente por turno: modelo elegido → hydrogen → 3.8 flash → 3.5 flash → 3.5 flash-lite (sin duplicados). */
+export const CASCADE = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'] as const;
+export const modelCascade = (chosen: string): string[] => [...new Set([chosen, ...CASCADE])];

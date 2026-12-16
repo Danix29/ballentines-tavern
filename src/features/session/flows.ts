@@ -7,6 +7,7 @@ import { LocalBackend } from './localBackend';
 import { RemoteBackend, createRoom, joinRoom } from './remoteBackend';
 import { triggerDirector } from './turnService';
 import { keyRing } from '@/store/runtime';
+import { OPENING_ACTION } from '@/core/opening';
 
 /** Identificador estable del dispositivo para partidas locales. */
 export function deviceId(): string {
@@ -18,7 +19,7 @@ export function deviceId(): string {
   return id;
 }
 
-const OPENING = { name: 'Sistema', text: 'Comienza la aventura. Describe la escena inicial en la taberna Ballentine\'s, presenta el conflicto sin resolverlo y deja a los personajes ante su primera decisión.' };
+const OPENING = OPENING_ACTION;
 
 export async function createLocalCampaign(cfg: CampaignConfig, mode: 'solo' | 'passplay', chars: Character[], nickname: string): Promise<void> {
   const id = crypto.randomUUID();
@@ -29,7 +30,7 @@ export async function createLocalCampaign(cfg: CampaignConfig, mode: 'solo' | 'p
     await db.myCharacters.put({ ...c, ownerId: me });
   }
   await useSession.getState().open(new LocalBackend(id, me));
-  void triggerDirector({ id: me, name: nickname }, { actions: [OPENING] });
+  void triggerDirector({ id: me, name: nickname });
 }
 
 export async function openLocalCampaign(id: string): Promise<void> {

@@ -24,6 +24,7 @@ import { keyRing } from '@/store/runtime';
 import { loadRemoteFlags } from '@/core/flags';
 import { log } from '@/core/logger';
 import { Screen } from '@/ui/kit';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { db } from '@/services/storage/db';
 
 const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
@@ -141,7 +142,7 @@ export default function App() {
     case 'joinChar':
       return <CharacterCreator ownerId={useSession.getState().backend?.myId ?? ''} onCancel={exitSession} onDone={(ch) => void guard(async () => { await addMyCharacter(ch); setView({ name: 'session' }); })} />;
     case 'session':
-      return <SessionScreen onExit={exitSession} onOpenSettings={() => { setBack('session'); setView({ name: 'settings' }); }} />;
+      return <ErrorBoundary label="partida"><SessionScreen onExit={exitSession} onOpenSettings={() => { setBack('session'); setView({ name: 'settings' }); }} /></ErrorBoundary>;
     default: {
       if (!s.nickname.trim()) return <NicknameGate onSet={(n) => s.set({ nickname: n })} />;
       const startNew = (opts: { prefill?: WorldPick; mode?: PlayMode } = {}) => {
@@ -151,6 +152,7 @@ export default function App() {
       return (
         <Shell tab={tab} onTab={setTab} onAccount={() => setView({ name: 'account' })}>
           {err && <p className="mb-3 rounded-2xl border border-danger/40 p-3 text-center text-xs text-danger" onClick={() => setErr('')}>{err}</p>}
+          <ErrorBoundary key={tab} label={`pestaña ${tab}`} compact>
           {tab === 'Jugar' && (
             <PlayTab
               onNew={() => startNew()}
@@ -170,6 +172,7 @@ export default function App() {
           )}
           {tab === 'Acertijos' && <RiddlesTab onRumorToCampaign={(p) => startNew({ prefill: p })} />}
           {tab === 'Crónicas' && <ChroniclesTab />}
+          </ErrorBoundary>
         </Shell>
       );
     }
