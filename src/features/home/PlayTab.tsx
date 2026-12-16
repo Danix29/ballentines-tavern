@@ -3,6 +3,7 @@ import { SETTINGS } from '@/core/templates';
 import type { Character } from '@/core/schemas/state';
 import { DEFAULT_ACCENT, applyWorldAccent } from '@/core/world';
 import { glowBackground } from '@/core/glow';
+import { suggestAmbient } from '@/services/ambient';
 import { db, type CampaignRow } from '@/services/storage/db';
 import { IconArchive, IconArrow, IconPlus } from '@/ui/icons';
 import { Eyebrow } from '@/ui/kit';
@@ -30,7 +31,9 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
       applyWorldAccent(undefined);
       return;
     }
-    applyWorldAccent(SETTINGS.find((s) => s.id === row.config.settingId)?.accent);
+    const world = SETTINGS.find((s) => s.id === row.config.settingId);
+    applyWorldAccent(world?.accent);
+    if (world) suggestAmbient(world.ambient);
     void (async () => {
       const [ch, turn] = await Promise.all([
         db.characters.where('campaignId').equals(row.id).first(),

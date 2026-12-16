@@ -5,7 +5,7 @@ export const PARTICLES: Record<Exclude<BackdropKind, 'ninguno'>, number> = { far
 
 /** Efecto de cada ambiente sonoro (mismo orden que SCENES en services/ambient). */
 const BY_SCENE: BackdropKind[] = ['lluvia', 'farolillos', 'farolillos', 'bruma', 'lluvia', 'nieve', 'lluvia', 'bruma', 'bruma', 'bruma'];
-const BY_WORLD: Record<string, BackdropKind> = { 'fantasia-oscura': 'farolillos', 'taberna-medieval': 'farolillos', cyberpunk: 'lluvia', 'misterio-victoriano': 'lluvia', 'sci-fi': 'bruma', apocaliptico: 'bruma' };
+const BY_WORLD: Record<string, BackdropKind> = { 'fantasia-oscura': 'farolillos', 'taberna-medieval': 'farolillos', cyberpunk: 'lluvia', 'misterio-victoriano': 'lluvia', 'sci-fi': 'bruma', apocaliptico: 'bruma', 'archipielago-bruma': 'lluvia', 'imperio-ceniza': 'farolillos', 'dunas-obsidiana': 'bruma', 'feria-espejos': 'farolillos', 'frontera-hierro': 'bruma', 'abismo-abisal': 'bruma' };
 
 export interface BackdropInput { pref?: BackdropPref; playing: boolean; scene: number; settingId?: string; reducedMotion: boolean }
 

@@ -1,5 +1,9 @@
 export const SWIPE_MIN_PX = 56;
 export const SWIPE_DOMINANCE = 1.5;
+export const EDGE_PX = 24;
+
+/** Los bordes laterales pertenecen al gesto nativo de "atrás" de Android e iOS. */
+export const startsAtEdge = (x: number, width: number): boolean => x < EDGE_PX || x > width - EDGE_PX;
 
 /** Deslizar a la izquierda avanza; a la derecha retrocede. Los gestos cortos o verticales se ignoran. */
 export function swipeStep(dx: number, dy: number): -1 | 0 | 1 {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { checkAnswer, dailyRiddle, dailyRumors, todayKey } from '@/core/riddles';
+import { DIFFICULTY_LABEL, checkAnswer, dailyRiddle, dailyRumors, todayKey } from '@/core/riddles';
 import { ExtraRiddleResult } from '@/core/schemas/gemini';
 import { generateStructured } from '@/core/gemini/director';
 import { MAX_ATTEMPTS, RIDDLE_SECONDS, useProfile } from '@/store/profile';
@@ -23,7 +23,8 @@ export function RiddlesTab({ onRumorToCampaign }: { onRumorToCampaign: (p: World
   const run = p.run?.date === today ? p.run : null;
   const [now, setNow] = useState(Date.now());
   const [answer, setAnswer] = useState('');
-  const [hint, setHint] = useState(false);
+  const [hints, setHints] = useState(0);
+  const allHints = [riddle.hint, ...(riddle.more ?? [])];
   const [wrong, setWrong] = useState(false);
   const [extraAnswer, setExtraAnswer] = useState('');
   const [extraMsg, setExtraMsg] = useState('');
@@ -89,14 +90,15 @@ export function RiddlesTab({ onRumorToCampaign }: { onRumorToCampaign: (p: World
               <p className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-mute">
                 <span className="flex items-center gap-1.5"><IconTimer size={14} />{fmt(left)}</span><span>Intento {run.attempts + 1} de {MAX_ATTEMPTS}</span>
               </p>
+              {riddle.difficulty && <p className="label">{riddle.theme} · {DIFFICULTY_LABEL[riddle.difficulty]}</p>}
               <p className="narr narr-i">{riddle.text}</p>
-              {hint && <p className="mt-3 text-sm text-mute">Pista: {riddle.hint}</p>}
+              {allHints.slice(0, hints).map((h, i) => <p key={h} className="mt-3 text-sm text-mute">Pista {i + 1}: {h}</p>)}
               <div className="mt-4 flex gap-2">
                 <input className="input" value={answer} onChange={(e) => { setAnswer(e.target.value); setWrong(false); }} onKeyDown={(e) => e.key === 'Enter' && submit()} placeholder="Tu respuesta" />
                 <button className="btn-primary" disabled={!answer.trim()} onClick={submit}>Responder</button>
               </div>
               {wrong && <p className="mt-2 text-sm text-danger">No es eso. El tabernero arquea una ceja.</p>}
-              {!hint && <button className="mt-3 text-[11px] uppercase tracking-[0.16em] text-mute underline underline-offset-4" onClick={() => setHint(true)}>Pedir una pista</button>}
+              {hints < allHints.length && <button className="mt-3 text-[11px] uppercase tracking-[0.16em] text-mute underline underline-offset-4" onClick={() => setHints(hints + 1)}>{hints ? 'Otra pista' : 'Pedir una pista'}</button>}
             </>
           )}
           {run?.solved && (
