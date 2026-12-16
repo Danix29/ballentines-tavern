@@ -14,6 +14,9 @@ export const parseJoinCode = (raw: string): string | null => {
 export function QrScanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState('');
+  // onCode puede cambiar en cada render del padre: se guarda en una ref para no reiniciar la cámara.
+  const onCodeRef = useRef(onCode);
+  onCodeRef.current = onCode;
   useEffect(() => {
     if (typeof BarcodeDetector === 'undefined') {
       setErr('Tu dispositivo no puede leer códigos QR desde la app. Escribe el código de la sala.');
@@ -21,6 +24,8 @@ export function QrScanner({ onCode, onClose }: { onCode: (code: string) => void;
     }
     let stream: MediaStream | null = null;
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => stream?.getTracks().forEach((t) => t.stop());
     const detector = new BarcodeDetector({ formats: ['qr_code'] });
     void (async () => {
       try {
@@ -32,8 +37,12 @@ export function QrScanner({ onCode, onClose }: { onCode: (code: string) => void;
           if (!alive || !video.current) return;
           const found = await detector.detect(video.current).catch(() => []);
           const code = found.map((f) => parseJoinCode(f.rawValue)).find(Boolean);
-          if (code) return onCode(code);
-          setTimeout(() => void tick(), 300);
+          if (code) {
+            alive = false;
+            stop(); // la cámara se apaga en cuanto hay un código válido
+            return onCodeRef.current(code);
+          }
+          timer = setTimeout(() => void tick(), 300);
         };
         void tick();
       } catch {
@@ -42,9 +51,10 @@ export function QrScanner({ onCode, onClose }: { onCode: (code: string) => void;
     })();
     return () => {
       alive = false;
-      stream?.getTracks().forEach((t) => t.stop());
+      clearTimeout(timer);
+      stop();
     };
-  }, [onCode]);
+  }, []);
   return (
     <Modal title="Escanear QR" onClose={onClose}>
       {err ? <p className="narr text-mute">{err}</p> : <video ref={video} className="w-full rounded-2xl bg-black" playsInline muted />}

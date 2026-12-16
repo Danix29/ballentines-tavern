@@ -8,12 +8,13 @@ export function OtaPanel({ auto }: { auto?: boolean }) {
   const [state, setState] = useState<OtaState>({ phase: 'idle' });
   const [notes, setNotes] = useState(false);
 
-  const check = async () => {
+  /** `force`: comprobación manual (salta la caché de 20 s). */
+  const check = async (force = false) => {
     setState({ phase: 'checking' });
-    setState(await checkForUpdate(otaChannel));
+    setState(await checkForUpdate(otaChannel, undefined, undefined, force));
   };
   useEffect(() => {
-    if (auto && otaAuto && otaConfigured()) void check();
+    if (auto && otaAuto && otaConfigured()) void check(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -36,9 +37,9 @@ export function OtaPanel({ auto }: { auto?: boolean }) {
       </div>
       <Toggle label="Buscar al arrancar" value={otaAuto} onChange={(v) => set({ otaAuto: v })} />
       {!isNative() && <p className="text-xs text-mute">Instalar solo funciona en el APK; en navegador solo se comprueba.</p>}
-      {state.phase === 'idle' && <button className="btn mt-2" onClick={() => void check()}>Buscar actualizaciones</button>}
+      {state.phase === 'idle' && <button className="btn mt-2" onClick={() => void check(true)}>Buscar actualizaciones</button>}
       {state.phase === 'checking' && <p className="mt-2 animate-pulse text-sm">Comprobando…</p>}
-      {state.phase === 'uptodate' && <p className="mt-2 text-sm text-good">Estás al día ({state.version}). <button className="underline" onClick={() => void check()}>Volver a comprobar</button></p>}
+      {state.phase === 'uptodate' && <p className="mt-2 text-sm text-good">Estás al día ({state.version}). <button className="underline" onClick={() => void check(true)}>Volver a comprobar</button></p>}
       {state.phase === 'available' && (
         <div className="mt-2">
           <p className="text-sm">Nueva versión <b>{state.manifest.version}</b> ({state.manifest.channel})</p>
@@ -62,7 +63,7 @@ export function OtaPanel({ auto }: { auto?: boolean }) {
           <p className="mt-1 text-xs text-mute">Si la nueva versión falla al arrancar, se vuelve sola a la anterior.</p>
         </div>
       )}
-      {state.phase === 'error' && <p className="mt-2 text-sm text-danger">{state.message} <button className="underline" onClick={() => void check()}>Reintentar</button></p>}
+      {state.phase === 'error' && <p className="mt-2 text-sm text-danger">{state.message} <button className="underline" onClick={() => void check(true)}>Reintentar</button></p>}
     </div>
   );
 }

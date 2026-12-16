@@ -43,7 +43,8 @@ function build(c: AudioContext, out: GainNode, scene: number) {
     const g = add(c.createGain()); g.gain.value = 0.9;
     loop(c, 'brown').connect(f); f.connect(g).connect(out);
     timers.push(setInterval(() => {
-      if (Math.random() > 0.6 || !ctx) return;
+      if (!ctx || ctx.state !== 'running') return;
+      if (Math.random() > 0.6) return;
       const o = ctx.createOscillator(); const e = ctx.createGain();
       o.type = 'square'; o.frequency.value = 800 + Math.random() * 1800;
       e.gain.setValueAtTime(0.04, ctx.currentTime); e.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.04);
@@ -54,7 +55,7 @@ function build(c: AudioContext, out: GainNode, scene: number) {
     const g = add(c.createGain()); g.gain.value = 0.5;
     loop(c, 'brown').connect(f); f.connect(g).connect(out);
     timers.push(setInterval(() => {
-      if (!ctx) return;
+      if (!ctx || ctx.state !== 'running') return;
       for (let i = 0; i < 3; i++) {
         const o = ctx.createOscillator(); const e = ctx.createGain();
         o.frequency.value = 4300 + Math.random() * 300;
@@ -73,6 +74,15 @@ function build(c: AudioContext, out: GainNode, scene: number) {
       o.connect(f).connect(g).connect(out); o.start();
     }
   }
+}
+
+// En segundo plano el audio se suspende (ahorra batería y evita acumular sonidos); al volver se reanuda.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.visibilityState === 'hidden') void ctx.suspend();
+    else if (current >= 0) void ctx.resume();
+  });
 }
 
 export function stopAmbient(): void {

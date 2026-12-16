@@ -38,6 +38,12 @@ let controller: AbortController | null = null;
 /** Presupuesto máximo de un turno: por debajo del TTL del Turn Lock (90 s). */
 const TURN_BUDGET_MS = 80_000;
 
+/** Arma el presupuesto del turno: aborta el intento en curso al vencer, para no exceder el TTL del Turn Lock. */
+export function armBudget(ac: AbortController, ms: number = TURN_BUDGET_MS): () => void {
+  const t = setTimeout(() => ac.abort(), ms);
+  return () => clearTimeout(t);
+}
+
 /** Cancela la espera/reintentos del Director en curso. */
 export function cancelTurn(): void {
   controller?.abort();
@@ -51,6 +57,7 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
   controller = new AbortController();
   const signal = controller.signal;
   const budgetEnd = Date.now() + TURN_BUDGET_MS;
+  const disarm = armBudget(controller);
   const store = useSession.getState();
   store.setBusy(true);
   useRuntime.getState().set({ lockState: backend.kind === 'remote' ? 'reclamando…' : 'local' });
@@ -98,6 +105,7 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     store.setBusy(false, friendlyMessage(e));
     return 'failed_error';
   } finally {
+    disarm();
     running = false;
     controller = null;
     useSession.getState().setWait(null);

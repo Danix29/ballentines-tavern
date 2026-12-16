@@ -7,6 +7,7 @@ export function beep(kind: 'dice' | 'crit' | 'fumble' | 'turn'): void {
   if (!useSettings.getState().sound) return;
   try {
     ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     const f = { dice: 220, crit: 880, fumble: 110, turn: 520 }[kind];

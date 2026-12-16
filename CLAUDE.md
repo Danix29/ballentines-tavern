@@ -50,3 +50,12 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 
 ## Estado
 0.2.0: `docs/ROADMAP_100.md` al 100 % (con las limitaciones anotadas en cada fila). Sin verificar en dispositivo real: agitado, lectura de QR, dictado nativo y notificaciones; la cámara/animaciones 3D se probaron en navegador y con tests de geometría.
+
+## Firma estable del APK (opcional, recomendada)
+Sin ella cada APK de GitHub se firma con otra clave y Android obliga a desinstalar (se pierden los datos locales). Una sola vez, en local:
+
+```
+keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+```
+
+Después copia su base64 al secreto del repositorio `ANDROID_DEBUG_KEYSTORE_B64` (Settings > Secrets and variables > Actions; en PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("debug.keystore"))`). **Nunca commitees el `.keystore`** (ya está en `.gitignore`). Los APK posteriores se podrán instalar encima del anterior.

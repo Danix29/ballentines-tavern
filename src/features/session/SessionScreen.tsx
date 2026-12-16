@@ -112,9 +112,15 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     if (last && (last.authorId !== me.id || document.visibilityState === 'hidden')) void notifyTurn(snap?.config.title ?? 'Ballentine\'s Tavern', 'El Director ha respondido');
   }, [narrCount, me.id, snap?.config.title]);
   const roundNo = snap?.room?.roundNo;
+  const prevRound = useRef<number | null>(null);
   useEffect(() => {
-    if (roundNo && roundNo > 1) void notifyTurn(snap?.config.title ?? 'Ballentine\'s Tavern', `Ronda ${roundNo}: ya puedes actuar`);
+    const prev = prevRound.current;
+    prevRound.current = roundNo ?? null;
+    // Solo cuando la ronda avanza de verdad: no al abrir la sala ni al volver a montar la pantalla.
+    if (prev !== null && roundNo && roundNo > prev) void notifyTurn(snap?.config.title ?? 'Ballentine\'s Tavern', `Ronda ${roundNo}: ya puedes actuar`);
   }, [roundNo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Al salir de la sesión se cancelan las esperas de 30 s y los reintentos en curso.
+  useEffect(() => () => cancelTurn(), []);
 
   const messages = useMemo(() => snap?.messages ?? [], [snap?.messages]);
   const pendingRoll = useMemo(() => {

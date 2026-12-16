@@ -110,7 +110,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
         <button className="btn !py-1.5" onClick={() => onClose(null)}>Cancelar</button>
       </div>
 
-      <div className="relative min-h-0 flex-1" onClick={() => outcome && board.current?.isFocusing() && board.current.skip()}>
+      <div className="relative min-h-0 flex-1" onClick={() => board.current?.isFocusing() && board.current.skip()}>
         {!quick ? (
           <ErrorBoundary label="dados 3D" compact>
             <DiceStage onBoard={(b) => (board.current = b)} onThrow={doRoll} onError={() => setWebglFailed(true)} onEffect={(k) => alive.current && setFx(k)} setId={equipped} trayId={tray} />

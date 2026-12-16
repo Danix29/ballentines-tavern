@@ -5,7 +5,7 @@ const dec = new TextDecoder();
 
 const b64 = (u: Uint8Array): string => {
   let s = '';
-  u.forEach((b) => (s += String.fromCharCode(b)));
+  for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); // por bloques: sin O(n) concatenaciones ni desbordar la pila
   return btoa(s);
 };
 const unb64 = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -51,7 +51,9 @@ export async function decryptText(envelope: string, password: string): Promise<s
   } catch {
     throw new Error('El archivo no es una copia cifrada válida.');
   }
-  if (env.app !== 'ballentines-tavern' || !env.encrypted) throw new Error('El archivo no es una copia cifrada válida.');
+  const bad = (v: unknown) => typeof v !== 'string' || v.length === 0;
+  // Se valida antes de derivar la clave: un archivo manipulado no puede forzar un coste de CPU absurdo.
+  if (env.app !== 'ballentines-tavern' || !env.encrypted || typeof env.iterations !== 'number' || !(env.iterations >= 100_000 && env.iterations <= 2_000_000) || bad(env.salt) || bad(env.iv) || bad(env.data)) throw new Error('El archivo no es una copia cifrada válida.');
   try {
     const key = await deriveKey(password, unb64(env.salt), env.iterations);
     return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, key, unb64(env.data)));

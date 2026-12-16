@@ -40,20 +40,45 @@ async function sdk(apiKey: string) {
   return new GoogleGenAI({ apiKey });
 }
 
+/**
+ * Ejecuta `run` con un AbortController propio por intento: aborta al vencer `ms` y también si aborta `outer`
+ * (cancelación del jugador o presupuesto del turno). Limpia timer y listeners siempre.
+ */
+export async function withAbortTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number, outer?: AbortSignal): Promise<T> {
+  const ac = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ac.abort();
+  }, ms);
+  const onOuter = () => ac.abort();
+  if (outer?.aborted) ac.abort();
+  else outer?.addEventListener('abort', onOuter, { once: true });
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const fail = () => reject(timedOut ? new Error('timeout: Gemini no respondió a tiempo') : Object.assign(new Error('Cancelado'), { name: 'AbortError' }));
+      if (ac.signal.aborted) return fail();
+      ac.signal.addEventListener('abort', fail, { once: true });
+      run(ac.signal).then(resolve, reject);
+    });
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener('abort', onOuter);
+  }
+}
+
 export const geminiGenerate: Generate = async (apiKey, req) => {
   const ai = await sdk(apiKey);
-  const call = ai.models.generateContent({
-    model: req.model,
-    contents: req.prompt,
-    config: {
-      systemInstruction: req.system,
-      responseMimeType: req.json ? 'application/json' : undefined,
-      temperature: req.temperature ?? 0.9,
-      maxOutputTokens: req.maxOutputTokens,
-      abortSignal: req.signal,
-    },
-  });
-  const res = await withTimeout(call, TIMEOUT_MS);
+  const res = await withAbortTimeout(
+    (signal) =>
+      ai.models.generateContent({
+        model: req.model,
+        contents: req.prompt,
+        config: { systemInstruction: req.system, responseMimeType: req.json ? 'application/json' : undefined, temperature: req.temperature ?? 0.9, maxOutputTokens: req.maxOutputTokens, abortSignal: signal },
+      }),
+    TIMEOUT_MS,
+    req.signal,
+  );
   return {
     text: res.text ?? '',
     tokensIn: res.usageMetadata?.promptTokenCount ?? 0,
@@ -68,29 +93,10 @@ export interface ImageResult {
 
 export async function geminiImage(apiKey: string, model: string, prompt: string): Promise<ImageResult> {
   const ai = await sdk(apiKey);
-  const res = await withTimeout(
-    ai.models.generateContent({ model, contents: prompt, config: { responseModalities: ['TEXT', 'IMAGE'] } }),
-    TIMEOUT_MS * 2,
-  );
+  const res = await withAbortTimeout((signal) => ai.models.generateContent({ model, contents: prompt, config: { responseModalities: ['TEXT', 'IMAGE'], abortSignal: signal } }), TIMEOUT_MS * 2);
   const parts = res.candidates?.[0]?.content?.parts ?? [];
   for (const p of parts) {
     if (p.inlineData?.data) return { mime: p.inlineData.mimeType ?? 'image/png', base64: p.inlineData.data };
   }
   throw new Error('Gemini no devolvió ninguna imagen');
-}
-
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('timeout: Gemini no respondió a tiempo')), ms);
-    p.then(
-      (v) => {
-        clearTimeout(t);
-        resolve(v);
-      },
-      (e) => {
-        clearTimeout(t);
-        reject(e);
-      },
-    );
-  });
 }
