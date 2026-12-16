@@ -109,6 +109,8 @@ export const CampaignConfig = z.object({
   started: z.boolean().default(true),
   /** Ritmo de la mesa online (el híbrido no cabe en rooms.pace, que solo admite directo/asincrono). */
   rhythm: z.enum(['hibrido', 'directo', 'esperar']).optional(),
+  /** Clave en la caché local de la portada generada (nunca el data URL). */
+  coverKey: z.string().optional(),
   /** Estilo del narrador (biblioteca editable). */
   narratorStyle: z.string().default(''),
   /** Reloj del mundo inicial. */

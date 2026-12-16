@@ -5,6 +5,13 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.2',
+    notes: [
+      'Ilustraciones reales para mundos y rostros.',
+      'Genera portadas de campañas y mundos, y retratos de personaje, con tu clave de Gemini.',
+    ],
+  },
+  {
     version: '0.3.1',
     notes: [
       'Al reconectar ya no se duplican los mensajes pendientes que el servidor había confirmado.',

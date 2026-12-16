@@ -135,19 +135,20 @@ function AppInner() {
 
   if (loading) return <div className="flex h-full items-center justify-center text-mute"><p className="animate-pulse">Entrando a la taberna…</p></div>;
 
+  const openSettings = () => { setBack('home'); setView({ name: 'settings' }); };
   switch (view.name) {
     case 'settings':
       return <SettingsScreen onBack={() => setView(back === 'session' ? { name: 'session' } : back === 'account' ? { name: 'account' } : { name: 'home' })} />;
     case 'newWorld':
-      return <WorldCreator onCancel={() => setView({ name: 'home' })} onDone={() => { setTab('Mundos'); setView({ name: 'home' }); }} />;
+      return <WorldCreator onOpenSettings={openSettings} onCancel={() => setView({ name: 'home' })} onDone={() => { setTab('Mundos'); setView({ name: 'home' }); }} />;
     case 'account':
       return <AccountScreen onBack={() => setView({ name: 'home' })} onConfig={() => { setBack('account'); setView({ name: 'settings' }); }} />;
     case 'dice':
       return <Suspense fallback={null}><FreeRoller onBack={() => setView({ name: 'home' })} /></Suspense>;
     case 'newCampaign':
-      return <CampaignCreator prefill={newOpts.prefill} initialMode={newOpts.mode} onlineAvailable={supabaseConfigured} onCancel={() => setView({ name: 'home' })} onDone={(cfg, mode) => setView({ name: 'newChar', cfg, mode, chars: [] })} />;
+      return <CampaignCreator onOpenSettings={openSettings} prefill={newOpts.prefill} initialMode={newOpts.mode} onlineAvailable={supabaseConfigured} onCancel={() => setView({ name: 'home' })} onDone={(cfg, mode) => setView({ name: 'newChar', cfg, mode, chars: [] })} />;
     case 'newChar':
-      return <CharacterCreator ownerId={deviceId()} onCancel={() => setView({ name: 'newCampaign' })} onDone={(ch) => onCharDone(ch, view)} />;
+      return <CharacterCreator onOpenSettings={openSettings} ownerId={deviceId()} onCancel={() => setView({ name: 'newCampaign' })} onDone={(ch) => onCharDone(ch, view)} />;
     case 'morePlayers':
       return (
         <Screen title="Pass & Play">

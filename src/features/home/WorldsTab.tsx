@@ -15,8 +15,9 @@ export interface WorldPick {
   factions?: string[];
   tone?: Tone;
   title?: string;
+  coverKey?: string;
 }
-interface Entry { id: string; settingId: string; name: string; tagline: string; accent: string; premise: string; conflict: string; factions: string[]; tone: Tone; custom: boolean }
+interface Entry { id: string; settingId: string; name: string; tagline: string; accent: string; premise: string; conflict: string; factions: string[]; tone: Tone; custom: boolean; coverKey?: string }
 
 const TONE_NAMES: Record<(typeof TONES)[number], string> = { crudo: 'crudo', melancolico: 'melancólico', epico: 'épico', distendido: 'distendido', intriga: 'intriga', terror: 'terror psicológico' };
 const fromTemplate = (t: SettingTemplate): Entry => ({ id: t.id, settingId: t.id, name: t.worldName, tagline: t.tagline, accent: t.accent, premise: t.premise, conflict: t.conflict, factions: t.factions, tone: t.tone, custom: false });
@@ -35,7 +36,7 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
     if (mode === 'main') return SETTINGS.map(fromTemplate);
     return mine.map((w) => {
       const base = SETTINGS.find((s) => s.id === w.settingId) ?? (SETTINGS[0] as SettingTemplate);
-      return { id: w.id, settingId: w.settingId, name: w.name, tagline: 'Mundo propio', accent: base.accent, premise: w.premise, conflict: w.conflict, factions: w.factions, tone: w.tone, custom: true };
+      return { id: w.id, settingId: w.settingId, name: w.name, tagline: 'Mundo propio', accent: base.accent, premise: w.premise, conflict: w.conflict, factions: w.factions, tone: w.tone, custom: true, coverKey: w.coverKey };
     });
   }, [mode, mine]);
 
@@ -52,13 +53,13 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
     <div className="mx-auto max-w-md md:max-w-3xl">
       {current ? (
         <section className="relative -mx-4 overflow-hidden">
-          <WorldArt settingId={current.settingId} className="h-[440px] w-full" />
+          <WorldArt settingId={current.settingId} coverKey={current.coverKey} className="h-[440px] w-full" />
           <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-bg via-bg/80 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 px-5 pb-2 text-center">
             <h2 className="display text-[38px] leading-none">{current.name}</h2>
             <p className="narr narr-i mx-auto mt-2 line-clamp-2 max-w-xs text-mute">{current.premise}</p>
             <button className="mt-3 text-[11px] font-medium uppercase tracking-[0.16em] underline underline-offset-4" onClick={() => setAbout(true)}>Acerca de este mundo</button>
-            <button className="btn-primary mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={() => onStart({ settingId: current.settingId, premise: current.premise, conflict: current.conflict, factions: current.factions, tone: current.tone, title: current.custom ? current.name : undefined })}>
+            <button className="btn-primary mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={() => onStart({ settingId: current.settingId, premise: current.premise, conflict: current.conflict, factions: current.factions, tone: current.tone, title: current.custom ? current.name : undefined, coverKey: current.coverKey })}>
               Empieza tu historia <IconArrow size={18} />
             </button>
           </div>
@@ -82,7 +83,7 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
         {entries.map((e, i) => (
           <div key={e.id} className={`relative overflow-hidden rounded-[20px] border ${i === sel ? 'border-world/60' : 'border-line'}`}>
             <button className="block w-full text-left" onClick={() => setSel(i)} aria-label={`Elegir ${e.name}`}>
-              <WorldArt settingId={e.settingId} className="h-36 w-full" />
+              <WorldArt settingId={e.settingId} coverKey={e.coverKey} className="h-36 w-full" />
               <div className="absolute inset-0 bg-gradient-to-t from-bg/90 via-transparent to-transparent" />
               <span className="display absolute left-3 top-1 text-5xl leading-none text-transparent" style={{ WebkitTextStroke: '1px rgba(255,255,255,0.55)' }}>{i + 1}</span>
               <span className="absolute inset-x-3 bottom-2 block">

@@ -1,7 +1,5 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { TRAITS, TRAIT_LABEL, type Character } from '@/core/schemas/state';
-import { ARCHETYPES, Portrait, type ArchetypeId } from '@/ui/art/portraits';
+import { ARCHETYPES, avatarArtUrl } from '@/ui/art/portraits';
 import { cachedImage } from '@/features/media/portrait';
 
 const W = 800;
@@ -57,10 +55,8 @@ export async function renderCharacterCard(ch: Character, accentRgb = '217 160 66
   ctx.globalAlpha = 1;
 
   const cached = await cachedImage(`portrait:${ch.id}`);
-  const archId = (ARCHETYPES.find((a) => `arq:${a.id}` === ch.portraitKey)?.id ?? 'errante') as ArchetypeId;
-  const svg = renderToStaticMarkup(createElement(Portrait, { id: archId, tint: accentRgb }));
-  const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
-  const img = await loadImg(cached ?? svgUrl);
+  const archId = ARCHETYPES.find((a) => `arq:${a.id}` === ch.portraitKey)?.id;
+  const img = await loadImg(cached ?? avatarArtUrl(archId));
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(200, 80, 400, 400, 28);

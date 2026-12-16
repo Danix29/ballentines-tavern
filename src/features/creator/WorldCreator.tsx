@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { CoverGenerator } from '@/features/media/CoverGenerator';
 import { TONES, type Tone } from '@/core/schemas/state';
 import { SETTINGS } from '@/core/templates';
 import { useMyWorlds } from '@/store/myWorlds';
@@ -10,10 +11,12 @@ const level = (v: number, low: string, mid: string, high: string) => (v <= 2 ? l
 const STEPS = ['Nombre y atmósfera', 'Magia y tecnología', 'Conflicto central', 'Tres facciones', 'Tono'] as const;
 
 /** Creador guiado de mundos propios: atmósfera, magia/tecnología, conflicto, 3 facciones y tono. */
-export function WorldCreator({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+export function WorldCreator({ onDone, onCancel, onOpenSettings }: { onDone: () => void; onCancel: () => void; onOpenSettings?: () => void }) {
   const add = useMyWorlds((s) => s.add);
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
+  const coverId = useRef(crypto.randomUUID()).current;
+  const [coverKey, setCoverKey] = useState<string>();
   const [settingId, setSettingId] = useState(SETTINGS[0]!.id);
   const [magic, setMagic] = useState(5);
   const [tech, setTech] = useState(2);
@@ -24,7 +27,7 @@ export function WorldCreator({ onDone, onCancel }: { onDone: () => void; onCance
   const premise = `Un mundo con ${level(magic, 'magia casi inexistente', 'magia discreta y peligrosa', 'magia omnipresente')} y ${level(tech, 'tecnología de herrería y velas', 'tecnología de pólvora y vapor', 'tecnología avanzada')}.`;
   const canNext = [name.trim().length > 1, true, conflict.trim().length > 3, factions.every((f) => f.trim()), true][step] ?? false;
   const save = () => {
-    add({ name: name.trim(), settingId, premise, conflict: conflict.trim(), factions: factions.map((f) => f.trim()), tone, magic, tech });
+    add({ name: name.trim(), settingId, premise, conflict: conflict.trim(), factions: factions.map((f) => f.trim()), tone, magic, tech, coverKey });
     onDone();
   };
 
@@ -65,6 +68,7 @@ export function WorldCreator({ onDone, onCancel }: { onDone: () => void; onCance
         </div>
       ))}
       <div className="mt-6">
+        {step === STEPS.length - 1 && <CoverGenerator coverKey={`cover:${coverId}`} value={coverKey} input={{ title: name, premise: `${premise} ${conflict}`, settingId, tone }} onChange={setCoverKey} onOpenSettings={onOpenSettings} />}
         {step < STEPS.length - 1 ? <button className="btn-primary w-full" disabled={!canNext} onClick={() => setStep(step + 1)}>Siguiente</button> : <button className="btn-primary w-full" onClick={save}>Guardar mundo</button>}
       </div>
     </Screen>
