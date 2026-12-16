@@ -16,8 +16,10 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { CreditsCard } from './CreditsCard';
 import { OfflineStoryBackend, historyMessages, nodeOf, visibleChoices } from './offlineEngine';
 import { handoffOfflineRunToAI, settingsActionFor } from './aiAdapter';
+import { closeProjection, openProjection, usePresentation } from '@/features/presentation/store';
 
 const RollOverlay = lazy(() => import('@/features/dice3d/RollOverlay').then((m) => ({ default: m.RollOverlay })));
+const StoryProjection = lazy(() => import('@/features/presentation/StoryProjection'));
 const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
 const ENDING = { victory: 'Victoria', defeat: 'Derrota', neutral: 'Final agridulce' } as const;
 type Panel = 'menu' | 'sheet' | 'credits' | 'marks';
@@ -31,6 +33,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
   const [dice, setDice] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const projecting = usePresentation((s) => s.open);
   const busyRef = useRef(false);
   const readMode = useSettings((s) => s.readMode);
   const setSettings = useSettings((s) => s.set);
@@ -49,6 +52,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
       .catch((e: Error) => setError(e.message));
     return () => {
       alive = false;
+      closeProjection();
       stopSpeaking();
     };
   }, [runId]);
@@ -96,6 +100,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
   };
   const menu: [string, () => void][] = [
     ['Continuar con el Director IA', handoff],
+    ['Proyectar', () => { setPanel(null); openProjection(); }],
     ['Ficha', () => setPanel('sheet')],
     ['Mesa de dados', () => { setPanel(null); setDice(true); }],
     [`Marcadores (${mine.length})`, () => setPanel('marks')],
@@ -142,6 +147,27 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
           </>
         )}
       </div>
+
+      {projecting && (
+        <Suspense fallback={null}>
+          <ErrorBoundary label="proyección" compact>
+            <StoryProjection
+              title={cart.title}
+              sceneTitle={node.title}
+              settingId={cart.settingId}
+              sceneId={`${run.currentNodeId}:${run.history.length}`}
+              text={node.text}
+              options={run.finished || pending ? [] : choices.map((c) => c.label)}
+              ending={run.finished ? ENDING[run.finished] : undefined}
+              pending={pending ? `Lanzar: ${pending.label} (CD ${pending.dc})` : undefined}
+              busy={busy}
+              onPick={(i) => { const c = choices[i]; if (c) step(() => backend.choose(c.id)); }}
+              onRoll={() => setRolling(true)}
+              onExit={closeProjection}
+            />
+          </ErrorBoundary>
+        </Suspense>
+      )}
 
       {panel === 'menu' && (
         <Modal title="Más" onClose={() => setPanel(null)}>

@@ -29,6 +29,7 @@ import { Lobby } from './Lobby';
 import { hybridReady, lobbyActive, rhythmOf } from '@/core/hybrid';
 import { speakMessage, stopSpeaking } from '@/services/tts';
 import { suggestAmbient } from '@/services/ambient';
+import { closeProjection, openProjection, usePresentation } from '@/features/presentation/store';
 import { needsOpening } from '@/core/opening';
 import { useToast } from '@/services/notify';
 import { startRoomMatch } from './flows';
@@ -41,6 +42,7 @@ import type { TurnInput } from './director';
 
 // Three.js + cannon-es se cargan bajo demanda (chunk aparte): arranque más ligero y OTA más pequeño.
 const RollOverlay = lazy(() => import('@/features/dice3d/RollOverlay').then((m) => ({ default: m.RollOverlay })));
+const SessionProjection = lazy(() => import('@/features/presentation/SessionProjection'));
 const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
 
 type PanelTab = (typeof PANEL_TABS)[number];
@@ -67,6 +69,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const [extraRoll, setExtraRoll] = useState<{ plan: RollPlan; resolve: (o: RollOutcome | null) => void } | null>(null);
   const [whisperPrivate, setWhisperPrivate] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
+  const projecting = usePresentation((s) => s.open);
   const toast = (m: string, action?: { label: string; run: () => void }) => useToast.getState().show(m, action);
   const [prefill, setPrefill] = useState<Prefill | null>(null);
   const [oocPrefill, setOocPrefill] = useState<Prefill | null>(null);
@@ -133,7 +136,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     if (prev !== null && roundNo && roundNo > prev) void notifyTurn(snap?.config.title ?? 'Ballentine\'s Tavern', `Ronda ${roundNo}: ya puedes actuar`);
   }, [roundNo]); // eslint-disable-line react-hooks/exhaustive-deps
   // Al salir de la sesión se cancelan las esperas de 30 s y los reintentos en curso.
-  useEffect(() => () => { cancelTurn(); stopSpeaking(); }, []);
+  useEffect(() => () => { cancelTurn(); stopSpeaking(); closeProjection(); }, []);
 
   const messages = useMemo(() => snap?.messages ?? [], [snap?.messages]);
   const pendingRoll = useMemo(() => {
@@ -278,6 +281,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     onRoll: (plan) => new Promise((resolve) => setExtraRoll({ plan: { ...plan, advantage: 'none', difficulty: 'normal', system: snap.config.ruleSystem }, resolve })),
     close: () => setActions(false),
     goTo: (id) => goTo(id),
+    project: () => { setActions(false); openProjection(); },
   };
 
   const sceneFilter = (m: (typeof messages)[number]) => sceneTab === 'todos' || !split.length || !m.meta?.scene || m.meta.scene === sceneTab;
@@ -333,6 +337,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               ))}
             </div>
             <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={() => { setImmersive(true); void document.documentElement.requestFullscreen?.().catch(() => undefined); }} aria-label="Lectura inmersiva"><IconEye size={20} /></button>
+            <button className="chip hidden md:block" onClick={openProjection}>Proyectar</button>
             <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={onOpenSettings} aria-label="Ajustes"><IconGear size={20} /></button>
           </header>
         )}
@@ -423,6 +428,24 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
       )}
       {panel && !wide && <SidePanel {...panelProps} initialTab={panel} onClose={() => setPanel(null)} />}
       {actions && <ActionsSheet ctx={ctx} />}
+      {projecting && (
+        <Suspense fallback={null}>
+          <ErrorBoundary label="proyección" compact>
+            <SessionProjection
+              snap={snap}
+              backend={backend}
+              narration={{ id: lastNarr?.id ?? snap.campaignId, text: lastNarr?.text ?? snap.config.premise }}
+              image={sceneImg}
+              suggestions={quick}
+              busy={busy}
+              error={error}
+              onRoll={canRoll ? startRoll : undefined}
+              onSend={(t) => void sendIC(t)}
+              onExit={closeProjection}
+            />
+          </ErrorBoundary>
+        </Suspense>
+      )}
       {rollPlan && <Suspense fallback={null}><ErrorBoundary compact label="tirada"><RollOverlay plan={rollPlan.plan} onClose={(o) => void onRollDone(o)} /></ErrorBoundary></Suspense>}
       {extraRoll && <Suspense fallback={null}><ErrorBoundary compact label="tirada"><RollOverlay plan={extraRoll.plan} onClose={(o) => { profile.recordRoll(o?.degree); extraRoll.resolve(o); setExtraRoll(null); }} /></ErrorBoundary></Suspense>}
     </div>

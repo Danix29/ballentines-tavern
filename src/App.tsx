@@ -11,6 +11,7 @@ import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
 import { supabaseConfigured } from '@/services/supabase/client';
 import { deviceId } from '@/features/session/flows';
 import { useSession } from '@/store/session';
+import { cleanRoomUrl, parseRoomLink } from '@/core/roomLink';
 import { useSettings } from '@/store/settings';
 import { keyRing } from '@/store/runtime';
 import { loadRemoteFlags } from '@/core/flags';
@@ -28,6 +29,8 @@ const ChroniclesTab = lazy(() => import('@/features/home/ChroniclesTab').then((m
 const AccountScreen = lazy(() => import('@/features/home/AccountScreen').then((m) => ({ default: m.AccountScreen })));
 const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
 const SessionScreen = lazy(() => import('@/features/session/SessionScreen').then((m) => ({ default: m.SessionScreen })));
+const JoinScreen = lazy(() => import('@/features/presentation/JoinScreen'));
+const ControllerView = lazy(() => import('@/features/presentation/ControllerView'));
 const StoriesTab = lazy(() => import('@/features/stories/StoriesTab').then((m) => ({ default: m.StoriesTab })));
 const StoryPlayer = lazy(() => import('@/features/stories/StoryPlayer').then((m) => ({ default: m.StoryPlayer })));
 const CampaignCreator = lazy(() => import('@/features/creator/CampaignCreator').then((m) => ({ default: m.CampaignCreator })));
@@ -47,7 +50,9 @@ type View =
   | { name: 'morePlayers'; cfg: CampaignConfig; chars: Character[] }
   | { name: 'joinChar' }
   | { name: 'session' }
-  | { name: 'story'; runId: string };
+  | { name: 'story'; runId: string }
+  | { name: 'join'; code: string }
+  | { name: 'mando'; code: string };
 
 function Fallback() {
   return <div className="flex h-full items-center justify-center text-mute"><p className="animate-pulse">Cargando…</p></div>;
@@ -58,7 +63,14 @@ export default function App() {
 }
 
 function AppInner() {
-  const [view, setView] = useState<View>({ name: 'home' });
+  // Enlace o QR de sala (?sala=CODIGO): se lee una vez y se limpia de la barra de direcciones.
+  const [view, setView] = useState<View>(() => {
+    const code = parseRoomLink(window.location.search);
+    return code ? { name: 'join', code } : { name: 'home' };
+  });
+  useEffect(() => {
+    if (parseRoomLink(window.location.search)) window.history.replaceState(null, '', cleanRoomUrl(window.location.href));
+  }, []);
   const [back, setBack] = useState<'home' | 'session' | 'account' | { name: 'story'; runId: string }>('home');
   const [tab, setTab] = useState<Tab>('Jugar');
   const [newOpts, setNewOpts] = useState<{ prefill?: WorldPick; mode?: PlayMode }>({});
@@ -162,6 +174,10 @@ function AppInner() {
       );
     case 'joinChar':
       return <CharacterCreator ownerId={useSession.getState().backend?.myId ?? ''} onCancel={exitSession} onDone={(ch) => void guard(async () => { await addMyCharacter(ch); setView({ name: 'session' }); })} />;
+    case 'join':
+      return <JoinScreen code={view.code} onCancel={() => setView({ name: 'home' })} onController={() => setView({ name: 'mando', code: view.code })} onFull={() => void guard(async () => { const r = await joinByCode(view.code, useSettings.getState().nickname || 'Viajero', false); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })} />;
+    case 'mando':
+      return <ControllerView code={view.code} onExit={() => setView({ name: 'home' })} />;
     case 'story':
       return <ErrorBoundary label="historia"><StoryPlayer runId={view.runId} onExit={() => { setTab('Historias'); setView({ name: 'home' }); }} onAI={() => setView({ name: 'session' })} onOpenSettings={() => { setBack({ name: 'story', runId: view.runId }); setView({ name: 'settings' }); }} /></ErrorBoundary>;
     case 'session':

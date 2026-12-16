@@ -64,6 +64,11 @@ export function ActionsSheet({ ctx }: { ctx: ActionCtx }) {
   }
   return (
     <Modal title="Más acciones" onClose={ctx.close}>
+      {ctx.project && (
+        <button className="card mb-2 flex w-full items-center gap-3 !border-world/50 text-left" onClick={ctx.project}>
+          <span className="text-world"><IconMap size={20} /></span><span><span className="block text-[15px]">Proyectar</span><span className="text-xs text-mute">Pantalla grande para jugar en grupo</span></span>
+        </button>
+      )}
       {ITEMS.map((i) => (
         <button key={i.id} className="card mb-2 flex w-full items-center gap-3 text-left" onClick={() => setOpen(i.id)}>
           <span className="text-world">{i.icon}</span><span><span className="block text-[15px]">{i.label}</span><span className="text-xs text-mute">{i.hint}</span></span>

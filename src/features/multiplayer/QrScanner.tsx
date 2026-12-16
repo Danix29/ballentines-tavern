@@ -1,3 +1,4 @@
+import { parseRoomLink } from '@/core/roomLink';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@/ui/kit';
 
@@ -6,6 +7,8 @@ declare const BarcodeDetector: (new (o: { formats: string[] }) => Detector) | un
 
 /** Extrae el código de sala de un QR (bt://join/ABCDE) o de un texto con el código. */
 export const parseJoinCode = (raw: string): string | null => {
+  const linked = parseRoomLink(raw.trim().startsWith('http') ? raw.trim() : '');
+  if (linked) return linked;
   const m = /^bt:\/\/join\/([A-Za-z0-9]{4,8})$/.exec(raw.trim()) ?? /^([A-Za-z0-9]{4,8})$/.exec(raw.trim());
   return m ? (m[1] as string).toUpperCase() : null;
 };

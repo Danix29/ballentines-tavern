@@ -8,7 +8,7 @@ export interface Riddle {
   /** Pistas siguientes, cada vez más claras. */
   more?: string[];
   difficulty?: 1 | 2 | 3;
-  theme?: 'taberna' | 'mar' | 'desierto' | 'gotico' | 'ciencia ficción' | 'oriente' | 'lógica';
+  theme?: 'taberna' | 'mar' | 'desierto' | 'gótico' | 'ciencia ficción' | 'oriente' | 'lógica';
 }
 
 export const DIFFICULTY_LABEL = { 1: 'Fácil', 2: 'Media', 3: 'Difícil' } as const;
