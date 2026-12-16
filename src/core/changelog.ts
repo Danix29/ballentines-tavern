@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.5.0',
+    notes: [
+      'Dos historias nuevas: La séptima campanada y El jardín de la Ítaca.',
+      'Biblioteca con buscador, filtros, packs para descargar de golpe y fuentes comunitarias.',
+      'Agotar la cuota de voz ya no pausa tus claves para el Director ni para las imágenes.',
+    ],
+  },
+  {
     version: '0.4.3',
     notes: [
       'La voz expresiva usa Gemini 3.8 TTS, con un segundo modelo de respaldo.',

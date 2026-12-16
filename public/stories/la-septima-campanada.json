@@ -1,0 +1,343 @@
+{
+ "schemaVersion": 1,
+ "id": "la-septima-campanada",
+ "title": "La séptima campanada",
+ "summary": "Un relojero aparece muerto en su taller cerrado por dentro. Todos sus relojes se pararon a las siete.",
+ "settingId": "misterio-victoriano",
+ "tags": [
+  "terror",
+  "investigación",
+  "gótico"
+ ],
+ "estimatedMinutes": 25,
+ "language": "es",
+ "credits": {
+  "author": "Equipo de Ballentine's Tavern",
+  "license": "CC BY 4.0",
+  "sourceName": "Ballentine's Tavern (historia original)",
+  "sourceUrl": "https://github.com/Danix29/ballentines-tavern",
+  "attributionNote": "Puedes compartirla y adaptarla citando la fuente y la licencia CC BY 4.0.",
+  "thanks": "A quienes dejan una luz encendida para leer."
+ },
+ "aiBrief": {
+  "premise": "Londres, 1889. El relojero Elías Harker ha muerto en un taller cerrado por dentro. Cada noche, a las siete, una campana que nadie tiene suena en el edificio.",
+  "gmSecrets": "Harker construyó un autómata con la voz de su hija Ada, muerta de fiebres. El doctor Crane, miembro del Club Meridiano, quería venderlo y lo envenenó con el aceite de la lámpara. El autómata cerró el taller para protegerse.",
+  "keyNpcs": [
+   "Señora Bell: casera supersticiosa que lo oye todo",
+   "Doctor Crane: médico amable y ambicioso",
+   "El autómata Ada: repite frases sueltas de una niña"
+  ],
+  "tone": "Terror gótico pausado, melancólico y de investigación"
+ },
+ "startNodeId": "inicio",
+ "nodes": {
+  "inicio": {
+   "id": "inicio",
+   "title": "Niebla en Carter Lane",
+   "text": "La niebla se pega a los cristales. Scotland Yard no quiere el caso y la señora Bell te abre la puerta con un rosario en la mano. «A las siete sonó la campana. Y en esta casa no hay campanas».",
+   "choices": [
+    {
+     "id": "taller",
+     "label": "Entrar en el taller de Harker",
+     "next": "taller"
+    },
+    {
+     "id": "casera",
+     "label": "Sentarte con la señora Bell",
+     "next": "casera"
+    },
+    {
+     "id": "doctor",
+     "label": "Visitar al doctor Crane, que certificó la muerte",
+     "next": "consulta"
+    }
+   ],
+   "atmosphere": "Gas amarillo y niebla"
+  },
+  "casera": {
+   "id": "casera",
+   "title": "El té de la señora Bell",
+   "text": "La taza tiembla en el plato. «El doctor venía de noche. El señor Harker hablaba con alguien después, con voz de niña».",
+   "choices": [
+    {
+     "id": "calmar",
+     "label": "Tranquilizarla para que lo cuente todo",
+     "check": {
+      "stat": "empatia",
+      "dc": 12,
+      "label": "Ganarte su confianza",
+      "onSuccess": "llave",
+      "onFail": "taller"
+     }
+    },
+    {
+     "id": "taller",
+     "label": "Subir al taller",
+     "next": "taller"
+    }
+   ]
+  },
+  "llave": {
+   "id": "llave",
+   "title": "La llave pequeña",
+   "text": "Saca de la azucarera una llave de cuerda diminuta. «Me la dio por si le pasaba algo. Dijo que era para que ella no se parase».",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Guardarla y subir al taller",
+     "next": "taller",
+     "setFlags": [
+      "llave"
+     ],
+     "addItems": [
+      "Llave de cuerda"
+     ]
+    }
+   ]
+  },
+  "taller": {
+   "id": "taller",
+   "title": "Cien relojes mudos",
+   "text": "Todas las agujas marcan las siete. Sobre el banco, una lámpara de aceite; al fondo, un armario del que sale un tic muy lento.",
+   "choices": [
+    {
+     "id": "lampara",
+     "label": "Oler y examinar el aceite de la lámpara",
+     "check": {
+      "stat": "ingenio",
+      "dc": 13,
+      "label": "Reconocer el veneno",
+      "onSuccess": "veneno",
+      "onFail": "mareo",
+      "onCritSuccess": "veneno"
+     },
+     "forbidFlag": "sabe_veneno"
+    },
+    {
+     "id": "armario",
+     "label": "Abrir el armario",
+     "next": "automata"
+    },
+    {
+     "id": "diario",
+     "label": "Buscar entre los papeles sin desordenar nada",
+     "check": {
+      "stat": "sigilo",
+      "dc": 12,
+      "label": "Hallar el diario escondido",
+      "onSuccess": "diario",
+      "onFail": "mareo"
+     },
+     "forbidFlag": "leido"
+    },
+    {
+     "id": "club",
+     "label": "Ir al Club Meridiano",
+     "next": "club"
+    }
+   ],
+   "atmosphere": "Tic, tac, silencio"
+  },
+  "veneno": {
+   "id": "veneno",
+   "title": "Humo dulce",
+   "text": "El aceite huele a almendra. Quien encendiera la lámpara respiró su propia muerte. Envuelves el frasco en un pañuelo.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Volver al taller",
+     "next": "taller",
+     "setFlags": [
+      "sabe_veneno",
+      "prueba"
+     ],
+     "addItems": [
+      "Aceite envenenado"
+     ]
+    }
+   ]
+  },
+  "mareo": {
+   "id": "mareo",
+   "title": "La habitación gira",
+   "text": "Acercas demasiado la nariz y el suelo se inclina. Cuando recobras el sentido, los relojes parecen mirarte.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Apartarte de la lámpara",
+     "next": "taller",
+     "setFlags": [
+      "sabe_veneno"
+     ]
+    }
+   ]
+  },
+  "diario": {
+   "id": "diario",
+   "title": "Letra apretada",
+   "text": "«Crane quiere llevársela. Dice que el Club pagará una fortuna. Ella ya sabe cerrar el pestillo».",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Guardar el diario",
+     "next": "taller",
+     "setFlags": [
+      "leido",
+      "prueba"
+     ],
+     "addItems": [
+      "Diario de Harker"
+     ]
+    }
+   ]
+  },
+  "automata": {
+   "id": "automata",
+   "title": "Ada",
+   "text": "Una niña de porcelana y latón levanta la cabeza. «Papá no despierta», dice. Su cuerda se está acabando.",
+   "choices": [
+    {
+     "id": "cuerda",
+     "label": "Darle cuerda con la llave pequeña",
+     "next": "testimonio",
+     "requireFlag": "llave"
+    },
+    {
+     "id": "hablar",
+     "label": "Hablarle como a una niña",
+     "check": {
+      "stat": "empatia",
+      "dc": 14,
+      "label": "Que te confíe lo que vio",
+      "onSuccess": "testimonio",
+      "onFail": "silencio",
+      "onCritSuccess": "testimonio",
+      "onCritFail": "alarma"
+     }
+    },
+    {
+     "id": "volver",
+     "label": "Cerrar el armario con cuidado",
+     "next": "taller"
+    }
+   ]
+  },
+  "testimonio": {
+   "id": "testimonio",
+   "title": "La voz de latón",
+   "text": "«El señor de los guantes echó algo en la luz. Yo cerré el pestillo para que no me llevara».",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir al encuentro del doctor",
+     "next": "club",
+     "setFlags": [
+      "testigo",
+      "prueba"
+     ]
+    }
+   ]
+  },
+  "consulta": {
+   "id": "consulta",
+   "title": "La consulta",
+   "text": "Crane sonríe tras una mesa impecable. «El corazón, sin duda. Era un hombre solo y algo trastornado».",
+   "choices": [
+    {
+     "id": "farol",
+     "label": "Insinuar que sabes más de lo que sabes",
+     "check": {
+      "stat": "labia",
+      "dc": 14,
+      "label": "Que se le escape algo",
+      "onSuccess": "desliz",
+      "onFail": "taller"
+     }
+    },
+    {
+     "id": "seguir",
+     "label": "Despedirte e ir al taller",
+     "next": "taller"
+    }
+   ]
+  },
+  "desliz": {
+   "id": "desliz",
+   "title": "Un desliz",
+   "text": "«Habrá que poner a salvo la muñeca», murmura. Nadie le había hablado de ninguna muñeca.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Correr al taller",
+     "next": "taller",
+     "setFlags": [
+      "prueba"
+     ]
+    }
+   ]
+  },
+  "silencio": {
+   "id": "silencio",
+   "title": "La cuerda se detiene",
+   "text": "La niña inclina la cabeza y no vuelve a moverse. El último tic se pierde entre los relojes.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir al Club Meridiano con lo que tengas",
+     "next": "club"
+    }
+   ]
+  },
+  "alarma": {
+   "id": "alarma",
+   "title": "La campanada",
+   "text": "La niña grita con voz de campana y suena la séptima campanada. Los cristales estallan y huyes sin mirar atrás.",
+   "choices": [],
+   "ending": "defeat"
+  },
+  "club": {
+   "id": "club",
+   "title": "El salón Meridiano",
+   "text": "Crane brinda entre terciopelos. Frente a él, el presidente del Club espera que alguien justifique tu intromisión.",
+   "choices": [
+    {
+     "id": "acusar",
+     "label": "Mostrar las pruebas y acusar al doctor",
+     "next": "justicia",
+     "requireFlag": "prueba"
+    },
+    {
+     "id": "presionar",
+     "label": "Acusarle sin pruebas y sostener la mirada",
+     "check": {
+      "stat": "temple",
+      "dc": 15,
+      "label": "Que se derrumbe",
+      "onSuccess": "justicia",
+      "onFail": "trato"
+     }
+    },
+    {
+     "id": "pactar",
+     "label": "Aceptar su dinero y callar",
+     "next": "trato"
+    }
+   ],
+   "atmosphere": "Humo de cigarro"
+  },
+  "justicia": {
+   "id": "justicia",
+   "title": "Las siete en punto",
+   "text": "Crane palidece cuando suena una campana que nadie tiene. Confiesa antes de que termine de sonar. Esa noche, en Carter Lane, los relojes vuelven a andar.",
+   "choices": [],
+   "ending": "victory"
+  },
+  "trato": {
+   "id": "trato",
+   "title": "Treinta monedas",
+   "text": "Sales del salón con un sobre que pesa demasiado, lo pidieras o no. Desde entonces, cada noche a las siete oyes una campana en tu propia habitación.",
+   "choices": [],
+   "ending": "neutral"
+  }
+ }
+}

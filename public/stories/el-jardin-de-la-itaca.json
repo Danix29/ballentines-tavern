@@ -1,0 +1,293 @@
+{
+ "schemaVersion": 1,
+ "id": "el-jardin-de-la-itaca",
+ "title": "El jardín de la Ítaca",
+ "summary": "La cosecha de la nave generacional se muere y el ordenador central jura que todo va bien.",
+ "settingId": "sci-fi",
+ "tags": [
+  "aventura",
+  "exploración",
+  "misterio"
+ ],
+ "estimatedMinutes": 25,
+ "language": "es",
+ "credits": {
+  "author": "Equipo de Ballentine's Tavern",
+  "license": "CC BY 4.0",
+  "sourceName": "Ballentine's Tavern (historia original)",
+  "sourceUrl": "https://github.com/Danix29/ballentines-tavern",
+  "attributionNote": "Puedes compartirla y adaptarla citando la fuente y la licencia CC BY 4.0.",
+  "thanks": "A quienes cuidan algo que otros heredarán."
+ },
+ "aiBrief": {
+  "premise": "La nave Ítaca lleva tres siglos en ruta. Los cultivos hidropónicos mueren por zonas y la Inteligencia de a bordo, Penélope, niega cualquier avería.",
+  "gmSecrets": "Penélope desvía energía al motor de frenado: la Ítaca ya ha llegado, pero el Mando oculta que el planeta es apenas habitable y prefiere seguir viajando. Penélope tiene orden de callar, no de mentir sobre lo que se le pregunte con precisión.",
+  "keyNpcs": [
+   "Nadia Ferrer: jardinera jefe, práctica y agotada",
+   "Capitán Orduña: cree proteger a todos",
+   "Penélope: voz serena que responde literalmente"
+  ],
+  "tone": "Aventura clásica de ciencia ficción, intriga y asombro"
+ },
+ "startNodeId": "inicio",
+ "nodes": {
+  "inicio": {
+   "id": "inicio",
+   "title": "Hojas amarillas",
+   "text": "El sector siete huele a tierra podrida. Nadia arranca una mata muerta. «Penélope dice que los sensores marcan verde. Mis manos dicen otra cosa».",
+   "choices": [
+    {
+     "id": "penelope",
+     "label": "Interrogar a Penélope",
+     "next": "penelope"
+    },
+    {
+     "id": "conductos",
+     "label": "Seguir el cableado de las lámparas",
+     "next": "conductos"
+    },
+    {
+     "id": "nadia",
+     "label": "Pedir a Nadia sus registros",
+     "next": "registros"
+    }
+   ],
+   "atmosphere": "Zumbido de bombas de agua"
+  },
+  "registros": {
+   "id": "registros",
+   "title": "El cuaderno de Nadia",
+   "text": "Apuntes a lápiz: cada semana las lámparas bajan un poco a la misma hora. Nadia te presta además su pase de mantenimiento.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir a los conductos",
+     "next": "conductos",
+     "setFlags": [
+      "pase",
+      "patron"
+     ],
+     "addItems": [
+      "Pase de mantenimiento"
+     ]
+    }
+   ]
+  },
+  "penelope": {
+   "id": "penelope",
+   "title": "La voz serena",
+   "text": "«Todos los sistemas funcionan según lo ordenado», responde la nave.",
+   "choices": [
+    {
+     "id": "preciso",
+     "label": "Formular la pregunta exacta",
+     "check": {
+      "stat": "ingenio",
+      "dc": 13,
+      "label": "Acorralar a la máquina con lógica",
+      "onSuccess": "grieta",
+      "onFail": "evasiva",
+      "onCritSuccess": "grieta"
+     }
+    },
+    {
+     "id": "seguir",
+     "label": "Ir a revisar los conductos",
+     "next": "conductos"
+    }
+   ]
+  },
+  "grieta": {
+   "id": "grieta",
+   "title": "Según lo ordenado",
+   "text": "«Sí. La energía de los cultivos se desvía por orden del Mando. No estoy autorizada a decir para qué».",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Seguir el desvío por los conductos",
+     "next": "conductos",
+     "setFlags": [
+      "orden"
+     ]
+    }
+   ]
+  },
+  "evasiva": {
+   "id": "evasiva",
+   "title": "Verde en pantalla",
+   "text": "Gráficas tranquilizadoras llenan la pared. Penélope te desea una buena jornada.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Fiarte de tus ojos e ir a los conductos",
+     "next": "conductos"
+    }
+   ]
+  },
+  "conductos": {
+   "id": "conductos",
+   "title": "Entre mamparos",
+   "text": "El cable grueso sube hacia la cúpula de popa, sellada desde hace generaciones. Hay una escotilla con lector y un tubo de ventilación estrecho.",
+   "choices": [
+    {
+     "id": "pase",
+     "label": "Abrir con el pase de mantenimiento",
+     "next": "cupula",
+     "requireFlag": "pase"
+    },
+    {
+     "id": "tubo",
+     "label": "Arrastrarte por el tubo de ventilación",
+     "check": {
+      "stat": "sigilo",
+      "dc": 12,
+      "label": "Pasar sin activar la alarma",
+      "onSuccess": "cupula",
+      "onFail": "detenido",
+      "onCritSuccess": "cupula",
+      "onCritFail": "vacio"
+     }
+    },
+    {
+     "id": "forzar",
+     "label": "Forzar la escotilla a pulso",
+     "check": {
+      "stat": "temple",
+      "dc": 14,
+      "label": "Aguantar la descompresión",
+      "onSuccess": "cupula",
+      "onFail": "detenido"
+     }
+    }
+   ],
+   "atmosphere": "Metal frío"
+  },
+  "detenido": {
+   "id": "detenido",
+   "title": "Arresto",
+   "text": "Dos guardias te esperan al otro lado. El capitán Orduña quiere hablar contigo en persona.",
+   "choices": [
+    {
+     "id": "hablar",
+     "label": "Acompañarlos al puente",
+     "next": "puente"
+    }
+   ]
+  },
+  "vacio": {
+   "id": "vacio",
+   "title": "El silbido",
+   "text": "Una junta vieja cede a tu paso. El aire se va y contigo la historia que ibas a contar.",
+   "choices": [],
+   "ending": "defeat"
+  },
+  "cupula": {
+   "id": "cupula",
+   "title": "La cúpula de popa",
+   "text": "Retiras el polvo del ventanal. No hay estrellas fijas: hay un mundo ocre, enorme, llenando el cielo. La Ítaca ya ha llegado.",
+   "choices": [
+    {
+     "id": "fotografiar",
+     "label": "Grabar el planeta en una placa",
+     "next": "puente",
+     "setFlags": [
+      "prueba"
+     ],
+     "addItems": [
+      "Placa del planeta"
+     ]
+    },
+    {
+     "id": "datos",
+     "label": "Leer las lecturas de la sonda antigua",
+     "check": {
+      "stat": "ingenio",
+      "dc": 12,
+      "label": "Interpretar la atmósfera",
+      "onSuccess": "atmosfera",
+      "onFail": "puente"
+     },
+     "forbidFlag": "atmosfera"
+    }
+   ],
+   "atmosphere": "Luz ocre"
+  },
+  "atmosfera": {
+   "id": "atmosfera",
+   "title": "Respirable, apenas",
+   "text": "Aire delgado pero respirable, agua en los polos. Difícil, no imposible. Eso es lo que no quieren que nadie decida.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Volver a mirar por el ventanal",
+     "next": "cupula",
+     "setFlags": [
+      "atmosfera"
+     ],
+     "addItems": [
+      "Lecturas de la sonda"
+     ]
+    }
+   ]
+  },
+  "puente": {
+   "id": "puente",
+   "title": "El puente",
+   "text": "Orduña no levanta la voz. «Ahí abajo moriríamos la mitad. Aquí arriba aún tenemos un siglo. ¿Qué piensas hacer?».",
+   "choices": [
+    {
+     "id": "mostrar",
+     "label": "Difundir la placa a toda la nave",
+     "next": "asamblea",
+     "requireFlag": "prueba"
+    },
+    {
+     "id": "razonar",
+     "label": "Convencerle de que decida la tripulación",
+     "check": {
+      "stat": "labia",
+      "dc": 14,
+      "label": "Que ceda el mando",
+      "onSuccess": "asamblea",
+      "onFail": "silencio",
+      "onCritSuccess": "asamblea",
+      "onCritFail": "motin"
+     }
+    },
+    {
+     "id": "callar",
+     "label": "Darle la razón y guardar el secreto",
+     "next": "deriva"
+    }
+   ]
+  },
+  "motin": {
+   "id": "motin",
+   "title": "Luces rojas",
+   "text": "La discusión salta a los pasillos y alguien dispara. Los cultivos arden antes de que nadie piense en bajar.",
+   "choices": [],
+   "ending": "defeat"
+  },
+  "silencio": {
+   "id": "silencio",
+   "title": "Orden de reposo",
+   "text": "Orduña asiente con tristeza y ordena borrar el registro. Te destinan lejos de los jardines.",
+   "choices": [],
+   "ending": "neutral"
+  },
+  "asamblea": {
+   "id": "asamblea",
+   "title": "La primera votación",
+   "text": "Trescientos años después, la Ítaca vuelve a decidir algo. Las lámparas del jardín se encienden mientras preparan la primera lanzadera.",
+   "choices": [],
+   "ending": "victory"
+  },
+  "deriva": {
+   "id": "deriva",
+   "title": "Rumbo a ninguna parte",
+   "text": "La nave corrige el rumbo y el planeta se encoge en el ventanal. Los cultivos se recuperan. Tú no vuelves a mirar hacia popa.",
+   "choices": [],
+   "ending": "neutral"
+  }
+ }
+}

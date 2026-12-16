@@ -32,7 +32,7 @@ async function errorDetail(res: Response, key: string): Promise<string> {
 
 /** Síntesis en cascada de modelos con rotación de claves BYOK. La clave viaja en cabecera, nunca en la URL ni en los registros. */
 export async function synthesize(req: TtsRequest, voiceName: string, signal: AbortSignal): Promise<Blob> {
-  const keys = keyRing.available('text');
+  const keys = keyRing.available('tts');
   const invalid = new Set<string>();
   const limited = new Set<string>();
   let succeededWith = '';
@@ -59,9 +59,13 @@ export async function synthesize(req: TtsRequest, voiceName: string, signal: Abo
         }
         lastError = new Error(`[${model}] ${res.status}: ${await errorDetail(res, k.key)}`);
         if (res.status === 429) limited.add(k.id);
-        else if (res.status === 401 || res.status === 403) {
+        else if (res.status === 401) {
           invalid.add(k.id);
           keyRing.markInvalid(k.id);
+        } else if (res.status === 403) {
+          // Puede ser solo falta de permiso para el modelo de voz: no invalida la clave para el Director.
+          invalid.add(k.id);
+          keyRing.markExhausted(k.id, 60 * 60_000, 'tts');
         } else if (res.status === 404 || res.status === 410 || res.status === 503) {
           markModelCooldown(model);
           break; // siguiente modelo
@@ -71,7 +75,7 @@ export async function synthesize(req: TtsRequest, voiceName: string, signal: Abo
     throw lastError;
   } finally {
     // La cuota es por modelo: solo se pausa una clave que no haya servido en ninguno.
-    limited.forEach((id) => id !== succeededWith && keyRing.markExhausted(id));
+    limited.forEach((id) => id !== succeededWith && keyRing.markExhausted(id, undefined, 'tts'));
   }
 }
 

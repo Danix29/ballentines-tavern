@@ -143,7 +143,7 @@ describe('cascada: caché, Gemini, voz del dispositivo', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })));
     const problem = vi.fn();
     await speakMessage('m', 'Texto sin audio.', problem);
-    expect(exhausted).toHaveBeenCalledWith('k');
+    expect(exhausted).toHaveBeenCalledWith('k', undefined, 'tts');
     expect(spoken).toEqual(['Texto sin audio.']);
     expect(problem).not.toHaveBeenCalled();
   });

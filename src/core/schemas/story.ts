@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { TRAITS, type Character } from './state';
 
 export const MAX_CARTRIDGE_BYTES = 512 * 1024;
+export const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
+const Tags = z.array(z.string().min(1).max(30)).max(12);
 
 export const SafeHttpsUrl = z.string().url().refine((u) => u.startsWith('https://'), 'solo se admiten enlaces https://');
 
@@ -65,6 +67,7 @@ export const StoryCartridgeSchema = z.object({
   title: z.string().min(1).max(120),
   summary: z.string().max(600),
   settingId: z.string().max(60),
+  tags: Tags.optional(),
   estimatedMinutes: z.number().int().min(1).max(1000),
   language: z.string().max(20),
   credits: StoryCreditsSchema,
@@ -83,9 +86,24 @@ export const StoryCatalogEntrySchema = z.object({
   credits: StoryCreditsSchema,
   cartridgeUrl: z.union([SafeHttpsUrl, z.string().regex(/^\.\/stories\/[a-z0-9-]+(\.btstory)?\.json$/)]).optional(),
   externalOnly: z.boolean().optional(),
+  tags: Tags.optional(),
 });
 export type StoryCatalogEntry = z.infer<typeof StoryCatalogEntrySchema>;
-export const StoryCatalogSchema = z.object({ schemaVersion: z.literal(1), entries: z.array(StoryCatalogEntrySchema).max(200) });
+export const StoryPackSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1).max(120),
+  description: z.string().max(600),
+  settingId: z.string().max(60).optional(),
+  storyIds: z.array(z.string()).min(1).max(100),
+});
+export type StoryPack = z.infer<typeof StoryPackSchema>;
+/** `tags` y `packs` son opcionales: los catálogos de 0.4.x siguen valiendo (y 0.4.x ignora los campos nuevos). */
+export const StoryCatalogSchema = z.object({
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
+  entries: z.array(StoryCatalogEntrySchema).max(2000),
+  packs: z.array(StoryPackSchema).max(200).optional(),
+});
+export interface StoryCatalog { entries: StoryCatalogEntry[]; packs: StoryPack[] }
 
 export type StorySource = 'bundled' | 'imported' | 'catalog';
 export interface StoryRow { id: string; source: StorySource; cartridge: StoryCartridge; downloadedAt: number }
