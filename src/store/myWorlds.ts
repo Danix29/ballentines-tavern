@@ -13,6 +13,8 @@ export interface CustomWorld {
   tone: Tone;
   magic?: number;
   tech?: number;
+  /** Clave de la portada generada en la caché local. */
+  coverKey?: string;
 }
 const KEY = 'bt.myWorlds';
 const load = (): CustomWorld[] => {

@@ -297,6 +297,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const unanswered = lastIc && lastIc.role === 'player' && lastIc.authorId === backend.myId ? lastIc : undefined;
   const quick = lastNarr?.meta?.suggestedActions ?? [];
   const panelProps = {
+    onOpenSettings,
     snap, ch: active, meId: backend.myId, accent, tokens, canEdit: !remote || active?.ownerId === backend.myId,
     onEditConcept: !remote || active?.ownerId === backend.myId ? (c: string) => void updateCharacter({ ...active!, concept: c }).catch((e: Error) => useSession.getState().setBusy(false, e.message)) : undefined,
     onUpdateCharacter: (c: Character) => void updateCharacter(c).catch((e: Error) => useSession.getState().setBusy(false, e.message)),

@@ -7,6 +7,7 @@ import { DEGREE_LABEL } from '@/core/rules/d20';
 import { AutoTextarea, Meter, Modal } from '@/ui/kit';
 import { IconClock, IconFlame, IconKey, IconLock, IconTrash } from '@/ui/icons';
 import { saveAndShare, saveAndShareBase64 } from '@/services/storage/files';
+import { SETTINGS } from '@/core/templates';
 import { PortraitButton } from '@/features/media/PortraitButton';
 import type { PlayerInfo } from './backend';
 
@@ -84,12 +85,12 @@ function EditableList({ title, items, onChange, placeholder }: { title: string; 
 
 const PRIVACY_LABEL = { backstory: 'Trasfondo', dilemmas: 'Dilemas', bonds: 'Vínculos', compass: 'Brújula moral' } as const;
 
-export function SheetView({ ch, onEditConcept, onUpdate, accent }: { ch: Character; onEditConcept?: (c: string) => void; onUpdate?: (c: Character) => void; accent?: string }) {
+export function SheetView({ ch, onEditConcept, onUpdate, accent, onOpenSettings, settingName }: { ch: Character; onEditConcept?: (c: string) => void; onUpdate?: (c: Character) => void; accent?: string; onOpenSettings?: () => void; settingName?: string }) {
   const [msg, setMsg] = useState('');
   return (
     <div>
       <div className="mb-3 flex items-center gap-3">
-        <PortraitButton character={ch} />
+        <PortraitButton character={ch} onOpenSettings={onOpenSettings} settingName={settingName} />
         <div className="min-w-0">
           <h3 className="display break-words text-3xl leading-tight">{ch.name}</h3>
           {ch.titles.length > 0 && <p className="text-xs text-world">{ch.titles.join(' · ')}</p>}
@@ -191,6 +192,7 @@ const ExportV = lz('ExportView');
 
 export interface PanelProps {
   onClose: () => void;
+  onOpenSettings?: () => void;
   snap: SessionSnapshot;
   ch?: Character;
   meId: string;
@@ -211,7 +213,7 @@ export function PanelBody(p: PanelProps & { tab: (typeof TABS)[number] }) {
   const A = (C: AnyC, props: object) => <Suspense fallback={<p className="text-sm text-mute">Cargando…</p>}>{createElement(C, props)}</Suspense>;
   return (
     <ErrorBoundary compact label={`panel ${tab}`}>
-      {tab === 'Ficha' && (ch ? <SheetView ch={ch} accent={p.accent} onEditConcept={p.onEditConcept} onUpdate={p.canEdit ? p.onUpdateCharacter : undefined} /> : <p className="text-sm text-mute">Sin personaje.</p>)}
+      {tab === 'Ficha' && (ch ? <SheetView ch={ch} accent={p.accent} onOpenSettings={p.onOpenSettings} settingName={SETTINGS.find((t) => t.id === p.snap.config.settingId)?.worldName} onEditConcept={p.onEditConcept} onUpdate={p.canEdit ? p.onUpdateCharacter : undefined} /> : <p className="text-sm text-mute">Sin personaje.</p>)}
       {tab === 'Evolución' && (ch ? A(Evolution, { messages: snap.messages, ch }) : null)}
       {tab === 'Diario' && (ch ? A(Journal, { campaignId: snap.campaignId, ch, onWrite: p.canEdit ? p.onWriteJournal : undefined }) : null)}
       {tab === 'Mundo' && A(WorldV, { snap, onResolve: p.onResolveThread, onPromise: p.onAddPromise })}

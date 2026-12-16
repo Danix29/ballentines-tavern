@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { generateImage, portraitPrompt, requireImages } from '@/features/media/portrait';
 import { TRAITS, TRAIT_LABEL, type Character, type TraitKey } from '@/core/schemas/state';
 import { buildCharacter, emptyDraft, traitsValid, validateDraft, type CharacterDraft } from '@/core/characterBuilder';
 import { DILEMMAS, QUIRKS, TRAIT_VALUES } from '@/core/templates';
@@ -14,7 +15,7 @@ import { IconMic } from '@/ui/icons';
 
 const STEPS = ['Quién eres', 'Rasgos', 'Dilemas', 'Virtud y defecto', 'Vínculos', 'Secreto'] as const;
 
-export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: string; onDone: (c: Character) => void; onCancel: () => void }) {
+export function CharacterCreator({ ownerId, onDone, onCancel, onOpenSettings }: { ownerId: string; onDone: (c: Character) => void; onCancel: () => void; onOpenSettings?: () => void }) {
   const [step, setStep] = useState(0);
   const [d, setD] = useState<CharacterDraft>(emptyDraft());
   const [errors, setErrors] = useState<string[]>([]);
@@ -23,6 +24,24 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
   const [desc, setDesc] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMsg, setAiMsg] = useState('');
+  const draftId = useRef(crypto.randomUUID()).current;
+  const [portrait, setPortrait] = useState<string>();
+  const [painting, setPainting] = useState(false);
+  const [paintMsg, setPaintMsg] = useState('');
+
+  const paint = async () => {
+    if (!requireImages(onOpenSettings)) return;
+    setPainting(true);
+    setPaintMsg('');
+    try {
+      const look = ARCHETYPES.find((a) => a.id === arch);
+      setPortrait(await generateImage(`portrait:${draftId}`, portraitPrompt({ name: d.name, concept: d.concept || `${look?.name}: ${look?.hint}`, backstory: desc }), { force: true, maxSide: 512, quality: 0.8 }));
+    } catch (e) {
+      setPaintMsg((e as Error).message);
+    } finally {
+      setPainting(false);
+    }
+  };
 
   const fillFromAI = async () => {
     setAiBusy(true);
@@ -46,7 +65,7 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
   const finish = () => {
     const errs = validateDraft(d);
     setErrors(errs);
-    if (errs.length === 0) onDone({ ...buildCharacter(d, ownerId), portraitKey: `arq:${arch}` });
+    if (errs.length === 0) onDone({ ...buildCharacter(d, ownerId), id: draftId, portraitKey: `arq:${arch}` });
   };
 
   return (
@@ -77,9 +96,14 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
           <div className="mb-4 grid grid-cols-4 gap-2">
             {ARCHETYPES.map((a) => (
               <button key={a.id} className={`overflow-hidden rounded-xl border ${arch === a.id ? 'border-world/70' : 'border-line'}`} onClick={() => setArch(a.id)} aria-label={a.name} title={a.hint}>
-                <Portrait id={a.id} tint="217 160 66" />
+                <Portrait id={a.id} />
               </button>
             ))}
+          </div>
+          <div className="mb-4 text-center">
+            {portrait && <img src={portrait} alt="Retrato generado" className="mx-auto mb-2 h-40 w-40 rounded-2xl object-cover" />}
+            <button type="button" className="btn w-full !py-2 text-xs" disabled={painting} onClick={() => void paint()}>{painting ? 'Generando…' : portrait ? 'Regenerar retrato con IA' : 'Generar retrato con IA'}</button>
+            {paintMsg && <p className="mt-1 text-xs text-danger">{paintMsg}</p>}
           </div>
           <Field label="Quién es: concepto, carácter, pasado…">
             <AutoTextarea value={d.concept} onChange={(v) => patch({ concept: v })} placeholder="Escribe todo lo que quieras. Ej. Ex-médica de guerra que huye de su pasado…" />

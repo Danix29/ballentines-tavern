@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { CoverGenerator } from '@/features/media/CoverGenerator';
 import { CampaignConfig, TONES, type Tone } from '@/core/schemas/state';
 import { SETTINGS } from '@/core/templates';
 import { flag } from '@/core/flags';
@@ -20,7 +21,7 @@ const MODES: { id: PlayMode; label: string; hint: string; online?: boolean }[] =
 ];
 const TONE_LABEL: Record<(typeof TONES)[number], string> = { crudo: 'Crudo', melancolico: 'Melancólico', epico: 'Épico', distendido: 'Distendido', intriga: 'Intriga', terror: 'Terror psicológico' };
 
-export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, initialMode = 'solo' }: { onDone: (cfg: CampaignConfig, mode: PlayMode) => void; onCancel: () => void; onlineAvailable: boolean; prefill?: WorldPick; initialMode?: PlayMode }) {
+export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, initialMode = 'solo', onOpenSettings }: { onOpenSettings?: () => void; onDone: (cfg: CampaignConfig, mode: PlayMode) => void; onCancel: () => void; onlineAvailable: boolean; prefill?: WorldPick; initialMode?: PlayMode }) {
   const s = useSettings();
   const addWorld = useMyWorlds((w) => w.add);
   const first = SETTINGS.find((t) => t.id === prefill?.settingId) ?? (SETTINGS[1] ?? SETTINGS[0])!;
@@ -37,6 +38,8 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
   const [system, setSystem] = useState<SystemId>('d20-ligero');
   const [styleId, setStyleId] = useState('');
   const [msg, setMsg] = useState('');
+  const coverId = useRef(crypto.randomUUID()).current;
+  const [coverKey, setCoverKey] = useState(prefill?.coverKey);
   const styles = s.narratorStyles;
 
   const pick = (id: string) => {
@@ -45,7 +48,7 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
     setTplId(id); setPremise(t.premise); setConflict(t.conflict); setFactions(t.factions); setTone(t.tone);
   };
 
-  const draftConfig = () => CampaignConfig.parse({ title: title.trim() || tpl.worldName, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, length, narrationModel: s.narrationModel, fastModel: s.fastModel, ruleSystem: system, narratorStyle: styles.find((x) => x.id === styleId)?.prompt ?? '' });
+  const draftConfig = () => CampaignConfig.parse({ title: title.trim() || tpl.worldName, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, length, narrationModel: s.narrationModel, fastModel: s.fastModel, ruleSystem: system, narratorStyle: styles.find((x) => x.id === styleId)?.prompt ?? '', coverKey });
   const share = () => void import('@/features/share/json').then((m) => saveAndShare(`${(title || tpl.worldName).slice(0, 30)}.plantilla.json`, m.exportTemplate(draftConfig()))).then(() => setMsg('Plantilla lista para compartir.')).catch((e: Error) => setMsg(e.message));
   const importTpl = () => void Promise.all([pickTextFile(), import('@/features/share/json')]).then(([text, m]) => {
     const c = m.importTemplate(text);
@@ -56,8 +59,8 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
 
   const create = () => {
     const name = title.trim() || tpl.worldName;
-    if (saveWorld) addWorld({ name, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone });
-    onDone(CampaignConfig.parse({ title: name, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, length, narrationModel: s.narrationModel, fastModel: s.fastModel, ruleSystem: system, narratorStyle: styles.find((x) => x.id === styleId)?.prompt ?? '' }), mode);
+    if (saveWorld) addWorld({ name, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, coverKey });
+    onDone(CampaignConfig.parse({ title: name, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, length, narrationModel: s.narrationModel, fastModel: s.fastModel, ruleSystem: system, narratorStyle: styles.find((x) => x.id === styleId)?.prompt ?? '', coverKey }), mode);
   };
 
   return (
@@ -72,6 +75,7 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
           </button>
         ))}
       </div>
+      <CoverGenerator coverKey={`cover:${coverId}`} value={coverKey} input={{ title: title || tpl.worldName, premise, settingId: tplId, tone }} onChange={setCoverKey} onOpenSettings={onOpenSettings} />
       <Field label="Título"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder={tpl.worldName} /></Field>
       <Field label="Premisa"><textarea className="input min-h-20" value={premise} onChange={(e) => setPremise(e.target.value)} maxLength={400} /></Field>
       <Field label="Conflicto central"><textarea className="input min-h-16" value={conflict} onChange={(e) => setConflict(e.target.value)} maxLength={300} /></Field>
