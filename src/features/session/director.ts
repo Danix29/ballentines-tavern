@@ -6,6 +6,7 @@ import { computeReputation, computeWorldClock, formatWorldClock, pendingHelpFor 
 import type { Message } from '@/core/schemas/state';
 import type { GeminiTurn } from '@/core/schemas/gemini';
 import { log } from '@/core/logger';
+import { useSettings } from '@/store/settings';
 import type { SessionBackend, SessionSnapshot } from './backend';
 
 /** Efectos de estado del turno que se guardan en el mensaje (derivan reputación, reloj y línea evolutiva). */
@@ -56,16 +57,20 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnapshot, deps: DirectorDeps, input: TurnInput, narrator: { id: string; name: string }): Promise<GeminiTurn> {
   const { config } = snap;
   const viewerId = input.whisper?.id;
+  // Los modelos de Ajustes mandan sobre lo guardado en la campaña: el cambio se aplica al instante a partidas en curso.
+  const settings = useSettings.getState();
+  const fast = settings.fastModel || config.fastModel;
+  const mainModel = input.whisper ? fast : settings.narrationModel || config.narrationModel;
   const sections = buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: config.recentTurns, viewerId }, config, snap.characters, snap.clocks, worldExtras(snap, viewerId));
   const turn = await generateTurn(
     deps,
     {
-      model: config.narrationModel,
+      model: mainModel,
       system: buildSystemPrompt(config),
       prompt: buildTurnPrompt({ sections, actions: input.actions, rollReport: input.rollReport, ooc: input.ooc, privateWhisper: input.whisper, chapter: config.chapter }),
       temperature: 0.95,
     },
-    config.fastModel,
+    fast,
   );
 
   const isPrivate = !!input.whisper;
@@ -111,7 +116,7 @@ async function maybeSummarize(backend: SessionBackend, snap: SessionSnapshot, de
   if (pending.length === 0) return;
   try {
     const { system, prompt } = buildSummaryPrompt(pending.map(formatMessage), config.chapter);
-    const res = await generateSummary(deps, { model: config.fastModel, system, prompt, temperature: 0.3 });
+    const res = await generateSummary(deps, { model: useSettings.getState().fastModel || config.fastModel, system, prompt, temperature: 0.3 });
     await backend.postMessage({
       campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'summary', authorId: backend.myId, authorName: 'Crónica',
       text: res.summary, visibility: 'public', recipientId: null, chapter: config.chapter,

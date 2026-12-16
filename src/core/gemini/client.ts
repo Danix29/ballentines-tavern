@@ -3,6 +3,8 @@ export interface GenRequest {
   /** Qué clave preferida usar (narración/texto o imágenes). Por defecto 'text'. */
   usage?: 'text' | 'image';
   signal?: AbortSignal;
+  /** Tiempo máximo de este intento (por defecto 40 s). */
+  timeoutMs?: number;
   model: string;
   system?: string;
   prompt: string;
@@ -17,7 +19,7 @@ export interface GenResult {
 }
 export type Generate = (apiKey: string, req: GenRequest) => Promise<GenResult>;
 
-export type ErrorKind = 'quota' | 'auth' | 'notfound' | 'overload' | 'network' | 'other';
+export type ErrorKind = 'quota' | 'auth' | 'notfound' | 'overload' | 'timeout' | 'network' | 'other';
 
 /** Clasifica errores del SDK/red. 429 y RESOURCE_EXHAUSTED → cuota. */
 export function classifyError(e: unknown): ErrorKind {
@@ -28,7 +30,10 @@ export function classifyError(e: unknown): ErrorKind {
   if (status === 503 || status === 500 || status === 502 || status === 504 || msg.includes('unavailable') || msg.includes('overloaded') || msg.includes('high demand') || msg.includes('try again later')) return 'overload';
   if (status === 404 || msg.includes('is not found') || msg.includes('not_found') || msg.includes('no longer available')) return 'notfound';
   if (status === 401 || status === 403 || msg.includes('api key not valid') || msg.includes('permission_denied')) return 'auth';
-  if (err?.name === 'AbortError' || msg.includes('failed to fetch') || msg.includes('network') || msg.includes('timeout') || msg.includes('timed out')) return 'network';
+  // La cancelación manual NO dispara cascada: se trata como red.
+  if (err?.name === 'AbortError') return 'network';
+  if (msg.includes('timeout') || msg.includes('timed out')) return 'timeout';
+  if (msg.includes('failed to fetch') || msg.includes('network')) return 'network';
   return 'other';
 }
 
@@ -76,7 +81,7 @@ export const geminiGenerate: Generate = async (apiKey, req) => {
         contents: req.prompt,
         config: { systemInstruction: req.system, responseMimeType: req.json ? 'application/json' : undefined, temperature: req.temperature ?? 0.9, maxOutputTokens: req.maxOutputTokens, abortSignal: signal },
       }),
-    TIMEOUT_MS,
+    req.timeoutMs ?? TIMEOUT_MS,
     req.signal,
   );
   return {

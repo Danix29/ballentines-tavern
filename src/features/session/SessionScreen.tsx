@@ -22,7 +22,7 @@ import { SETTINGS } from '@/core/templates';
 import { useProfile } from '@/store/profile';
 import { log } from '@/core/logger';
 import { ChatLog } from './ChatLog';
-import { Composer } from './Composer';
+import { Composer, makePrefill, type Prefill } from './Composer';
 import { RoundBar } from './RoundBar';
 import { PANEL_TABS, PanelBody, SidePanel } from './panels';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
@@ -58,7 +58,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const [rollPlan, setRollPlan] = useState<{ plan: RollPlan; ch: Character; trait: TraitKey; reason: string } | null>(null);
   const [extraRoll, setExtraRoll] = useState<{ plan: RollPlan; resolve: (o: RollOutcome | null) => void } | null>(null);
   const [whisperPrivate, setWhisperPrivate] = useState(false);
-  const [prefill, setPrefill] = useState('');
+  const [prefill, setPrefill] = useState<Prefill | null>(null);
+  const [oocPrefill, setOocPrefill] = useState<Prefill | null>(null);
   const [passIdx, setPassIdx] = useState(0);
   const [privacy, setPrivacy] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -162,6 +163,16 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         await post(text, 'ic');
         return;
       }
+      if (!remote && !isPass) {
+        // Solitario local: si el turno falla o se cancela, el mensaje no se queda huérfano; vuelve a la caja de texto.
+        const sent = await post(text, 'ic');
+        const outcome = await triggerDirector(me);
+        if (outcome !== 'done') {
+          await backend.deleteMessage?.(sent.id);
+          setPrefill(makePrefill(text));
+        }
+        return;
+      }
       await post(text, 'ic');
       if (remote) return void (await backend.requestTurn());
       if (isPass) {
@@ -179,8 +190,12 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const sendOOC = async (text: string) => {
     try {
       if (whisperPrivate) {
-        await post(text, 'ooc', 'private');
-        void triggerDirector(me, { whisper: { id: backend.myId, name: nickname, text }, actions: [] });
+        const sent = await post(text, 'ooc', 'private');
+        const outcome = await triggerDirector(me, { whisper: { id: backend.myId, name: nickname, text }, actions: [] });
+        if (outcome !== 'done' && backend.deleteMessage) {
+          await backend.deleteMessage(sent.id);
+          setOocPrefill(makePrefill(text));
+        }
       } else await post(text, 'ooc');
     } catch (e) {
       useSession.getState().setBusy(false, (e as Error).message);
@@ -245,6 +260,9 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const sceneN = messages.filter((m) => m.role === 'narrator' && m.visibility === 'public' && m.chapter === snap.config.chapter).length;
   const mark = (m: { text: string }) => profile.addMoment({ campaign: snap.config.title, author: 'Director', text: m.text.length > 280 ? `${m.text.slice(0, 277)}…` : m.text });
   const lastNarr = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public');
+  // Último mensaje IC del jugador sin respuesta posterior del Director (para ofrecer "Editar mensaje").
+  const lastIc = [...messages].reverse().find((m) => m.channel === 'ic' && m.visibility === 'public' && m.kind === 'msg');
+  const unanswered = lastIc && lastIc.role === 'player' && lastIc.authorId === backend.myId ? lastIc : undefined;
   const quick = lastNarr?.meta?.suggestedActions ?? [];
   const panelProps = {
     snap, ch: active, meId: backend.myId, accent, tokens, canEdit: !remote || active?.ownerId === backend.myId,
@@ -266,18 +284,18 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         {immersive && <button className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-bg/80 text-mute" aria-label="Salir de la lectura inmersiva" onClick={() => { setImmersive(false); void document.exitFullscreen?.().catch(() => undefined); }}><IconClose size={16} /></button>}
         {!immersive && (
           <header className="relative z-10 flex items-center gap-1 border-b border-line px-2 py-2">
-            <button className="flex h-10 w-10 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la partida"><IconBack size={20} /></button>
+            <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la partida"><IconBack size={20} /></button>
             <div className="min-w-0 flex-1 text-center">
               <h1 className="display truncate text-xl leading-tight">{snap.config.title}</h1>
-              <p className="truncate text-[10px] uppercase tracking-[0.16em] text-mute">Capítulo {snap.config.chapter} · Escena {Math.max(1, sceneN)} · {clockText}</p>
+              <p className="truncate text-[10px] uppercase tracking-[0.06em] text-mute">Cap. {snap.config.chapter} · Esc. {Math.max(1, sceneN)} · {clockText}</p>
             </div>
             <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Modo de lectura">
               {([['novela', IconBook, 'Modo Novela'], ['tarjetas', IconCards, 'Modo Tarjetas']] as const).map(([id, Ico, label]) => (
                 <button key={id} className={`flex h-8 w-8 items-center justify-center rounded-full ${readMode === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} aria-label={label} aria-pressed={readMode === id} onClick={() => setSettings({ readMode: id })}><Ico size={16} /></button>
               ))}
             </div>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full text-mute" onClick={() => { setImmersive(true); void document.documentElement.requestFullscreen?.().catch(() => undefined); }} aria-label="Lectura inmersiva"><IconEye size={20} /></button>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full text-mute" onClick={onOpenSettings} aria-label="Ajustes"><IconGear size={20} /></button>
+            <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={() => { setImmersive(true); void document.documentElement.requestFullscreen?.().catch(() => undefined); }} aria-label="Lectura inmersiva"><IconEye size={20} /></button>
+            <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={onOpenSettings} aria-label="Ajustes"><IconGear size={20} /></button>
           </header>
         )}
         {!immersive && room && <div className="relative z-10 border-b border-line px-4 py-1.5 text-[11px] uppercase tracking-[0.14em] text-mute">Sala <span className="text-fg">{room.code}</span> · {room.pace === 'directo' ? 'En directo' : 'Asíncrono'} · {snap.players.length} jugadores</div>}
@@ -293,7 +311,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4" {...swipe}>
           {sceneImg && <img src={sceneImg} alt="Escena ilustrada" className="mb-4 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
           <ErrorBoundary compact label="historia">
-            <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(a)} onMark={mark} />
+            <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} />
           </ErrorBoundary>
           {wait ? (
             <div className="card mt-4 text-center" role="status" aria-live="polite">
@@ -306,7 +324,10 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
           {(error || allFailed) && (
             <div className="card mt-4 border-danger/50 text-sm">
               <p className="text-danger">{allFailed ? `Nadie puede responder (${room?.lastError ?? 'cuota agotada'}).` : error}</p>
-              <button className="btn mt-2" onClick={() => void (remote ? backend.requestTurn() : triggerDirector(me, collectPendingInput(snap)))}>Reintentar</button>
+              <div className="mt-2 flex gap-2">
+                <button className="btn" onClick={() => void (remote ? backend.requestTurn() : triggerDirector(me, collectPendingInput(snap)))}>Reintentar</button>
+                {!remote && unanswered && backend.deleteMessage && <button className="btn" onClick={() => void backend.deleteMessage?.(unanswered.id).then(() => { setPrefill(makePrefill(unanswered.text)); useSession.getState().setBusy(false, null); })}>Editar mensaje</button>}
+              </div>
             </div>
           )}
           {!keyRing.hasAny() && !spectator && <p className="card mt-4 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
@@ -323,7 +344,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               <p className="p-3 text-center text-sm text-mute">Modo espectador (solo lectura)</p>
             ) : (
               <>
-                {tab === 'ic' && quick.length > 0 && !busy && <div className={`no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2 ${left ? 'flex-row-reverse' : ''}`}>{quick.map((a) => <button key={a} className="chip shrink-0" onClick={() => setPrefill(a)}>{a}</button>)}</div>}
+                {tab === 'ic' && quick.length > 0 && !busy && <div className={`no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2 ${left ? 'flex-row-reverse' : ''}`}>{quick.map((a) => <button key={a} className="chip shrink-0" onClick={() => setPrefill(makePrefill(a))}>{a}</button>)}</div>}
                 <div className={`flex justify-around px-2 pt-2 text-mute ${left ? 'flex-row-reverse' : ''}`}>
                   {([[IconSheet, 'Ficha', () => (wide ? setDockTab('Ficha') : setPanel('Ficha')), !wide], [IconWhisper, 'Susurro', () => setTab(tab === 'ooc' ? 'ic' : 'ooc'), true], [IconD20, 'Dados', () => setDice(true), true], [IconImage, 'Ilustrar', () => void illustrate(), true], [IconPlus, 'Más', () => setActions(true), true]] as const).filter((x) => x[3] || x[1] !== 'Ficha').map(([Ico, label, fn]) => (
                     <button key={label} className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] uppercase tracking-[0.14em] ${label === 'Susurro' && tab === 'ooc' ? 'text-world' : ''}`} onClick={fn}><Ico size={20} />{label}</button>
@@ -331,9 +352,9 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
                 </div>
                 {tab === 'ooc' && remote && <button className="mx-4 mb-1 text-left text-[11px] uppercase tracking-[0.12em] text-mute" onClick={() => setWhisperPrivate(!whisperPrivate)}>{whisperPrivate ? 'Susurro privado: solo tú lo ves' : 'Nota a la mesa y al Director'} · tocar para cambiar</button>}
                 {tab === 'ic' ? (
-                  <Composer reversed={left} prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(''); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} />
+                  <Composer reversed={left} prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(null); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} />
                 ) : (
-                  <Composer reversed={left} placeholder="Susurra al Director…" disabled={busy} onSend={(t) => void sendOOC(t)} />
+                  <Composer reversed={left} prefill={oocPrefill} placeholder="Susurra al Director…" disabled={busy} onSend={(t) => void sendOOC(t)} />
                 )}
               </>
             )}

@@ -14,7 +14,7 @@ import { useSession } from '@/store/session';
 import { runDirectorTurn, type TurnInput } from './director';
 import type { SessionSnapshot } from './backend';
 
-export const directorDeps = (signal?: AbortSignal): DirectorDeps => ({ ring: keyRing, generate: geminiGenerate, signal, onMetrics: (m) => useRuntime.getState().metric(m) });
+export const directorDeps = (signal?: AbortSignal, deadline?: number): DirectorDeps => ({ ring: keyRing, generate: geminiGenerate, signal, deadline, onMetrics: (m) => useRuntime.getState().metric(m) });
 
 /** Reúne lo pendiente desde el último mensaje público del Director. */
 export function collectPendingInput(snap: SessionSnapshot): TurnInput {
@@ -35,6 +35,7 @@ export function collectPendingInput(snap: SessionSnapshot): TurnInput {
 
 let running = false;
 let controller: AbortController | null = null;
+let userCancelled = false;
 /** Presupuesto máximo de un turno: por debajo del TTL del Turn Lock (90 s). */
 const TURN_BUDGET_MS = 80_000;
 
@@ -46,6 +47,7 @@ export function armBudget(ac: AbortController, ms: number = TURN_BUDGET_MS): () 
 
 /** Cancela la espera/reintentos del Director en curso. */
 export function cancelTurn(): void {
+  userCancelled = true;
   controller?.abort();
 }
 
@@ -54,6 +56,7 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
   const { backend } = useSession.getState();
   if (!backend || running) return 'busy';
   running = true;
+  userCancelled = false;
   controller = new AbortController();
   const signal = controller.signal;
   const budgetEnd = Date.now() + TURN_BUDGET_MS;
@@ -68,7 +71,7 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     const active = snap.characters.find((c) => c.id === useSession.getState().activeCharacterId);
     if (input.actions.length === 0 && !input.rollReport && !input.whisper) throw new Error('No hay acciones pendientes');
     useRuntime.getState().set({ lockState: 'adquirido' });
-    const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal), { activeCharacterName: active?.name, ...input }, me), {
+    const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal, budgetEnd), { activeCharacterName: active?.name, ...input }, me), {
       isRetryable: (e) => e instanceof DirectorBusyError,
       signal,
       deadline: budgetEnd,
@@ -98,7 +101,8 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     return outcome;
   } catch (e) {
     if (e instanceof AbortedError) {
-      store.setBusy(false, null);
+      // Cancelación del jugador: silencio. Expiración del presupuesto de 80 s: mensaje claro.
+      store.setBusy(false, userCancelled ? null : 'El Director ha tardado demasiado en responder. Puedes reintentarlo.');
       return 'failed_error';
     }
     log.error('turn', 'Turno fallido', (e as Error).message);

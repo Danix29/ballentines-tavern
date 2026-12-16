@@ -3,7 +3,7 @@ import type { KeyRing } from './keys';
 import { GeminiTurn, SummaryResult, extractJson } from '../schemas/gemini';
 import type { z } from 'zod';
 import { log } from '../logger';
-import { FALLBACK_SUGGESTION, modelCascade } from '../models';
+import { FALLBACK_SUGGESTION, markModelCooldown, modelCascade } from '../models';
 
 export class QuotaExhaustedError extends Error {
   constructor() {
@@ -41,6 +41,8 @@ export class NoKeysError extends Error {
 
 export interface DirectorDeps {
   signal?: AbortSignal;
+  /** Límite absoluto (epoch ms) del presupuesto del turno: ningún intento lo excede. */
+  deadline?: number;
   ring: KeyRing;
   generate: Generate;
   onMetrics?: (m: { model: string; latencyMs: number; tokensIn: number; tokensOut: number }) => void;
@@ -68,7 +70,10 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
         continue;
       }
       log.warn('gemini', `Fallo (${kind}) con ${key.label}`, { model: req.model, msg: (e as Error).message });
-      if (kind === 'overload') throw new ModelOverloadedError(req.model);
+      if (kind === 'overload' || kind === 'timeout') {
+        markModelCooldown(req.model);
+        throw new ModelOverloadedError(req.model);
+      }
       if (kind === 'notfound') throw new ModelUnavailableError(req.model);
       if (kind === 'auth') {
         deps.ring.markInvalid(key.id);
@@ -82,9 +87,14 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
 /** Prueba los modelos de la cascada en orden; ante saturación, cuota o modelo no disponible pasa al siguiente. */
 export async function callWithCascade(deps: DirectorDeps, req: GenRequest, models: readonly string[]): Promise<string> {
   let last: unknown;
-  for (const model of models) {
+  for (const [idx, model] of models.entries()) {
     try {
-      const text = await callWithRotation(deps, { ...req, model });
+      // Los modelos rápidos de cabeza (con respaldo detrás) esperan 20 s; la serie 3.5 y el último modelo, al menos 35 s,
+      // incluso si suben de posición por cooldown. Siempre acotado al presupuesto restante del turno.
+      const slow = idx === models.length - 1 || model.startsWith('gemini-3.5-flash');
+      const desired = req.timeoutMs ?? (slow ? 35_000 : 20_000);
+      const timeoutMs = deps.deadline !== undefined ? Math.max(1_000, Math.min(desired, deps.deadline - Date.now())) : desired;
+      const text = await callWithRotation(deps, { ...req, model, timeoutMs });
       if (model !== models[0]) log.info('gemini', `Respondió el modelo de respaldo «${model}»`);
       return text;
     } catch (e) {

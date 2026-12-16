@@ -46,7 +46,7 @@ export interface SessionSnapshot {
 }
 
 export type ChangeEvent =
-  | { table: 'messages'; row: Message }
+  | { table: 'messages'; row: Message; deleted?: boolean }
   | { table: 'clocks'; row: Clock }
   | { table: 'entities'; row: WorldEntity }
   | { table: 'characters'; row: Character }
@@ -67,6 +67,8 @@ export interface SessionBackend {
   load(): Promise<SessionSnapshot>;
   subscribe(cb: (e: ChangeEvent) => void): () => void;
   postMessage(m: NewMessage): Promise<Message>;
+  /** Borra un mensaje propio (revertir un mensaje cuyo turno falló). Solo partidas locales. */
+  deleteMessage?(id: string): Promise<void>;
   saveClock(c: Clock): Promise<void>;
   saveEntity(e: WorldEntity): Promise<void>;
   saveCharacter(c: Character): Promise<void>;

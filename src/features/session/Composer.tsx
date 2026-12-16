@@ -2,10 +2,15 @@ import { useEffect, useState } from 'react';
 import { listenOnce, speechSupported, stopListening } from '@/services/speech';
 import { IconMic, IconSend, IconStop } from '@/ui/icons';
 
-export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, prefill, reversed }: { reversed?: boolean; placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; extraLeft?: React.ReactNode; prefill?: string }) {
+export interface Prefill { text: string; nonce: number }
+let nonceSeq = 0;
+/** Cada llamada devuelve un valor nuevo: rellenar dos veces seguidas con el mismo texto vuelve a escribirlo en la caja. */
+export const makePrefill = (text: string): Prefill => ({ text, nonce: ++nonceSeq });
+
+export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, prefill, reversed }: { reversed?: boolean; placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; extraLeft?: React.ReactNode; prefill?: Prefill | null }) {
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
-  useEffect(() => { if (prefill) setText(prefill); }, [prefill]);
+  useEffect(() => { if (prefill) setText(prefill.text); }, [prefill]);
   useEffect(() => () => stopListening(), []);
   const shown = text;
 
