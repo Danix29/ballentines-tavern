@@ -22,7 +22,7 @@ export function applyTurn(state: WorldState, turn: GeminiTurn, activeCharacterNa
     if (clock) clock.filled = clamp(clock.filled + ch.delta, 0, clock.segments);
   }
 
-  const characters = state.characters.map((c) => ({ ...c, bonds: c.bonds.map((b) => ({ ...b })), compass: { ...c.compass } }));
+  const characters = state.characters.map((c) => ({ ...c, bonds: c.bonds.map((b) => ({ ...b })), compass: { ...c.compass }, scars: [...c.scars], milestones: [...c.milestones], titles: [...c.titles] }));
   const find = (name?: string) => characters.find((c) => (name ? same(c.name, name) : activeCharacterName ? same(c.name, activeCharacterName) : false));
 
   for (const bc of turn.bondChanges) {
@@ -49,7 +49,20 @@ export function applyTurn(state: WorldState, turn: GeminiTurn, activeCharacterNa
     if (ch) ch.stress = clamp(ch.stress + sc.delta, 0, 10);
   }
 
-  const entities = [...state.entities];
+  for (const s of turn.scars) {
+    const ch = find(s.character);
+    if (ch && !ch.scars.includes(s.text)) ch.scars = [...ch.scars, s.text];
+  }
+  for (const s of turn.milestones) {
+    const ch = find(s.character);
+    if (ch && !ch.milestones.includes(s.text)) ch.milestones = [...ch.milestones, s.text];
+  }
+  for (const s of turn.titles) {
+    const ch = find(s.character);
+    if (ch && !ch.titles.includes(s.title)) ch.titles = [...ch.titles, s.title];
+  }
+
+  const entities = state.entities.map((e) => (e.kind === 'hilo' && turn.resolvedThreads.some((t) => same(t, e.name)) ? { ...e, active: false } : e));
   for (const ne of turn.newEntities) {
     const idx = entities.findIndex((e) => e.kind === ne.kind && same(e.name, ne.name));
     if (idx >= 0) entities[idx] = { ...(entities[idx] as WorldEntity), summary: ne.summary };
@@ -76,6 +89,15 @@ export function describeChanges(before: WorldState, after: WorldState): string[]
         lines.push(`${ch.name} y ${b.name}: ${[d('trust', 'confianza'), d('affection', 'afecto'), d('fear', 'temor')].filter(Boolean).join(', ')}`);
       }
     }
+  }
+  for (const ch of after.characters) {
+    const prev = before.characters.find((x) => x.id === ch.id);
+    for (const s of ch.scars.filter((x) => !prev?.scars.includes(x))) lines.push(`${ch.name} sufre una cicatriz: ${s}`);
+    for (const s of ch.milestones.filter((x) => !prev?.milestones.includes(x))) lines.push(`Hito de ${ch.name}: ${s}`);
+    for (const s of ch.titles.filter((x) => !prev?.titles.includes(x))) lines.push(`${ch.name} obtiene el título «${s}»`);
+  }
+  for (const e of before.entities.filter((x) => x.kind === 'hilo' && x.active)) {
+    if (after.entities.find((x) => x.id === e.id && !x.active)) lines.push(`Hilo resuelto: ${e.name}`);
   }
   return lines;
 }

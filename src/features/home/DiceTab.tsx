@@ -8,14 +8,14 @@ import { Eyebrow } from '@/ui/kit';
 export function DiceTab({ onLauncher }: { onLauncher: () => void }) {
   const p = useProfile();
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md md:max-w-3xl">
       <button className="btn-primary mt-2 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={onLauncher}>
         <IconD20 size={20} /> Lanzador 3D libre <IconArrow size={18} />
       </button>
       <p className="mt-2 text-center text-[11px] uppercase tracking-[0.16em] text-mute">d4 · d6 · d8 · d10 · d12 · d20 · d100 · ventaja y desventaja</p>
 
       <Eyebrow className="mt-8">Vitrina de dados</Eyebrow>
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
         {DICE_SETS.map((s) => {
           const unlocked = isSetUnlocked(s.id, p);
           const equipped = p.equippedSet === s.id;

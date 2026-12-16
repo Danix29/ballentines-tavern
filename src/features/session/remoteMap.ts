@@ -43,8 +43,45 @@ export const toRoom = (r: Row): RoomInfo => ({
   config: r.config ? migrateConfig(r.config as CampaignConfig).value : null,
 });
 
-/** El secreto NO viaja en `data`: va a character_secrets (RLS solo dueño). */
+type Hidden = Partial<Pick<Character, 'backstory' | 'dilemmas' | 'bonds' | 'compass'>>;
+const HIDE_KEYS = ['backstory', 'dilemmas', 'bonds', 'compass'] as const;
+
+/** Vista pública: los campos marcados como privados se vacían (solo el dueño los conserva, en character_secrets). */
+export function publicView(c: Character): Character {
+  const out = { ...c, secret: '' };
+  if (c.privacy?.backstory) out.backstory = '';
+  if (c.privacy?.dilemmas) out.dilemmas = [];
+  if (c.privacy?.bonds) out.bonds = [];
+  if (c.privacy?.compass) out.compass = { x: 0, y: 0 };
+  return out;
+}
+
+/** Lo que va a character_secrets: el secreto y los campos ocultos (JSON). */
+export function packSecret(c: Character): string {
+  const hidden: Hidden = {};
+  for (const k of HIDE_KEYS) if (c.privacy?.[k]) (hidden as Record<string, unknown>)[k] = c[k];
+  return Object.keys(hidden).length ? JSON.stringify({ secret: c.secret, hidden }) : c.secret;
+}
+export function unpackSecret(raw: string): { secret: string; hidden: Hidden } {
+  if (raw.startsWith('{"secret"')) {
+    try {
+      const j = JSON.parse(raw) as { secret: string; hidden?: Hidden };
+      return { secret: j.secret ?? '', hidden: j.hidden ?? {} };
+    } catch {
+      /* texto plano */
+    }
+  }
+  return { secret: raw, hidden: {} };
+}
+/** Mantiene los campos ocultos propios cuando llega una fila pública (evento Realtime) de un personaje que ya tenemos completo. */
+export function mergeHidden(row: Character, prev?: Character): Character {
+  if (!prev) return row;
+  const out = { ...row };
+  for (const k of HIDE_KEYS) if (row.privacy?.[k] && prev[k] !== undefined) (out as Record<string, unknown>)[k] = prev[k];
+  return out;
+}
+
+/** El secreto y los campos privados NO viajan en `data`: van a character_secrets (RLS solo dueño). */
 export function characterToRow(c: Character, roomId: string) {
-  const { secret: _secret, ...pub } = c;
-  return { id: c.id, room_id: roomId, owner_id: c.ownerId, data: pub, updated_at: new Date().toISOString() };
+  return { id: c.id, room_id: roomId, owner_id: c.ownerId, data: publicView(c), updated_at: new Date().toISOString() };
 }

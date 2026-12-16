@@ -44,7 +44,7 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
   const others = (rows ?? []).slice(1);
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md md:max-w-3xl">
       {active ? (
         <section className="pt-6 text-center">
           <CharacterPortrait character={active.character} tint={tpl?.accent} />

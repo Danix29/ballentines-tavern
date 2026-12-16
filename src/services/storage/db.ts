@@ -8,8 +8,18 @@ export interface CampaignRow {
   playerIds: string[];
   updatedAt: number;
   archived?: boolean;
+  /** Rama "What If": id de la campaña de la que nace. */
+  branchOf?: string;
+  ended?: boolean;
 }
 type Scoped<T> = T & { campaignId: string };
+export interface JournalEntry { id: string; campaignId: string; characterId: string; characterName: string; chapter: number; text: string; createdAt: number }
+export interface BoardNode { id: string; kind: 'pista' | 'sospechoso' | 'lugar'; label: string; x: number; y: number }
+export interface BoardRow { campaignId: string; nodes: BoardNode[]; links: [string, string][] }
+export interface MapRow { campaignId: string; positions: Record<string, { x: number; y: number }>; links: [string, string][]; current?: string }
+export interface HofRow { id: string; campaignId: string; title: string; epilogue: string; endedAt: number; chapters: number; characters: string[] }
+export interface OutboxRow { id: string; campaignId: string; payload: unknown; createdAt: number }
+
 export interface ImageRow {
   key: string;
   blob: string; // data URL comprimido
@@ -26,6 +36,11 @@ class TavernDB extends Dexie {
   rolls!: EntityTable<RollRecord, 'id'>;
   images!: EntityTable<ImageRow, 'key'>;
   myCharacters!: EntityTable<Character, 'id'>;
+  journal!: EntityTable<JournalEntry, 'id'>;
+  boards!: EntityTable<BoardRow, 'campaignId'>;
+  maps!: EntityTable<MapRow, 'campaignId'>;
+  hof!: EntityTable<HofRow, 'id'>;
+  outbox!: EntityTable<OutboxRow, 'id'>;
 
   constructor() {
     super('ballentines-tavern');
@@ -38,6 +53,13 @@ class TavernDB extends Dexie {
       rolls: 'id, campaignId, createdAt',
       images: 'key, createdAt',
       myCharacters: 'id',
+    });
+    this.version(2).stores({
+      journal: 'id, campaignId, chapter',
+      boards: 'campaignId',
+      maps: 'campaignId',
+      hof: 'id, campaignId',
+      outbox: 'id, campaignId, createdAt',
     });
   }
 }

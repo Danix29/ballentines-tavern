@@ -8,6 +8,7 @@ import { RemoteBackend, createRoom, joinRoom } from './remoteBackend';
 import { triggerDirector } from './turnService';
 import { keyRing } from '@/store/runtime';
 import { OPENING_ACTION } from '@/core/opening';
+import { branchTitle, sliceUntil } from '@/core/branches';
 
 /** Identificador estable del dispositivo para partidas locales. */
 export function deviceId(): string {
@@ -78,4 +79,28 @@ export async function addMyCharacter(ch: Character): Promise<void> {
   useSession.getState().apply({ table: 'characters', row: ch });
   useSession.getState().setActive(ch.id);
   await backend.announceKey(keyRing.hasAny());
+}
+
+/** Rama "What If": copia la campaña hasta una escena y sigue desde ahí en una campaña nueva (estado actual de fichas, relojes y Lorebook). */
+export async function branchCampaign(campaignId: string, messageId: string): Promise<string> {
+  const row = await db.campaigns.get(campaignId);
+  if (!row) throw new Error('Campaña no encontrada');
+  const all = await db.messages.where('campaignId').equals(campaignId).toArray();
+  const kept = sliceUntil(all, messageId);
+  const n = (await db.campaigns.filter((c) => c.branchOf === campaignId).count()) + 1;
+  const id = crypto.randomUUID();
+  await db.campaigns.put({ ...row, id, config: { ...row.config, title: branchTitle(row.config.title, n) }, branchOf: campaignId, ended: false, archived: false, updatedAt: Date.now() });
+  const [chars, clocks, ents] = await Promise.all([db.characters.where('campaignId').equals(campaignId).toArray(), db.clocks.where('campaignId').equals(campaignId).toArray(), db.entities.where('campaignId').equals(campaignId).toArray()]);
+  await db.characters.bulkPut(chars.map((c) => ({ ...c, id: crypto.randomUUID(), campaignId: id })));
+  await db.clocks.bulkPut(clocks.map((c) => ({ ...c, id: crypto.randomUUID(), campaignId: id })));
+  await db.entities.bulkPut(ents.map((e) => ({ ...e, id: crypto.randomUUID(), campaignId: id })));
+  await db.messages.bulkPut(kept.map((m) => ({ ...m, id: crypto.randomUUID(), campaignId: id })));
+  return id;
+}
+
+/** Rebobinar: borra lo ocurrido después de una escena (solo partidas locales). */
+export async function rewindCampaign(campaignId: string, messageId: string): Promise<void> {
+  const all = await db.messages.where('campaignId').equals(campaignId).toArray();
+  const keep = new Set(sliceUntil(all, messageId).map((m) => m.id));
+  await db.messages.bulkDelete(all.filter((m) => !keep.has(m.id)).map((m) => m.id));
 }

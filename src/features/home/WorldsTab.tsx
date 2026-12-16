@@ -4,8 +4,9 @@ import { TONES, type Tone } from '@/core/schemas/state';
 import { applyWorldAccent } from '@/core/world';
 import { useMyWorlds } from '@/store/myWorlds';
 import { WorldArt } from '@/ui/art/worlds';
-import { IconArrow, IconPlus, IconTrash } from '@/ui/icons';
+import { IconArrow, IconPlus, IconShare, IconTrash } from '@/ui/icons';
 import { Modal } from '@/ui/kit';
+import { pickTextFile, saveAndShare } from '@/services/storage/files';
 
 export interface WorldPick {
   settingId: string;
@@ -26,6 +27,9 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
   const [mode, setMode] = useState<'main' | 'mine'>('main');
   const [sel, setSel] = useState(1);
   const [about, setAbout] = useState(false);
+  const [msg, setMsg] = useState('');
+  const importWorld = () => void Promise.all([pickTextFile(), import('@/features/share/json')]).then(([t, m]) => { useMyWorlds.getState().add(m.importWorld(t)); setMsg('Mundo importado.'); }).catch((e: Error) => setMsg(e.message));
+  const exportWorld = (id: string) => { const w = mine.find((x) => x.id === id); if (!w) return; const { id: _id, ...rest } = w; void import('@/features/share/json').then((m) => saveAndShare(`${w.name}.mundo.json`, m.exportWorld(rest))).then(() => setMsg('Mundo listo para compartir.')).catch((e: Error) => setMsg(e.message)); };
 
   const entries = useMemo<Entry[]>(() => {
     if (mode === 'main') return SETTINGS.map(fromTemplate);
@@ -43,7 +47,7 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
   useEffect(() => setSel(mode === 'main' ? 1 : 0), [mode]);
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md md:max-w-3xl">
       {current ? (
         <section className="relative -mx-4 overflow-hidden">
           <WorldArt settingId={current.settingId} className="h-[440px] w-full" />
@@ -72,7 +76,7 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
         ))}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {entries.map((e, i) => (
           <div key={e.id} className={`relative overflow-hidden rounded-[20px] border ${i === sel ? 'border-world/60' : 'border-line'}`}>
             <button className="block w-full text-left" onClick={() => setSel(i)} aria-label={`Elegir ${e.name}`}>
@@ -85,17 +89,22 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
               </span>
             </button>
             {e.custom && (
-              <button className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-mute" aria-label="Eliminar mundo" onClick={() => removeWorld(e.id)}><IconTrash size={14} /></button>
+              <div className="absolute right-2 top-2 flex gap-1">
+                <button className="rounded-full bg-black/60 p-1.5 text-mute" aria-label="Compartir mundo" onClick={() => exportWorld(e.id)}><IconShare size={14} /></button>
+                <button className="rounded-full bg-black/60 p-1.5 text-mute" aria-label="Eliminar mundo" onClick={() => removeWorld(e.id)}><IconTrash size={14} /></button>
+              </div>
             )}
           </div>
         ))}
         {mode === 'mine' && (
-          <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={onCreate}>
-            <IconPlus size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Crear mundo</span>
-          </button>
+          <>
+            <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={onCreate}><IconPlus size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Crear mundo</span></button>
+            <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={importWorld}><IconShare size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Importar JSON</span></button>
+          </>
         )}
       </div>
 
+      {msg && <p className="mt-3 text-center text-xs text-mute">{msg}</p>}
       {about && current && (
         <Modal title={current.name} onClose={() => setAbout(false)}>
           <p className="label">Conflicto central</p>

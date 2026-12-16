@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { supabaseConfigured } from '@/services/supabase/client';
 import { ensureSession } from '@/services/supabase/auth';
 import { myRooms, type RoomSummary } from '@/features/session/remoteBackend';
@@ -15,12 +15,15 @@ interface Props {
   onSettings: () => void;
 }
 
+const QrScanner = lazy(() => import('@/features/multiplayer/QrScanner').then((m) => ({ default: m.QrScanner })));
+
 export function TablesTab({ onCreateOnline, onPassPlay, onOpenRoom, onJoin, onSettings }: Props) {
   const nickname = useSettings((s) => s.nickname);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [err, setErr] = useState('');
   const [code, setCode] = useState('');
   const [spectator, setSpectator] = useState(false);
+  const [scan, setScan] = useState(false);
   const hasKey = keyRing.hasAny();
 
   useEffect(() => {
@@ -29,7 +32,7 @@ export function TablesTab({ onCreateOnline, onPassPlay, onOpenRoom, onJoin, onSe
   }, [nickname]);
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md md:max-w-3xl">
       <div className="card mt-2 flex items-center gap-3">
         <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${hasKey ? 'border-world/50 text-world' : 'border-line text-mute'}`}><IconKey size={18} /></span>
         <div className="flex-1">
@@ -53,6 +56,7 @@ export function TablesTab({ onCreateOnline, onPassPlay, onOpenRoom, onJoin, onSe
             <label className="label" htmlFor="code">Unirse por código</label>
             <div className="flex gap-2">
               <input id="code" className="input uppercase tracking-[0.3em]" value={code} maxLength={8} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCDE" />
+              <button className="btn" onClick={() => setScan(true)}>Escanear QR</button>
               <button className="btn-primary" disabled={code.length < 4} onClick={() => onJoin(code, spectator)}>Unirme</button>
             </div>
             <label className="mt-3 flex items-center gap-2 text-sm text-mute"><input type="checkbox" checked={spectator} onChange={(e) => setSpectator(e.target.checked)} /> Entrar como espectador (sin API Key)</label>
@@ -75,6 +79,7 @@ export function TablesTab({ onCreateOnline, onPassPlay, onOpenRoom, onJoin, onSe
         </button>
       ))}
       {err && <p className="mt-3 text-xs text-danger">{err}</p>}
+      {scan && <Suspense fallback={null}><QrScanner onClose={() => setScan(false)} onCode={(c) => { setScan(false); onJoin(c, spectator); }} /></Suspense>}
     </div>
   );
 }

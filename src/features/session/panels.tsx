@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { Suspense, createElement, lazy, useState } from 'react';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
+import { useSwipe } from '@/ui/useSwipe';
+import type { SessionSnapshot } from './backend';
 import { TRAITS, TRAIT_LABEL, type Character, type Clock, type RollRecord, type WorldEntity } from '@/core/schemas/state';
 import { DEGREE_LABEL } from '@/core/rules/d20';
 import { AutoTextarea, Meter, Modal } from '@/ui/kit';
-import { IconClock, IconFlame, IconKey, IconLock } from '@/ui/icons';
+import { IconClock, IconFlame, IconKey, IconLock, IconTrash } from '@/ui/icons';
+import { saveAndShare, saveAndShareBase64 } from '@/services/storage/files';
 import { PortraitButton } from '@/features/media/PortraitButton';
 import type { PlayerInfo } from './backend';
 
@@ -64,7 +68,24 @@ function ConceptBlock({ concept, onSave }: { concept: string; onSave?: (c: strin
   );
 }
 
-export function SheetView({ ch, onEditConcept }: { ch: Character; onEditConcept?: (c: string) => void }) {
+function EditableList({ title, items, onChange, placeholder }: { title: string; items: string[]; onChange?: (v: string[]) => void; placeholder: string }) {
+  const [draft, setDraft] = useState('');
+  if (!items.length && !onChange) return null;
+  return (
+    <>
+      <h4 className="label mt-4">{title}</h4>
+      {items.map((x, i) => (
+        <p key={i} className="mb-1 flex items-start justify-between gap-2 break-words text-sm"><span>{x}</span>{onChange && <button className="shrink-0 text-mute" aria-label="Quitar" onClick={() => onChange(items.filter((_, k) => k !== i))}><IconTrash size={14} /></button>}</p>
+      ))}
+      {onChange && <div className="mt-1 flex gap-2"><input className="input !py-2 text-sm" value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} /><button className="btn !px-3 !py-2 text-xs" disabled={!draft.trim()} onClick={() => { onChange([...items, draft.trim()]); setDraft(''); }}>Añadir</button></div>}
+    </>
+  );
+}
+
+const PRIVACY_LABEL = { backstory: 'Trasfondo', dilemmas: 'Dilemas', bonds: 'Vínculos', compass: 'Brújula moral' } as const;
+
+export function SheetView({ ch, onEditConcept, onUpdate, accent }: { ch: Character; onEditConcept?: (c: string) => void; onUpdate?: (c: Character) => void; accent?: string }) {
+  const [msg, setMsg] = useState('');
   return (
     <div>
       <div className="mb-3 flex items-center gap-3">
@@ -102,7 +123,22 @@ export function SheetView({ ch, onEditConcept }: { ch: Character; onEditConcept?
       ))}
       {ch.backstory && <><h4 className="label mt-4">Trasfondo</h4><p className="narr !text-sm">{ch.backstory}</p></>}
       {ch.secret && <><h4 className="label mt-4 flex items-center gap-1.5"><IconLock size={12} />Secreto (solo tú)</h4><p className="narr !text-sm">{ch.secret}</p></>}
-      {ch.scars.length > 0 && <><h4 className="label mt-4">Cicatrices</h4>{ch.scars.map((s) => <p key={s} className="text-sm">• {s}</p>)}</>}
+      <EditableList title="Cicatrices y traumas" items={ch.scars} placeholder="Una cicatriz o un trauma…" onChange={onUpdate && ((v) => onUpdate({ ...ch, scars: v }))} />
+      <EditableList title="Hitos" items={ch.milestones} placeholder="Un hito narrativo…" onChange={onUpdate && ((v) => onUpdate({ ...ch, milestones: v }))} />
+      {onUpdate && (
+        <>
+          <h4 className="label mt-4">Privacidad frente a la mesa</h4>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(PRIVACY_LABEL) as (keyof typeof PRIVACY_LABEL)[]).map((k) => <button key={k} className={`chip ${ch.privacy?.[k] ? 'chip-on' : ''}`} onClick={() => onUpdate({ ...ch, privacy: { ...ch.privacy, [k]: !ch.privacy?.[k] } })}>{ch.privacy?.[k] ? 'Oculto' : 'Visible'}: {PRIVACY_LABEL[k]}</button>)}
+          </div>
+          <p className="mt-1 text-[11px] text-mute">Lo oculto solo lo ves tú; el resto de la mesa no lo recibe.</p>
+        </>
+      )}
+      <div className="mt-4 flex gap-2">
+        <button className="btn flex-1 !py-2 text-xs" onClick={() => void import('@/features/share/characterCard').then((m) => m.renderCharacterCard(ch, accent)).then((b64) => saveAndShareBase64(`${ch.name}.png`, b64)).then(() => setMsg('Tarjeta lista.')).catch((e: Error) => setMsg(e.message))}>Tarjeta PNG</button>
+        <button className="btn flex-1 !py-2 text-xs" onClick={() => void import('@/features/share/json').then((m) => saveAndShare(`${ch.name}.json`, m.exportCharacter(ch))).then(() => setMsg('Personaje exportado.')).catch((e: Error) => setMsg(e.message))}>Exportar JSON</button>
+      </div>
+      {msg && <p className="mt-2 text-xs text-mute">{msg}</p>}
     </div>
   );
 }
@@ -139,19 +175,71 @@ export function PlayersView({ players, meId }: { players: PlayerInfo[]; meId: st
   );
 }
 
-const TABS = ['Ficha', 'Relojes', 'Lore', 'Tiradas', 'Mesa'] as const;
-export function SidePanel({ onClose, ch, clocks, entities, rolls, players, meId, extra, onEditConcept }: { onClose: () => void; ch?: Character; clocks: Clock[]; entities: WorldEntity[]; rolls: RollRecord[]; players: PlayerInfo[]; meId: string; extra?: React.ReactNode; onEditConcept?: (c: string) => void }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Ficha');
+const TABS = ['Ficha', 'Evolución', 'Diario', 'Mundo', 'Relojes', 'Lore', 'Línea', 'Mapa', 'Tiradas', 'Contexto', 'Crónica', 'Mesa'] as const;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyC = React.ComponentType<any>;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+type P2 = typeof import('./panels2');
+const lz = (k: keyof P2) => lazy(async () => ({ default: (await import('./panels2'))[k] as unknown as AnyC }));
+const Evolution = lz('EvolutionView');
+const Journal = lz('JournalView');
+const WorldV = lz('WorldView');
+const ContextV = lz('ContextView');
+const Timeline = lz('TimelineView');
+const MapV = lz('MapView');
+const ExportV = lz('ExportView');
+
+export interface PanelProps {
+  onClose: () => void;
+  snap: SessionSnapshot;
+  ch?: Character;
+  meId: string;
+  accent?: string;
+  tokens: number;
+  initialTab?: (typeof TABS)[number];
+  extra?: React.ReactNode;
+  canEdit: boolean;
+  onEditConcept?: (c: string) => void;
+  onUpdateCharacter: (c: Character) => void;
+  onResolveThread: (e: WorldEntity) => void;
+  onAddPromise: (name: string) => void;
+  onWriteJournal?: () => Promise<void>;
+}
+
+export function PanelBody(p: PanelProps & { tab: (typeof TABS)[number] }) {
+  const { snap, ch, tab } = p;
+  const A = (C: AnyC, props: object) => <Suspense fallback={<p className="text-sm text-mute">Cargando…</p>}>{createElement(C, props)}</Suspense>;
   return (
-    <Modal title="Panel de campaña" onClose={onClose}>
-      <div className="mb-3 flex gap-1 overflow-x-auto">
+    <ErrorBoundary compact label={`panel ${tab}`}>
+      {tab === 'Ficha' && (ch ? <SheetView ch={ch} accent={p.accent} onEditConcept={p.onEditConcept} onUpdate={p.canEdit ? p.onUpdateCharacter : undefined} /> : <p className="text-sm text-mute">Sin personaje.</p>)}
+      {tab === 'Evolución' && (ch ? A(Evolution, { messages: snap.messages, ch }) : null)}
+      {tab === 'Diario' && (ch ? A(Journal, { campaignId: snap.campaignId, ch, onWrite: p.canEdit ? p.onWriteJournal : undefined }) : null)}
+      {tab === 'Mundo' && A(WorldV, { snap, onResolve: p.onResolveThread, onPromise: p.onAddPromise })}
+      {tab === 'Relojes' && (snap.clocks.length ? snap.clocks.map((c) => <ClockView key={c.id} c={c} />) : <p className="text-sm text-mute">Sin relojes activos.</p>)}
+      {tab === 'Lore' && <LoreView entities={snap.entities} />}
+      {tab === 'Línea' && A(Timeline, { messages: snap.messages })}
+      {tab === 'Mapa' && A(MapV, { campaignId: snap.campaignId, places: snap.entities.filter((e) => e.kind === 'lugar') })}
+      {tab === 'Tiradas' && <RollsView rolls={snap.rolls} />}
+      {tab === 'Contexto' && A(ContextV, { tokens: p.tokens })}
+      {tab === 'Crónica' && A(ExportV, { title: snap.config.title, premise: snap.config.premise, messages: snap.messages })}
+      {tab === 'Mesa' && <><PlayersView players={snap.players} meId={p.meId} />{p.extra}</>}
+    </ErrorBoundary>
+  );
+}
+
+/** Panel de campaña: cajón inferior en móvil; columna fija en tabletas (ver SessionScreen). */
+export function SidePanel(p: PanelProps) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>(p.initialTab ?? 'Ficha');
+  const order = TABS as readonly (typeof TABS)[number][];
+  const swipe = useSwipe((dir) => setTab(order[Math.max(0, Math.min(order.length - 1, order.indexOf(tab) + (dir === 'left' ? 1 : -1)))] as (typeof TABS)[number]));
+  return (
+    <Modal title="Panel de campaña" onClose={p.onClose}>
+      <div className="mb-3 flex gap-1 overflow-x-auto no-scrollbar">
         {TABS.map((t) => <button key={t} className={`chip whitespace-nowrap ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
       </div>
-      {tab === 'Ficha' && (ch ? <SheetView ch={ch} onEditConcept={onEditConcept} /> : <p className="text-sm text-mute">Sin personaje.</p>)}
-      {tab === 'Relojes' && (clocks.length ? clocks.map((c) => <ClockView key={c.id} c={c} />) : <p className="text-sm text-mute">Sin relojes activos.</p>)}
-      {tab === 'Lore' && <LoreView entities={entities} />}
-      {tab === 'Tiradas' && <RollsView rolls={rolls} />}
-      {tab === 'Mesa' && <><PlayersView players={players} meId={meId} />{extra}</>}
+      <div {...swipe}><PanelBody {...p} tab={tab} /></div>
     </Modal>
   );
 }
+
+export { TABS as PANEL_TABS };

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { db } from './db';
+import { decryptText, encryptText, isEncryptedEnvelope } from './crypto';
 
 const BACKUP_VERSION = 1;
 const Backup = z.object({
@@ -9,21 +10,32 @@ const Backup = z.object({
   data: z.record(z.string(), z.array(z.unknown())),
 });
 
-const TABLES = ['campaigns', 'characters', 'messages', 'clocks', 'entities', 'rolls', 'myCharacters'] as const;
+const TABLES = ['campaigns', 'characters', 'messages', 'clocks', 'entities', 'rolls', 'myCharacters', 'journal', 'boards', 'maps', 'hof'] as const;
 
-export async function exportBackup(): Promise<string> {
+/** Copia completa; con contraseña se cifra con AES-GCM (Web Crypto). */
+export async function exportBackup(password?: string): Promise<string> {
+  const plain = await exportPlainBackup();
+  return password ? encryptText(plain, password) : plain;
+}
+
+async function exportPlainBackup(): Promise<string> {
   const data: Record<string, unknown[]> = {};
   for (const t of TABLES) data[t] = await db.table(t).toArray();
   return JSON.stringify({ app: 'ballentines-tavern', version: BACKUP_VERSION, exportedAt: Date.now(), data }, null, 1);
 }
 
 /** Restaura una copia de seguridad (fusiona por id). Valida el contenedor antes de escribir nada. */
-export async function importBackup(json: string): Promise<number> {
+export async function importBackup(text: string, password?: string): Promise<number> {
+  let json = text;
+  if (isEncryptedEnvelope(text)) {
+    if (!password) throw new Error('Esta copia está cifrada: introduce la contraseña.');
+    json = await decryptText(text, password);
+  }
   const parsed = Backup.parse(JSON.parse(json));
   let n = 0;
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
     for (const t of TABLES) {
-      const rows = parsed.data[t] ?? [];
+      const rows = parsed.data[t] ?? []; // copias antiguas sin las tablas nuevas siguen siendo válidas
       await db.table(t).bulkPut(rows);
       n += rows.length;
     }

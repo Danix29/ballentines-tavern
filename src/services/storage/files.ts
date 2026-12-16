@@ -30,3 +30,19 @@ export function pickTextFile(accept = '.json'): Promise<string> {
     input.click();
   });
 }
+
+/** Guarda un binario (base64, p. ej. PNG) y lo comparte (Android) o lo descarga (web). */
+export async function saveAndShareBase64(filename: string, base64: string, mime = 'image/png'): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    const res = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
+    await Share.share({ title: filename, url: res.uri });
+    return;
+  }
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

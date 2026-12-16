@@ -7,6 +7,8 @@ import { useSettings } from '@/store/settings';
 import { WorldArt } from '@/ui/art/worlds';
 import { Field, Screen } from '@/ui/kit';
 import type { WorldPick } from '@/features/home/WorldsTab';
+import { RULE_ENGINES, type SystemId } from '@/core/rules/engine';
+import { pickTextFile, saveAndShare } from '@/services/storage/files';
 
 export type PlayMode = 'solo' | 'passplay' | 'directo' | 'asincrono';
 const MODES: { id: PlayMode; label: string; hint: string; online?: boolean }[] = [
@@ -31,6 +33,10 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
   const [length, setLength] = useState<'breve' | 'media' | 'extensa'>('media');
   const [mode, setMode] = useState<PlayMode>(initialMode);
   const [saveWorld, setSaveWorld] = useState(false);
+  const [system, setSystem] = useState<SystemId>('d20-ligero');
+  const [styleId, setStyleId] = useState('');
+  const [msg, setMsg] = useState('');
+  const styles = s.narratorStyles;
 
   const pick = (id: string) => {
     const t = SETTINGS.find((x) => x.id === id);
@@ -38,10 +44,19 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
     setTplId(id); setPremise(t.premise); setConflict(t.conflict); setFactions(t.factions); setTone(t.tone);
   };
 
+  const draftConfig = () => CampaignConfig.parse({ title: title.trim() || tpl.worldName, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, length, narrationModel: s.narrationModel, fastModel: s.fastModel, ruleSystem: system, narratorStyle: styles.find((x) => x.id === styleId)?.prompt ?? '' });
+  const share = () => void import('@/features/share/json').then((m) => saveAndShare(`${(title || tpl.worldName).slice(0, 30)}.plantilla.json`, m.exportTemplate(draftConfig()))).then(() => setMsg('Plantilla lista para compartir.')).catch((e: Error) => setMsg(e.message));
+  const importTpl = () => void Promise.all([pickTextFile(), import('@/features/share/json')]).then(([text, m]) => {
+    const c = m.importTemplate(text);
+    setTplId(SETTINGS.some((t) => t.id === c.settingId) ? c.settingId : tplId);
+    setTitle(c.title); setPremise(c.premise); setConflict(c.conflict); setFactions(c.factions); setTone(c.tone); setLength(c.length); setSystem(c.ruleSystem);
+    setMsg('Plantilla importada.');
+  }).catch((e: Error) => setMsg(e.message));
+
   const create = () => {
     const name = title.trim() || tpl.worldName;
     if (saveWorld) addWorld({ name, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone });
-    onDone(CampaignConfig.parse({ title: name, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, length, narrationModel: s.narrationModel, fastModel: s.fastModel }), mode);
+    onDone(CampaignConfig.parse({ title: name, settingId: tplId, premise, conflict, factions: factions.filter(Boolean), tone, length, narrationModel: s.narrationModel, fastModel: s.fastModel, ruleSystem: system, narratorStyle: styles.find((x) => x.id === styleId)?.prompt ?? '' }), mode);
   };
 
   return (
@@ -75,6 +90,12 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
       <div className="mb-5 flex gap-2">
         {(['breve', 'media', 'extensa'] as const).map((l) => <button key={l} className={`chip flex-1 py-2 text-center ${length === l ? 'chip-on' : ''}`} onClick={() => setLength(l)}>{l}</button>)}
       </div>
+      <span className="label">Sistema de reglas</span>
+      {Object.values(RULE_ENGINES).map((e) => (
+        <button key={e.id} className={`card mb-2 block w-full text-left ${system === e.id ? '!border-world/60' : ''}`} onClick={() => setSystem(e.id)}><span className="block text-[15px]">{e.label}</span><span className="text-xs text-mute">{e.summary}</span></button>
+      ))}
+      <span className="label mt-4">Estilo del narrador</span>
+      <div className="mb-5 flex flex-wrap gap-2"><button className={`chip ${styleId === '' ? 'chip-on' : ''}`} onClick={() => setStyleId('')}>Por defecto</button>{styles.map((x) => <button key={x.id} className={`chip ${styleId === x.id ? 'chip-on' : ''}`} onClick={() => setStyleId(x.id)}>{x.name}</button>)}</div>
       <span className="label">Modo de juego</span>
       {MODES.filter((m) => (m.id === 'passplay' ? flag('passPlay') : m.id === 'directo' ? flag('liveMode') : m.id === 'asincrono' ? flag('asyncMode') : true)).map((m) => (
         <button key={m.id} disabled={m.online && !onlineAvailable} className={`card mb-2 block w-full text-left disabled:opacity-40 ${mode === m.id ? '!border-world/60' : ''}`} onClick={() => setMode(m.id)}>
@@ -83,6 +104,8 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
         </button>
       ))}
       <label className="mb-4 mt-4 flex items-center gap-2 text-sm text-mute"><input type="checkbox" checked={saveWorld} onChange={(e) => setSaveWorld(e.target.checked)} /> Guardar este mundo en «Mis mundos»</label>
+      <div className="mb-3 flex gap-2"><button className="btn flex-1 !py-2 text-xs" onClick={importTpl}>Importar plantilla</button><button className="btn flex-1 !py-2 text-xs" onClick={share}>Compartir plantilla</button></div>
+      {msg && <p className="mb-3 text-xs text-mute">{msg}</p>}
       <button className="btn-primary w-full py-3.5" onClick={create}>Crear campaña</button>
     </Screen>
   );

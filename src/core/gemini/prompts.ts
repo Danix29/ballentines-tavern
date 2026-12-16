@@ -36,6 +36,8 @@ ${getEngine(config.ruleSystem).promptRules}
 - Rasgos válidos: temple, ingenio, labia, sigilo, empatia.
 - Escribe SIEMPRE en castellano. No reveles secretos de un personaje a otros jugadores. Mantén coherencia con el Lorebook y los resúmenes.
 - Rescata "hilos" (promesas y consecuencias pendientes) de capítulos anteriores cuando encaje.
+- Cuando un personaje sufra un golpe duradero registra una cicatriz (scars); cuando logre algo importante, un hito (milestones); cuando ocurra algo que cambie su fama, un título (titles) o reputation con la facción (y un rumor si corre la voz). Marca en resolvedThreads los hilos que se cierren. Haz avanzar el tiempo con worldTime (horas y clima) cuando pase.
+- Si ves una acción que empieza por «Flashback:», el personaje ya estaba preparado: respétalo. Si empieza por «Escena de hoguera», profundiza los vínculos con bondChanges. «Negociación:» y «Giro del destino:» son peticiones de los jugadores.
 - No narres acciones ni decisiones de los personajes jugadores; ofrece la escena y deja la decisión a ellos.
 
 SALIDA: responde ÚNICAMENTE con un objeto JSON con esta forma (campos omitibles = arrays vacíos / null):
@@ -45,6 +47,8 @@ SALIDA: responde ÚNICAMENTE con un objeto JSON con esta forma (campos omitibles
 "compassShift": {"character": string, "x": int, "y": int} | null,
 "stressChanges": [{"character": string, "delta": int}],
 "newEntities": [{"kind": "npc|lugar|objeto|faccion|hilo", "name": string, "summary": string}],
+"scars": [{"character": string, "text": string}], "milestones": [{"character": string, "text": string}], "titles": [{"character": string, "title": string}],
+"reputation": [{"faction": string, "delta": int, "rumor": string|null}], "resolvedThreads": [string], "worldTime": {"hours": number, "weather": string|null} | null,
 "suggestedActions": [string, ... máx 4],
 "endChapter": boolean}`;
 }
@@ -62,6 +66,7 @@ export function buildTurnPrompt(i: TurnPromptInput): string {
   const parts = [
     i.sections.summaries && `# RESÚMENES DE CAPÍTULOS\n${i.sections.summaries}`,
     i.sections.lore && `# LOREBOOK\n${i.sections.lore}`,
+    i.sections.world && `# ESTADO DEL MUNDO\n${i.sections.world}`,
     `# ESTADO ACTUAL\n${i.sections.state}`,
     i.sections.recent && `# ÚLTIMOS TURNOS\n${i.sections.recent}`,
     i.ooc?.length ? `# NOTAS FUERA DE PERSONAJE (susurros al Director; obedécelas sin romper inmersión)\n${i.ooc.join('\n')}` : '',

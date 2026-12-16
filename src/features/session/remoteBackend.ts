@@ -5,14 +5,19 @@ import type { ChangeEvent, NewMessage, SessionBackend, SessionSnapshot, RoomInfo
 import type { ClaimResult } from '@/core/turnLock';
 import { log } from '@/core/logger';
 import { migrateConfig } from '@/core/models';
-import { characterToRow, toAction, toCharacter, toClock, toEntity, toMessage, toPlayer, toRoll, toRoom } from './remoteMap';
+import { db } from '@/services/storage/db';
+import { characterToRow, packSecret, unpackSecret, toAction, toCharacter, toClock, toEntity, toMessage, toPlayer, toRoll, toRoom } from './remoteMap';
 
 const fail = (e: { message: string } | null, ctx: string) => {
   if (e) throw new Error(`${ctx}: ${e.message}`);
 };
 
+const looksOffline = (e: unknown): boolean => (typeof navigator !== 'undefined' && navigator.onLine === false) || /failed to fetch|network|load failed|timeout/i.test((e as Error)?.message ?? '');
+
 export class RemoteBackend implements SessionBackend {
   readonly kind = 'remote' as const;
+  private emit: ((e: ChangeEvent) => void) | null = null;
+  private onOnline = () => void this.flushOutbox().then(() => this.load()).then((snap) => this.emit?.({ table: 'resync', row: snap })).catch((e: Error) => log.warn('sync', 'Resincronización fallida', e.message));
   private channel: RealtimeChannel | null = null;
   constructor(
     private readonly roomId: string,
@@ -47,7 +52,10 @@ export class RemoteBackend implements SessionBackend {
       campaignId: r,
       config: cfg,
       mode: info.pace,
-      characters: (chars.data ?? []).map((row) => ({ ...toCharacter(row), secret: secretOf.get(row.id) ?? '' })),
+      characters: (chars.data ?? []).map((row) => {
+        const { secret, hidden } = unpackSecret(secretOf.get(row.id) ?? '');
+        return { ...toCharacter(row), ...hidden, secret };
+      }),
       messages: (msgs.data ?? []).map(toMessage),
       clocks: (clocks.data ?? []).map(toClock),
       entities: (ents.data ?? []).map(toEntity),
@@ -59,6 +67,9 @@ export class RemoteBackend implements SessionBackend {
   }
 
   subscribe(cb: (e: ChangeEvent) => void): () => void {
+    this.emit = cb;
+    window.addEventListener('online', this.onOnline);
+    void this.flushOutbox();
     const f = `room_id=eq.${this.roomId}`;
     const ch = this.sb.channel(`room:${this.roomId}`);
     const on = (table: string, filter: string | undefined, handle: (payload: { eventType: string; new: Record<string, unknown>; old: Record<string, unknown> }) => void) =>
@@ -77,35 +88,51 @@ export class RemoteBackend implements SessionBackend {
       log.info('realtime', `canal ${status}`);
       if (status === 'SUBSCRIBED') {
         // Tras una reconexión se pudieron perder eventos: recarga el snapshot completo.
+        void this.flushOutbox();
         if (connected && dropped) void this.load().then((snap) => cb({ table: 'resync', row: snap })).catch((e: Error) => log.warn('realtime', 'resync fallido', e.message));
         connected = true;
         dropped = false;
       } else if (connected && (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) dropped = true;
     });
     this.channel = ch;
-    return () => void this.sb.removeChannel(ch);
+    return () => {
+      window.removeEventListener('online', this.onOnline);
+      this.emit = null;
+      void this.sb.removeChannel(ch);
+    };
+  }
+
+  /** Reenvía lo escrito sin conexión (cola persistente en IndexedDB) y retira los marcadores provisionales. */
+  async flushOutbox(): Promise<void> {
+    const rows = await db.outbox.where('campaignId').equals(this.roomId).sortBy('createdAt');
+    for (const row of rows) {
+      const p = row.payload as { pendingId: string; insert: Record<string, unknown> };
+      const { error } = await this.sb.from('campaign_messages').insert(p.insert);
+      if (error) {
+        if (looksOffline(error)) return;
+        log.warn('sync', 'Mensaje descartado de la cola', error.message);
+      }
+      await db.outbox.delete(row.id);
+      this.emit?.({ table: 'drop', id: p.pendingId });
+    }
   }
 
   async postMessage(m: NewMessage): Promise<Message> {
-    const { data, error } = await this.sb
-      .from('campaign_messages')
-      .insert({
-        room_id: this.roomId,
-        author_id: this.myId,
-        author_name: m.authorName,
-        channel: m.channel,
-        role: m.role,
-        kind: m.kind,
-        text: m.text,
-        visibility: m.visibility,
-        recipient_id: m.recipientId,
-        chapter: m.chapter,
-        meta: m.meta ?? null,
-      })
-      .select()
-      .single();
-    fail(error, 'enviar mensaje');
-    return toMessage(data);
+    const insert = {
+      id: crypto.randomUUID(),
+      room_id: this.roomId, author_id: this.myId, author_name: m.authorName, channel: m.channel, role: m.role, kind: m.kind, text: m.text,
+      visibility: m.visibility, recipient_id: m.recipientId, chapter: m.chapter, meta: m.meta ?? null,
+    };
+    const sent = await this.sb.from('campaign_messages').insert(insert).select().single().then((r) => r, (e: unknown) => ({ data: null, error: e as Error }));
+    if (sent.error && looksOffline(sent.error)) {
+      // Sin conexión: se guarda en la cola, se muestra como pendiente y se envía al volver la red.
+      const pending: Message = { ...(m as Omit<Message, 'id' | 'createdAt' | 'meta'>), meta: m.meta ?? null, id: `pending:${insert.id}`, createdAt: Date.now(), authorId: this.myId };
+      await db.outbox.put({ id: insert.id, campaignId: this.roomId, payload: { pendingId: pending.id, insert }, createdAt: pending.createdAt });
+      this.emit?.({ table: 'messages', row: pending });
+      return pending;
+    }
+    fail(sent.error, 'enviar mensaje');
+    return toMessage(sent.data as Record<string, unknown>);
   }
 
   async saveClock(c: Clock) {
@@ -122,7 +149,7 @@ export class RemoteBackend implements SessionBackend {
     const { error } = c.ownerId === this.myId ? await this.sb.from('characters').upsert(row) : await this.sb.from('characters').update({ data: row.data, updated_at: row.updated_at }).eq('id', c.id);
     fail(error, 'personaje');
     if (c.ownerId === this.myId) {
-      const { error: e2 } = await this.sb.from('character_secrets').upsert({ character_id: c.id, owner_id: this.myId, secret: c.secret });
+      const { error: e2 } = await this.sb.from('character_secrets').upsert({ character_id: c.id, owner_id: this.myId, secret: packSecret(c) });
       fail(e2, 'secreto');
     }
   }

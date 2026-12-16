@@ -53,12 +53,29 @@ export function luminance(triplet: string): number {
 }
 
 /** Aplica el tema al documento. "custom" parte de AMOLED Puro con acento propio. */
-export function applyTheme(id: ThemeId, accentHex: string, highContrast: boolean): void {
+export interface CustomOpts { contrast?: number; border?: 'fino' | 'ninguno' | 'marcado' }
+
+/** Mezcla una tripleta RGB hacia otra (t 0..1). */
+export function mixTriplet(a: string, b: string, t: number): string {
+  const [r1, g1, b1] = a.split(' ').map(Number) as [number, number, number];
+  const [r2, g2, b2] = b.split(' ').map(Number) as [number, number, number];
+  const k = Math.max(0, Math.min(1, t));
+  return [r1 + (r2 - r1) * k, g1 + (g2 - g1) * k, b1 + (b2 - b1) * k].map((n) => Math.round(n)).join(' ');
+}
+
+export function applyTheme(id: ThemeId, accentHex: string, highContrast: boolean, custom: CustomOpts = {}): void {
   const base = (THEMES.find((t) => t.id === id) ?? THEMES[0]) as Theme;
   const vars = { ...base.vars };
   if (id === 'custom') {
     vars.accent = hexToRgbTriplet(accentHex);
     vars['accent-fg'] = luminance(vars.accent) > 0.55 ? '0 0 0' : '255 255 255';
+    const dark = luminance(vars.bg) < 0.5;
+    const extreme = dark ? '255 255 255' : '0 0 0';
+    const c = custom.contrast ?? 1; // <1 suaviza, >1 endurece el texto
+    vars.fg = c >= 1 ? mixTriplet(vars.fg, extreme, (c - 1) * 2) : mixTriplet(vars.fg, vars.bg, (1 - c) * 1.2);
+    vars.mute = c >= 1 ? mixTriplet(vars.mute, extreme, (c - 1) * 1.5) : mixTriplet(vars.mute, vars.bg, (1 - c) * 1.2);
+    if (custom.border === 'ninguno') vars.line = vars.bg;
+    else if (custom.border === 'marcado') vars.line = mixTriplet(vars.line, extreme, 0.45);
   }
   if (highContrast) {
     const dark = luminance(vars.bg) < 0.5;

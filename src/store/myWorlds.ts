@@ -11,6 +11,8 @@ export interface CustomWorld {
   conflict: string;
   factions: string[];
   tone: Tone;
+  magic?: number;
+  tech?: number;
 }
 const KEY = 'bt.myWorlds';
 const load = (): CustomWorld[] => {

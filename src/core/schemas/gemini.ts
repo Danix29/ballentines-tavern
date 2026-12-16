@@ -41,6 +41,12 @@ export const GeminiTurn = z.object({
   compassShift: z.object({ character: z.string().optional(), x: z.number().min(-30).max(30).default(0), y: z.number().min(-30).max(30).default(0) }).nullish(),
   stressChanges: z.array(z.object({ character: z.string(), delta: Delta })).default([]),
   newEntities: z.array(z.object({ kind: EntityKind, name: z.string(), summary: z.string() })).default([]),
+  scars: z.array(z.object({ character: z.string(), text: z.string() })).default([]),
+  milestones: z.array(z.object({ character: z.string(), text: z.string() })).default([]),
+  titles: z.array(z.object({ character: z.string(), title: z.string() })).default([]),
+  reputation: z.array(z.object({ faction: z.string(), delta: Delta, rumor: z.string().nullish().transform((v) => v ?? undefined) })).default([]),
+  resolvedThreads: z.array(z.string()).default([]),
+  worldTime: z.object({ hours: z.number().min(0).max(240), weather: z.string().nullish().transform((v) => v ?? undefined) }).nullish(),
   suggestedActions: z.array(z.string()).max(4).default([]),
   endChapter: z.boolean().default(false),
 });
@@ -65,3 +71,14 @@ export function extractJson(raw: string): unknown {
 /** Acertijo extra generado bajo demanda (modelo rápido). */
 export const ExtraRiddleResult = z.object({ riddle: z.string().min(10), answer: z.string().min(1), hint: z.string().default('') });
 export type ExtraRiddleResult = z.infer<typeof ExtraRiddleResult>;
+
+/** Boceto de personaje extraído de una descripción hablada o escrita. */
+export const CharacterSketch = z.object({
+  name: z.string().default(''),
+  concept: z.string().default(''),
+  ally: z.string().default(''),
+  rival: z.string().default(''),
+  debt: z.string().default(''),
+  secret: z.string().default(''),
+});
+export type CharacterSketch = z.infer<typeof CharacterSketch>;
