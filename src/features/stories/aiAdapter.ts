@@ -7,11 +7,16 @@ import { useSettings } from '@/store/settings';
 import { LocalBackend } from '@/features/session/localBackend';
 import { deviceId } from '@/features/session/flows';
 import { triggerDirector } from '@/features/session/turnService';
-import { historyMessages, nodeOf, toneOf } from './offlineEngine';
+import { historyMessages, nodeOf, toneOf, visibleChoices } from './offlineEngine';
+
+const isOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/** El botón "Ir a Ajustes" solo tiene sentido si hay red y lo que falta es la clave. */
+export const settingsActionFor = (open: () => void): { label: string; run: () => void } | undefined => (!isOffline() && !keyRing.hasAny() ? { label: 'Ir a Ajustes', run: open } : undefined);
 
 /** Red y clave propia (BYOK) antes de pasar al Director IA. */
 export function requireDirector(): void {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Necesitas conexión a internet para jugar con el Director IA. Puedes seguir sin conexión.');
+  if (isOffline()) throw new Error('Necesitas conexión a internet para jugar con el Director IA. Puedes seguir sin conexión.');
   if (!keyRing.hasAny()) throw new Error('Añade tu API Key de Gemini en Ajustes para jugar con el Director IA. Puedes seguir sin conexión.');
 }
 
@@ -66,7 +71,7 @@ export async function startStoryWithAI(cart: StoryCartridge, character: Characte
 }
 
 /** Clona la partida offline (historial, marcas, inventario y personaje) a una campaña nueva. El `run` original no se toca. */
-export async function handoffOfflineRunToAI(run: StoryRun, cart: StoryCartridge, nickname: string): Promise<string> {
+export async function handoffOfflineRunToAI(run: StoryRun, cart: StoryCartridge): Promise<string> {
   requireDirector();
   const node = nodeOf(cart, run.currentNodeId);
   const state = [
@@ -76,9 +81,12 @@ export async function handoffOfflineRunToAI(run: StoryRun, cart: StoryCartridge,
   ].filter(Boolean).join(' ');
   const { id, me, ch } = await createCampaign(configFor(cart, state), run.character);
   const messages = historyMessages(run).map((m) => ({ ...m, id: crypto.randomUUID(), campaignId: id, authorId: m.role === 'narrator' ? me : ch.ownerId }));
-  await db.messages.bulkPut(messages);
+  // Las decisiones que quedaban abiertas pasan a ser las sugerencias de la última escena del Director.
+  const options = run.finished ? ['Quiero saber qué pasa después.'] : visibleChoices(cart, { ...run, pendingCheck: undefined }).map((c) => c.label);
+  const last = messages.map((m) => m.role).lastIndexOf('narrator');
+  await db.messages.bulkPut(messages.map((m, i) => (i === last ? { ...m, meta: { suggestedActions: options } } : m)));
   await db.entities.bulkPut(run.inventory.map((name) => ({ id: crypto.randomUUID(), campaignId: id, kind: 'objeto' as const, name, summary: `Obtenido en ${cart.title}`, active: true })));
   await useSession.getState().open(new LocalBackend(id, me));
-  void triggerDirector({ id: me, name: nickname }, { activeCharacterName: ch.name, actions: [{ name: ch.name, text: run.finished ? 'Quiero saber qué pasa después.' : 'Continúa la historia desde este punto.' }] });
+  // Sin turno automático: el jugador elige una sugerencia o escribe lo que quiera.
   return id;
 }

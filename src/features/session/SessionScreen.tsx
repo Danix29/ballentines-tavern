@@ -28,6 +28,7 @@ import { RhythmBar } from './RhythmBar';
 import { Lobby } from './Lobby';
 import { hybridReady, lobbyActive, rhythmOf } from '@/core/hybrid';
 import { speakMessage, stopSpeaking } from '@/services/tts';
+import { needsOpening } from '@/core/opening';
 import { useToast } from '@/services/notify';
 import { startRoomMatch } from './flows';
 import { PANEL_TABS, PanelBody, SidePanel } from './panels';
@@ -86,13 +87,13 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   useEffect(() => void backend?.announceKey(keyRing.hasAny()), [backend]);
   // Apertura vacía (la escena inicial falló, p. ej. por un 503): al entrar se vuelve a generar sola.
   const campaignId = snap?.campaignId;
-  const hasNarrator = !!snap?.messages.some((m) => m.role === 'narrator' && m.visibility === 'public');
+  const openingNeeded = !!snap && needsOpening(snap.messages);
   const localBackend = backend?.kind === 'local';
   useEffect(() => {
-    if (!campaignId || !localBackend || hasNarrator || openedFor.current === campaignId || !keyRing.hasAny()) return;
+    if (!campaignId || !localBackend || !openingNeeded || openedFor.current === campaignId || !keyRing.hasAny()) return;
     openedFor.current = campaignId;
     void triggerDirector({ id: backend?.myId ?? '', name: nickname });
-  }, [campaignId, localBackend, hasNarrator, backend?.myId, nickname]);
+  }, [campaignId, localBackend, openingNeeded, backend?.myId, nickname]);
   const settingId = snap?.config.settingId;
   useEffect(() => {
     applyWorldAccent(SETTINGS.find((t) => t.id === settingId)?.accent);
@@ -346,7 +347,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4" {...swipe}>
           {sceneImg && <img src={sceneImg} alt="Escena ilustrada" className="mb-4 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
           <ErrorBoundary compact label="historia">
-            <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg))} />
+            <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg), { style: SETTINGS.find((t) => t.id === snap.config.settingId)?.tagline })} />
           </ErrorBoundary>
           {wait ? (
             <div className="card mt-4 text-center" role="status" aria-live="polite">

@@ -46,6 +46,7 @@ function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option
 
 export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSpeak, onVote, onPickAction, onMark }: Props) {
   const speakingId = useTts((x) => x.speakingId);
+  const preparing = useTts((x) => x.phase === 'loading');
   const messages = all.filter((m) => !m.meta?.vote); // los votos se muestran en el recuento, no como mensajes
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -59,7 +60,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
     const btn = 'flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 text-[11px] uppercase tracking-[0.1em]';
     return (
       <span className="flex items-center gap-1 text-mute">
-        {flag('tts') && onSpeak && <button type="button" className={`${btn} ${speaking ? 'text-world' : ''}`} aria-pressed={speaking} aria-label={speaking ? 'Detener lectura' : 'Narrar en voz alta'} onClick={(e) => { e.stopPropagation(); onSpeak(m); }}><IconSpeaker size={16} />{speaking ? 'Detener' : 'Narrar'}</button>}
+        {flag('tts') && onSpeak && <button type="button" className={`${btn} ${speaking ? 'text-world' : ''}`} aria-pressed={speaking} aria-label={speaking ? 'Detener lectura' : 'Narrar en voz alta'} onClick={(e) => { e.stopPropagation(); onSpeak(m); }}><IconSpeaker size={16} />{speaking ? (preparing ? 'Preparando…' : 'Detener') : 'Narrar'}</button>}
         {onMark && <button type="button" className={`${btn} ${marked ? 'text-world' : ''}`} aria-pressed={marked} aria-label={marked ? 'Quitar marcador' : 'Marcar pasaje'} onClick={(e) => { e.stopPropagation(); onMark(m); }}><IconBookmark size={16} className={marked ? 'fill-current' : ''} />{marked ? 'Marcado' : 'Marcar'}</button>}
       </span>
     );
@@ -81,7 +82,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
             return (
               <section key={m.id} id={`msg-${m.id}`}>
                 {!firstScene && <Divider className="my-7" />}
-                <p className="narr first-letter:display first-letter:float-left first-letter:mr-2 first-letter:text-5xl first-letter:leading-[0.9]">{m.text}</p>
+                <p className="narr dropcap">{m.text}</p>
                 <div className="mt-2 flex items-center justify-end">{tools(m)}</div>
                 {m.visibility === 'private' && <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Susurro privado</p>}
                 {chips(m)}

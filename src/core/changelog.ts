@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.2',
+    notes: [
+      'Narrador expresivo con Gemini (tu clave), con caché para volver a escuchar sin conexión.',
+      'La voz del dispositivo lee párrafos enteros; elige voz, velocidad y tono en Ajustes.',
+      'Al pasar una historia al Director IA ya no sale un error y conservas tus opciones como sugerencias.',
+      'Sin conexión ya no se ofrece ir a Ajustes; capitular corregida en el modo Novela.',
+    ],
+  },
+  {
     version: '0.4.1',
     notes: [
       'En las historias, un doble toque ya no avanza dos pasos ni crea dos campañas.',

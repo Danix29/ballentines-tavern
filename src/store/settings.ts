@@ -30,6 +30,13 @@ export interface Settings {
   customContrast: number;
   customBorder: 'fino' | 'ninguno' | 'marcado';
   narratorStyles: { id: string; name: string; prompt: string }[];
+  /** Voz expresiva con Gemini (BYOK) y caché local. */
+  ttsAi: boolean;
+  ttsGeminiVoice: string;
+  /** voiceURI de la voz del dispositivo ('' = la predeterminada en castellano). */
+  ttsDeviceVoice: string;
+  ttsRate: number;
+  ttsPitch: number;
 }
 
 export const DEFAULT_STYLES = [
@@ -65,6 +72,11 @@ export const DEFAULT_SETTINGS: Settings = {
   customContrast: 1,
   customBorder: 'fino',
   narratorStyles: DEFAULT_STYLES,
+  ttsAi: true,
+  ttsGeminiVoice: 'Charon',
+  ttsDeviceVoice: '',
+  ttsRate: 0.95,
+  ttsPitch: 0.95,
 };
 
 const KEY = 'bt.settings';
