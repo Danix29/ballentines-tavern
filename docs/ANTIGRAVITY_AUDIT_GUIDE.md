@@ -45,6 +45,14 @@ Puntos críticos priorizados (P0 = más probable de causar fallos reales). Cada 
 - Sin pruebas E2E ni tests de componentes React; la cobertura está en `core/` y geometría/física de dados.
 - Funcionalidades marcadas `BASE_LISTA`/`PENDIENTE` en `ROADMAP_100.md`.
 
+## Puntos críticos añadidos en 0.2.0
+1. **OTA con `CapacitorHttp`** — `features/ota/manifest.ts`. En Android el WebView corre en `https://localhost`: `fetch` a GitHub Releases fallaba por CORS tras la redirección. Ahora `CapacitorHttp.get` (pila nativa) y, si falla, la API pública de GitHub (hash desde `digest` del asset). Revisar: (a) la política de redirecciones de `CapacitorHttp`; (b) que el hash de la API solo valide integridad, no autenticidad (mismo repo); (c) deduplicación (`inflight` + caché 20 s) bajo reanudaciones rápidas de la app.
+2. **Cámara y animaciones 3D de los dados** — `dice3d/focus.ts` (puro, con tests), `effects.ts`, `engine.ts` (`focus()`/`playEffect()`). Revisar: coste por frame de `stepFocus` (recorre materiales con `traverse`), el pool de partículas (70 puntos, `AdditiveBlending`) y que `dispose()` cancele rAF, resuelva la promesa de foco pendiente y libere aro/partículas. Cuidado con 30 FPS y `camera.fov` restaurado en `ResultFx.stop()`.
+3. **Consumo de memoria de las vistas nuevas** — tablero, mapa y minijuegos usan SVG/rAF propios; el panel carga `panels2` perezosamente. `react-dom/server` (tarjeta PNG) y Three.js van en chunks aparte. El chunk principal sigue en ~760 kB: candidato a dividir `@supabase/supabase-js`. Medir con `renderer.info.memory` y el perfil de heap al abrir/cerrar el panel 50 veces.
+4. **Seguridad del cifrado de copias** — `services/storage/crypto.ts`: PBKDF2-SHA256 con 310 000 iteraciones + AES-GCM 256, sal e IV aleatorios por copia, autenticación del cifrado (la manipulación falla). Riesgos: contraseñas débiles (mínimo 6 caracteres), sin derivación Argon2, la contraseña vive en memoria del WebView mientras se escribe. Las claves de Gemini siguen en `localStorage` en claro y **no** entran en las copias.
+5. **Concurrencia multijugador** — (a) el lock dura 90 s y el turno se limita a 80 s (`TURN_BUDGET_MS`) con cascada de modelos y 4 reintentos; no hay renovación del lock. (b) `release_ai_turn(p_end_chapter)` cierra capítulos de forma atómica. (c) La cola de mensajes sin red (`outbox`) reenvía con el mismo `id`: comprobar que un reintento tras un éxito silencioso no duplica (la PK lo impide). (d) Estado derivado de `meta` (reputación, reloj, votos) es eventualmente consistente. (e) Dividir al grupo usa `rooms.config`, que solo puede escribir el anfitrión (RLS `rooms_upd`).
+6. **Privacidad de ficha** — `publicView/packSecret` (`session/remoteMap.ts`): los campos ocultos van en `character_secrets.secret` como JSON; verificar con dos usuarios que un tercero no los recibe por `select` ni por Realtime.
+
 ## Cómo reproducir
 ```
 npm ci && npm run typecheck && npm run lint && npm test && npm run build

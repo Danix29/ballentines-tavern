@@ -25,7 +25,21 @@ export function migrateModels<T extends { narrationModel?: string; fastModel?: s
   return { value: changed ? { ...obj, narrationModel, fastModel } : obj, changed };
 }
 
-export const migrateConfig = (cfg: CampaignConfig): { value: CampaignConfig; changed: boolean } => migrateModels(cfg);
+const DEFAULT_WORLD_START = { day: 1, hour: 18, weather: 'despejado' };
+
+/** Campos añadidos en versiones posteriores: las campañas guardadas antes no los tienen. Idempotente. */
+export function normalizeConfig(cfg: CampaignConfig): { value: CampaignConfig; changed: boolean } {
+  const missing = cfg.split === undefined || cfg.worldStart === undefined || cfg.narratorStyle === undefined || cfg.ruleSystem === undefined;
+  if (!missing) return { value: cfg, changed: false };
+  return { value: { ...cfg, split: cfg.split ?? [], worldStart: cfg.worldStart ?? DEFAULT_WORLD_START, narratorStyle: cfg.narratorStyle ?? '', ruleSystem: cfg.ruleSystem ?? 'd20-ligero' }, changed: true };
+}
+
+/** Migración completa de una configuración guardada: modelos heredados + campos nuevos con valores por defecto. */
+export function migrateConfig(cfg: CampaignConfig): { value: CampaignConfig; changed: boolean } {
+  const a = migrateModels(cfg);
+  const b = normalizeConfig(a.value);
+  return { value: b.value, changed: a.changed || b.changed };
+}
 
 /** Cascada descendente por turno: modelo elegido → hydrogen → 3.8 flash → 3.5 flash → 3.5 flash-lite (sin duplicados). */
 export const CASCADE = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'] as const;

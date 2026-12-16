@@ -52,8 +52,9 @@ export const symbolOf = (v: number): (typeof SYMBOLS)[number] => (v <= 2 ? 'Vent
 
 /** Parsea "2d6+1d4+3", "3d6!", "2d20kh1+2", "3ds" (dados simbólicos). */
 export function parseExpression(input: string): Expression {
-  const parts = input.replace(/\s+/g, '').match(/[+-]?[^+-]+/g);
-  if (!parts) throw new Error(`Fórmula inválida: "${input}"`);
+  const clean = input.replace(/\s+/g, '');
+  const parts = clean.match(/[+-]?[^+-]+/g);
+  if (!parts || parts.join('') !== clean) throw new Error(`Fórmula inválida: "${input}"`); // operadores sobrantes ("2d6++")
   const terms: DiceTerm[] = [];
   let constant = 0;
   for (const raw of parts) {

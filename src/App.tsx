@@ -1,20 +1,10 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { CampaignConfig, Character } from '@/core/schemas/state';
-import { CampaignCreator, type PlayMode } from '@/features/creator/CampaignCreator';
-import { CharacterCreator } from '@/features/creator/CharacterCreator';
+import type { PlayMode } from '@/features/creator/CampaignCreator';
 import { Shell, type Tab } from '@/features/home/Shell';
-import { PlayTab } from '@/features/home/PlayTab';
 import { WorldsTab, type WorldPick } from '@/features/home/WorldsTab';
-import { DiceTab } from '@/features/home/DiceTab';
-import { TablesTab } from '@/features/home/TablesTab';
-import { RiddlesTab } from '@/features/home/RiddlesTab';
-import { ChroniclesTab } from '@/features/home/ChroniclesTab';
-import { AccountScreen } from '@/features/home/AccountScreen';
 import { NicknameGate } from '@/features/home/NicknameGate';
-import { WorldCreator } from '@/features/creator/WorldCreator';
 import { Toast } from '@/ui/Toast';
-import { SettingsScreen } from '@/features/settings/SettingsScreen';
-import { SessionScreen } from '@/features/session/SessionScreen';
 import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
 import { applyTheme } from '@/features/themes/themes';
 import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
@@ -29,6 +19,18 @@ import { Screen } from '@/ui/kit';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { db } from '@/services/storage/db';
 
+// Pantallas secundarias: cada una en su propio chunk (arranque y OTA más ligeros).
+const PlayTab = lazy(() => import('@/features/home/PlayTab').then((m) => ({ default: m.PlayTab })));
+const DiceTab = lazy(() => import('@/features/home/DiceTab').then((m) => ({ default: m.DiceTab })));
+const TablesTab = lazy(() => import('@/features/home/TablesTab').then((m) => ({ default: m.TablesTab })));
+const RiddlesTab = lazy(() => import('@/features/home/RiddlesTab').then((m) => ({ default: m.RiddlesTab })));
+const ChroniclesTab = lazy(() => import('@/features/home/ChroniclesTab').then((m) => ({ default: m.ChroniclesTab })));
+const AccountScreen = lazy(() => import('@/features/home/AccountScreen').then((m) => ({ default: m.AccountScreen })));
+const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
+const SessionScreen = lazy(() => import('@/features/session/SessionScreen').then((m) => ({ default: m.SessionScreen })));
+const CampaignCreator = lazy(() => import('@/features/creator/CampaignCreator').then((m) => ({ default: m.CampaignCreator })));
+const CharacterCreator = lazy(() => import('@/features/creator/CharacterCreator').then((m) => ({ default: m.CharacterCreator })));
+const WorldCreator = lazy(() => import('@/features/creator/WorldCreator').then((m) => ({ default: m.WorldCreator })));
 const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
 
 type View =
@@ -43,7 +45,15 @@ type View =
   | { name: 'joinChar' }
   | { name: 'session' };
 
+function Fallback() {
+  return <div className="flex h-full items-center justify-center text-mute"><p className="animate-pulse">Cargando…</p></div>;
+}
+
 export default function App() {
+  return <Suspense fallback={<Fallback />}><AppInner /></Suspense>;
+}
+
+function AppInner() {
   const [view, setView] = useState<View>({ name: 'home' });
   const [back, setBack] = useState<'home' | 'session' | 'account'>('home');
   const [tab, setTab] = useState<Tab>('Jugar');
