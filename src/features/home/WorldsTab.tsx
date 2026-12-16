@@ -44,7 +44,9 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
     applyWorldAccent(current?.accent);
     return () => applyWorldAccent(undefined);
   }, [current?.accent]);
-  useEffect(() => setSel(mode === 'main' ? 1 : 0), [mode]);
+  useEffect(() => {
+    setSel(mode === 'main' ? 1 : 0);
+  }, [mode]);
 
   return (
     <div className="mx-auto max-w-md md:max-w-3xl">

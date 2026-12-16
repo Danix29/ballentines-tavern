@@ -33,5 +33,20 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - Three.js: todo recurso nuevo debe liberarse en `DiceBoard.dispose()`.
 - Commits: Conventional Commits en español.
 
+## Mapa añadido en 0.2.0
+- `src/features/ota/manifest.ts` — lectura del manifiesto con `CapacitorHttp` (nativo) y respaldo API de GitHub; `updater.ts` deduplica y cachea 20 s.
+- `src/core/patience.ts`, `core/gemini/errors.ts`, `core/models.ts` (`modelCascade`) — cascada de modelos y espera de 30 s; `features/session/turnService.ts` los orquesta.
+- `src/core/rules/engine.ts` — sistemas `d20-ligero`, `pbta-2d6` y `narrativo`. `core/rules/formula.ts` — fórmulas compuestas/explosivas/simbólicas.
+- `src/features/dice3d/focus.ts` (puro: orientación y encuadre), `effects.ts` (aro, brasas, cámara), `engine.ts` (`focus()`), `FxOverlay.tsx`.
+- `src/core/derive.ts` — estado derivado de los mensajes (reputación, reloj, línea evolutiva, votaciones, ayudas).
+- `src/features/actions/` — hoja "Más acciones" (modales perezosos). `features/session/panels.tsx` + `panels2.tsx` — panel de campaña.
+- `src/services/storage/crypto.ts` — copias cifradas AES-GCM; `services/notify.ts`, `services/speech.ts`.
+
+## Reglas añadidas
+- Todo campo nuevo de `CampaignConfig`/`Character` necesita valor por defecto y migración en `core/models.ts` (`normalizeConfig`): las campañas guardadas no lo traen.
+- Los `useEffect` nunca devuelven valores que no sean funciones (hay un test que lo vigila).
+- Estado que deba sincronizarse sin tocar el SQL viaja en `campaign_messages.meta` (ver `MessageMeta`).
+- Módulos pesados o secundarios se importan con `lazy()`/`import()`.
+
 ## Estado
-Fase 1 completa (ver `docs/ROADMAP_100.md`). Pendiente de verificar en dispositivo real: agitado por acelerómetro, instalación OTA y rollback, compilación APK local (requiere JDK 21).
+0.2.0: `docs/ROADMAP_100.md` al 100 % (con las limitaciones anotadas en cada fila). Sin verificar en dispositivo real: agitado, lectura de QR, dictado nativo y notificaciones; la cámara/animaciones 3D se probaron en navegador y con tests de geometría.
