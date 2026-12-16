@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { cachedImage } from '@/features/media/portrait';
 
-export const WORLD_ART_IDS = ['fantasia-oscura', 'taberna-medieval', 'cyberpunk', 'misterio-victoriano', 'sci-fi', 'apocaliptico'] as const;
+export const WORLD_ART_IDS = ['fantasia-oscura', 'taberna-medieval', 'cyberpunk', 'misterio-victoriano', 'sci-fi', 'apocaliptico', 'archipielago-bruma', 'imperio-ceniza', 'dunas-obsidiana', 'feria-espejos', 'frontera-hierro', 'abismo-abisal'] as const;
 /** Rutas relativas: `vite.config.ts` usa base './' (WebView de Capacitor y bundles OTA). */
 export const worldArtUrl = (settingId?: string): string => `./art/worlds/${WORLD_ART_IDS.includes(settingId as never) ? settingId : 'default'}.webp`;
 

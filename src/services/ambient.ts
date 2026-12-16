@@ -165,6 +165,12 @@ export function playAmbient(scene: number, volume = 0.5): void {
   }
   emit();
 }
+/** El mundo abierto propone su ambiente: solo cambia la selección si no hay nada sonando. */
+export function suggestAmbient(scene: number): void {
+  if (current >= 0 || scene === lastScene || scene < 0 || scene >= SCENES.length) return;
+  lastScene = scene;
+  emit();
+}
 export const toggleAmbient = () => (current >= 0 ? stopAmbient() : playAmbient(lastScene));
 export const stepAmbient = (dir: 1 | -1) => {
   lastScene = (lastScene + dir + SCENES.length) % SCENES.length;

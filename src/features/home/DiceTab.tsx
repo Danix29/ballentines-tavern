@@ -1,6 +1,7 @@
 import { DICE_SETS, TRAYS } from '@/features/dice3d/sets';
 import { SET_RULES, isSetUnlocked } from '@/core/unlocks';
 import { useProfile } from '@/store/profile';
+import { ArtOr } from '@/ui/art/ArtOr';
 import { D20Preview } from '@/ui/art/dice';
 import { IconArrow, IconD20 } from '@/ui/icons';
 import { Eyebrow } from '@/ui/kit';
@@ -21,7 +22,7 @@ export function DiceTab({ onLauncher }: { onLauncher: () => void }) {
           const equipped = p.equippedSet === s.id;
           return (
             <div key={s.id} className={`rounded-2xl border p-3 text-center ${equipped ? 'border-world/60' : 'border-line'}`} style={{ background: 'radial-gradient(circle at 50% 30%, rgba(255,255,255,0.05), transparent 65%), #09090b' }}>
-              <div className={`flex justify-center py-2 ${unlocked ? '' : 'opacity-35'}`}><D20Preview id={s.id} /></div>
+              <div className={`flex justify-center py-2 ${unlocked ? '' : 'opacity-35'}`}><ArtOr src={s.art} className="h-24 w-24"><D20Preview id={s.id} /></ArtOr></div>
               <p className="display text-lg leading-tight">{s.name}</p>
               {unlocked ? (
                 <button className={`mt-2 w-full rounded-xl border py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${equipped ? 'border-world/50 bg-world/15 text-fg' : 'border-line text-mute'}`} disabled={equipped} onClick={() => p.equip(s.id)}>
@@ -38,7 +39,12 @@ export function DiceTab({ onLauncher }: { onLauncher: () => void }) {
 
       <Eyebrow className="mt-8">Bandeja</Eyebrow>
       <div className="mt-3 flex flex-wrap gap-2">
-        {TRAYS.map((t) => <button key={t.id} className={`chip ${p.tray === t.id ? 'chip-on' : ''}`} onClick={() => p.setTray(t.id)}>{t.name}</button>)}
+        {TRAYS.map((t) => (
+          <button key={t.id} className={`chip ${t.art ? 'w-[calc(50%-0.25rem)] !p-1.5 text-center' : ''} ${p.tray === t.id ? 'chip-on' : ''}`} onClick={() => p.setTray(t.id)}>
+            <ArtOr src={t.art} className="mb-1 aspect-video w-full rounded-lg">{null}</ArtOr>
+            {t.name}
+          </button>
+        ))}
       </div>
     </div>
   );

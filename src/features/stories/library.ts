@@ -172,7 +172,7 @@ export async function deleteStory(row: StoryRow): Promise<void> {
 export const CONVERTER_PROMPT = `Convierte la aventura que pego al final en un archivo .btstory.json para Ballentine's Tavern. Solo si su licencia permite adaptarla. Responde ÚNICAMENTE con el JSON, sin comentarios ni bloques de código.
 
 Esquema exacto:
-{"schemaVersion":1,"id":"minusculas-y-guiones","title":"","summary":"","settingId":"fantasia-oscura|taberna-medieval|cyberpunk|misterio-victoriano|sci-fi|apocaliptico","tags":["terror","investigación"],"estimatedMinutes":20,"language":"es",
+{"schemaVersion":1,"id":"minusculas-y-guiones","title":"","summary":"","settingId":"fantasia-oscura|taberna-medieval|cyberpunk|misterio-victoriano|sci-fi|apocaliptico|archipielago-bruma|imperio-ceniza|dunas-obsidiana|feria-espejos|frontera-hierro|abismo-abisal","tags":["terror","investigación"],"estimatedMinutes":20,"language":"es",
 "credits":{"author":"autor original","license":"licencia exacta","sourceName":"dónde se publicó","sourceUrl":"https://...","attributionNote":"","thanks":""},
 "aiBrief":{"premise":"","gmSecrets":"","keyNpcs":[""],"tone":""},
 "startNodeId":"inicio",

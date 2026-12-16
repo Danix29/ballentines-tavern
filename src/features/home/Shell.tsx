@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode, type TouchEvent } from 'react';
 import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { IconMenu } from '@/ui/icons';
 import { useProfile } from '@/store/profile';
-import { blocksSwipe, neighbourTab, swipeStep, type GestureNode } from '@/ui/swipeTabs';
+import { blocksSwipe, neighbourTab, startsAtEdge, swipeStep, type GestureNode } from '@/ui/swipeTabs';
 
 export const TABS = ['Jugar', 'Historias', 'Mundos', 'Dados', 'Mesas', 'Acertijos', 'Crónicas'] as const;
 export type Tab = (typeof TABS)[number];
@@ -18,7 +18,7 @@ export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t
 
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0];
-    const blocked = !t || e.touches.length > 1 || !!document.querySelector('[role="dialog"]') || blocksSwipe(e.target as unknown as GestureNode, (n) => getComputedStyle(n as unknown as Element).overflowX);
+    const blocked = !t || e.touches.length > 1 || startsAtEdge(t.clientX, window.innerWidth) || !!document.querySelector('[role="dialog"]') || blocksSwipe(e.target as unknown as GestureNode, (n) => getComputedStyle(n as unknown as Element).overflowX);
     start.current = blocked ? null : { x: t.clientX, y: t.clientY };
   };
   const onTouchEnd = (e: TouchEvent) => {

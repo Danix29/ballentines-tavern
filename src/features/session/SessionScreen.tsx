@@ -28,6 +28,7 @@ import { RhythmBar } from './RhythmBar';
 import { Lobby } from './Lobby';
 import { hybridReady, lobbyActive, rhythmOf } from '@/core/hybrid';
 import { speakMessage, stopSpeaking } from '@/services/tts';
+import { suggestAmbient } from '@/services/ambient';
 import { needsOpening } from '@/core/opening';
 import { useToast } from '@/services/notify';
 import { startRoomMatch } from './flows';
@@ -96,7 +97,9 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   }, [campaignId, localBackend, openingNeeded, backend?.myId, nickname]);
   const settingId = snap?.config.settingId;
   useEffect(() => {
-    applyWorldAccent(SETTINGS.find((t) => t.id === settingId)?.accent);
+    const world = SETTINGS.find((t) => t.id === settingId);
+    applyWorldAccent(world?.accent);
+    if (world) suggestAmbient(world.ambient);
     return () => applyWorldAccent(undefined);
   }, [settingId]);
 

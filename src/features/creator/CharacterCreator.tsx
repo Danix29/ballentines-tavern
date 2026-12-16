@@ -4,7 +4,8 @@ import { generateImage, portraitPrompt, requireImages } from '@/features/media/p
 import { TRAITS, TRAIT_LABEL, type Character, type TraitKey } from '@/core/schemas/state';
 import { buildCharacter, emptyDraft, traitsValid, validateDraft, type CharacterDraft } from '@/core/characterBuilder';
 import { DILEMMAS, QUIRKS, TRAIT_VALUES } from '@/core/templates';
-import { ARCHETYPES, Portrait } from '@/ui/art/portraits';
+import { ARCHETYPES, Portrait, type ArchetypeId } from '@/ui/art/portraits';
+import { PREGENS, buildPregen } from '@/core/pregens';
 import { AutoTextarea, Field, Screen } from '@/ui/kit';
 import { CharacterSketch } from '@/core/schemas/gemini';
 import { generateStructured } from '@/core/gemini/director';
@@ -92,6 +93,16 @@ export function CharacterCreator({ ownerId, onDone, onCancel, onOpenSettings }: 
             </div>
             {aiMsg && <p className="mt-2 text-xs text-mute">{aiMsg}</p>}
             <button className="mt-3 text-[11px] uppercase tracking-[0.14em] text-mute underline underline-offset-4" onClick={importJson}>Importar personaje (JSON)</button>
+          </div>
+          <span className="label">O juega ya con un personaje listo</span>
+          <div className="no-scrollbar -mx-4 mb-4 flex gap-3 overflow-x-auto px-4">
+            {PREGENS.map((p) => (
+              <button key={p.id} type="button" className="w-28 shrink-0 text-left" onClick={() => onDone(buildPregen(p.id, ownerId))}>
+                <span className="block h-28 w-28 overflow-hidden rounded-xl border border-line"><Portrait id={p.id as ArchetypeId} /></span>
+                <span className="mt-1 block truncate text-sm">{p.name}</span>
+                <span className="block text-[11px] leading-tight text-mute">{p.role}</span>
+              </button>
+            ))}
           </div>
           <span className="label">Rostro</span>
           <div className="mb-4 grid grid-cols-4 gap-2">

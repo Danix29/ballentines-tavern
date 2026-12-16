@@ -1,9 +1,17 @@
+import { EXTRA_RIDDLES } from './riddlesExtra';
+
 export interface Riddle {
   id: string;
   text: string;
   answers: string[];
   hint: string;
+  /** Pistas siguientes, cada vez más claras. */
+  more?: string[];
+  difficulty?: 1 | 2 | 3;
+  theme?: 'taberna' | 'mar' | 'desierto' | 'gotico' | 'ciencia ficción' | 'oriente' | 'lógica';
 }
+
+export const DIFFICULTY_LABEL = { 1: 'Fácil', 2: 'Media', 3: 'Difícil' } as const;
 
 const R = (id: string, text: string, answers: string[], hint: string): Riddle => ({ id, text, answers, hint });
 
@@ -48,6 +56,7 @@ export const RIDDLES: Riddle[] = [
   R('estrella', 'Soy un punto de luz que no cabe en tu mano; en la noche soy guía.', ['estrella', 'luna'], 'Los marinos la siguen.'),
   R('tormenta', 'Rujo sin garganta, destello sin llama, lloro sin pena.', ['tormenta', 'trueno', 'tempestad'], 'Hace temblar los cristales.'),
   R('corona', 'Pesa más cuanto más oro lleva, y dicen que da dolores de cabeza al que la hereda.', ['corona'], 'La envidian los rivales de Casa Valdor.'),
+  ...EXTRA_RIDDLES,
 ];
 
 export interface RumorSeed {
@@ -105,7 +114,7 @@ export const normalize = (s: string): string =>
 /** Acepta la respuesta exacta o una frase que contenga la respuesta como palabra completa (sin tildes ni artículos). */
 export function checkAnswer(r: Pick<Riddle, 'answers'>, input: string): boolean {
   const given = normalize(input);
-  if (given.length < 2) return false;
+  if (given.length < 2 && !/^\d$/.test(given)) return false; // las respuestas numéricas pueden ser una cifra
   return r.answers.some((a) => {
     const n = normalize(a);
     return given === n || ` ${given} `.includes(` ${n} `);

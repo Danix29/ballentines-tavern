@@ -114,6 +114,14 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
           <p className="narr mb-4">{current.conflict}</p>
           <p className="label">Facciones</p>
           <ul className="narr mb-4">{current.factions.map((f) => <li key={f}>{f}</li>)}</ul>
+          {(SETTINGS.find((s) => s.id === current.settingId)?.hooks ?? []).length > 0 && !current.custom && (
+            <>
+              <p className="label">Ganchos de inicio</p>
+              {SETTINGS.find((s) => s.id === current.settingId)!.hooks!.map((h) => (
+                <button key={h} className="card mb-2 block w-full text-left" onClick={() => onStart({ settingId: current.settingId, premise: h, conflict: current.conflict, factions: current.factions, tone: current.tone })}><span className="narr !text-sm">{h}</span></button>
+              ))}
+            </>
+          )}
           <p className="label">Tono</p>
           <p className="narr">{TONES.filter((t) => (current.tone[t] ?? 0) >= 5).map((t) => TONE_NAMES[t]).join(', ') || 'equilibrado'}</p>
         </Modal>

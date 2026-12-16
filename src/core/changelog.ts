@@ -5,6 +5,16 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.7.0',
+    notes: [
+      'Seis mundos nuevos con ganchos de inicio y su propio ambiente.',
+      'Ocho personajes listos para jugar, con retrato.',
+      'Veintisiete acertijos más, con dificultad y pistas progresivas.',
+      'Dados ilustrados en la vitrina.',
+      'El gesto de deslizar ya no choca con el de volver atrás.',
+    ],
+  },
+  {
     version: '0.6.5',
     notes: [
       'Desliza a los lados para cambiar de pestaña.',
