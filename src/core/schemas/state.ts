@@ -109,6 +109,17 @@ export const CampaignConfig = z.object({
   started: z.boolean().default(true),
   /** Ritmo de la mesa online (el híbrido no cabe en rooms.pace, que solo admite directo/asincrono). */
   rhythm: z.enum(['hibrido', 'directo', 'esperar']).optional(),
+  /** Historia (libro-juego) que el Director IA debe conducir; solo campañas locales. */
+  storyModule: z
+    .object({
+      storyId: z.string(),
+      title: z.string(),
+      credits: z.object({ author: z.string(), license: z.string(), sourceName: z.string() }),
+      brief: z.string().default(''),
+      outline: z.string().default(''),
+      state: z.string().default(''),
+    })
+    .optional(),
   /** Clave en la caché local de la portada generada (nunca el data URL). */
   coverKey: z.string().optional(),
   /** Estilo del narrador (biblioteca editable). */

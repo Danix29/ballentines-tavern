@@ -1,3 +1,4 @@
+import { friendlyMessage } from '@/core/gemini/errors';
 import { useRef, useState } from 'react';
 import { generateImage, portraitPrompt, requireImages } from '@/features/media/portrait';
 import { TRAITS, TRAIT_LABEL, type Character, type TraitKey } from '@/core/schemas/state';
@@ -37,7 +38,7 @@ export function CharacterCreator({ ownerId, onDone, onCancel, onOpenSettings }: 
       const look = ARCHETYPES.find((a) => a.id === arch);
       setPortrait(await generateImage(`portrait:${draftId}`, portraitPrompt({ name: d.name, concept: d.concept || `${look?.name}: ${look?.hint}`, backstory: desc }), { force: true, maxSide: 512, quality: 0.8 }));
     } catch (e) {
-      setPaintMsg((e as Error).message);
+      setPaintMsg(friendlyMessage(e));
     } finally {
       setPainting(false);
     }

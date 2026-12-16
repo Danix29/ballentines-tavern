@@ -28,6 +28,8 @@ const ChroniclesTab = lazy(() => import('@/features/home/ChroniclesTab').then((m
 const AccountScreen = lazy(() => import('@/features/home/AccountScreen').then((m) => ({ default: m.AccountScreen })));
 const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
 const SessionScreen = lazy(() => import('@/features/session/SessionScreen').then((m) => ({ default: m.SessionScreen })));
+const StoriesTab = lazy(() => import('@/features/stories/StoriesTab').then((m) => ({ default: m.StoriesTab })));
+const StoryPlayer = lazy(() => import('@/features/stories/StoryPlayer').then((m) => ({ default: m.StoryPlayer })));
 const CampaignCreator = lazy(() => import('@/features/creator/CampaignCreator').then((m) => ({ default: m.CampaignCreator })));
 const CharacterCreator = lazy(() => import('@/features/creator/CharacterCreator').then((m) => ({ default: m.CharacterCreator })));
 const WorldCreator = lazy(() => import('@/features/creator/WorldCreator').then((m) => ({ default: m.WorldCreator })));
@@ -44,7 +46,8 @@ type View =
   | { name: 'newChar'; cfg: CampaignConfig; mode: PlayMode; chars: Character[] }
   | { name: 'morePlayers'; cfg: CampaignConfig; chars: Character[] }
   | { name: 'joinChar' }
-  | { name: 'session' };
+  | { name: 'session' }
+  | { name: 'story'; runId: string };
 
 function Fallback() {
   return <div className="flex h-full items-center justify-center text-mute"><p className="animate-pulse">Cargando…</p></div>;
@@ -159,6 +162,8 @@ function AppInner() {
       );
     case 'joinChar':
       return <CharacterCreator ownerId={useSession.getState().backend?.myId ?? ''} onCancel={exitSession} onDone={(ch) => void guard(async () => { await addMyCharacter(ch); setView({ name: 'session' }); })} />;
+    case 'story':
+      return <ErrorBoundary label="historia"><StoryPlayer runId={view.runId} onExit={() => { setTab('Historias'); setView({ name: 'home' }); }} onAI={() => setView({ name: 'session' })} onOpenSettings={openSettings} /></ErrorBoundary>;
     case 'session':
       return <ErrorBoundary label="partida"><SessionScreen onExit={exitSession} onOpenSettings={() => { setBack('session'); setView({ name: 'settings' }); }} /></ErrorBoundary>;
     default: {
@@ -177,6 +182,7 @@ function AppInner() {
               onOpenLocal={(id) => void guard(async () => { await openLocalCampaign(id); await db.campaigns.update(id, { updatedAt: Date.now() }); setView({ name: 'session' }); })}
             />
           )}
+          {tab === 'Historias' && <Suspense fallback={<Fallback />}><StoriesTab onPlay={(runId) => setView({ name: 'story', runId })} onAI={() => setView({ name: 'session' })} /></Suspense>}
           {tab === 'Mundos' && <WorldsTab onStart={(p) => startNew({ prefill: p })} onCreate={() => setView({ name: 'newWorld' })} />}
           {tab === 'Dados' && <DiceTab onLauncher={() => setView({ name: 'dice' })} />}
           {tab === 'Mesas' && (

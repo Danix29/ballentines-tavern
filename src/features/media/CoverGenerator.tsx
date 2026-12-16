@@ -1,3 +1,4 @@
+import { friendlyMessage } from '@/core/gemini/errors';
 import { useState } from 'react';
 import { WorldArt } from '@/ui/art/worlds';
 import { coverPrompt, generateImage, requireImages, type CoverInput } from './portrait';
@@ -16,7 +17,7 @@ export function CoverGenerator({ coverKey, value, input, onChange, onOpenSetting
       setVersion((v) => v + 1);
       onChange(coverKey);
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(friendlyMessage(e));
     } finally {
       setBusy(false);
     }
