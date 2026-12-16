@@ -25,7 +25,7 @@ export async function openProjectionRoom(snap: SessionSnapshot, nickname: string
       await backend.postMessage({ campaignId: room.id, channel: 'ic', role: m.role, kind: m.kind, authorId: me.id, authorName: m.authorName, text: m.text, visibility: 'public', recipientId: null, chapter: m.chapter, meta: m.meta });
     }
   } finally {
-    if (lock.granted) await backend.lock.release(true);
+    if (lock.granted) await backend.lock.release(true).catch(() => undefined); // no ocultar el error original si cae la red
   }
   await useSession.getState().open(backend);
   await backend.announceKey(keyRing.hasAny());
