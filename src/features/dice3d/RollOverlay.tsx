@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEGREE_LABEL, formatFormula, resolveRoll, rollQuick, type RollOutcome } from '@/core/rules/d20';
+import { DEGREE_LABEL, combineAdvantage, type Degree, type RollOutcome } from '@/core/rules/d20';
+import { getEngine } from '@/core/rules/engine';
 import type { Advantage, Difficulty } from '@/core/schemas/state';
 import { useSettings } from '@/store/settings';
+import { useProfile } from '@/store/profile';
 import { haptic } from '@/services/haptics';
 import { beep } from '@/services/audio';
+import { IconFlame } from '@/ui/icons';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { webglAvailable, type DiceBoard } from './engine';
 import { DiceStage } from './DiceStage';
-import { useProfile } from '@/store/profile';
-import { combineAdvantage } from '@/core/rules/d20';
-import { IconFlame } from '@/ui/icons';
+import { degreeKind } from './focus';
+import { FxOverlay } from './FxOverlay';
 
 export interface RollPlan {
   label: string;
@@ -16,15 +19,18 @@ export interface RollPlan {
   advantage: Advantage;
   difficulty: Difficulty;
   reason?: string;
+  system?: string;
 }
 
+const rand = (sides: number) => 1 + Math.floor(Math.random() * sides);
 
-/** Tirada d20 ligero a pantalla completa (3D con físicas o Tirada Rápida 2D). */
+/** Tirada a pantalla completa (3D con físicas o Tirada Rápida 2D), con acercamiento al resultado y efectos de crítico/pifia. */
 export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: RollOutcome | null) => void }) {
+  const engine = getEngine(plan.system ?? 'd20-ligero');
   const quick2D = useSettings((s) => s.quick2D);
+  const setSettings = useSettings((s) => s.set);
   const [webglFailed, setWebglFailed] = useState(false);
   const quick = quick2D || webglFailed || !webglAvailable();
-  const setSettings = useSettings((s) => s.set);
   const equipped = useProfile((s) => s.equippedSet);
   const tray = useProfile((s) => s.tray);
   const destiny = useProfile((s) => s.destiny);
@@ -33,50 +39,56 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
   const [outcome, setOutcome] = useState<RollOutcome | null>(null);
   const [rolling, setRolling] = useState(false);
   const [tumble, setTumble] = useState<number[]>([]);
+  const [fx, setFx] = useState<'crit' | 'fumble' | null>(null);
   const board = useRef<DiceBoard | null>(null);
   const busy = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
 
-  const finish = useCallback(
-    (o: RollOutcome) => {
-      setOutcome(o);
-      setRolling(false);
-      busy.current = false;
-      if (o.degree === 'critico') { void haptic('crit'); beep('crit'); }
-      else if (o.degree === 'pifia') { void haptic('fumble'); beep('fumble'); }
-      board.current?.highlight(adv === 'none' ? [0] : [o.dice.indexOf(o.kept)]);
-    },
-    [adv],
-  );
+  const finish = useCallback((o: RollOutcome, in3D: boolean) => {
+    if (!alive.current) return;
+    setOutcome(o);
+    setRolling(false);
+    busy.current = false;
+    const kind = degreeKind(o.degree);
+    if (kind && !in3D) {
+      setFx(kind);
+      void haptic(kind);
+      beep(kind);
+    }
+  }, []);
 
   const doRoll = useCallback(
     async (power: number) => {
-      if (busy.current || outcome) return;
+      if (busy.current || outcome || !engine.usesDice) return;
       busy.current = true;
       setRolling(true);
       beep('dice');
+      const types = engine.diceTypes(adv);
+      const sides = (t: string) => (t === 'd20' ? 20 : 6);
       if (quick || !board.current) {
-        const n = adv === 'none' ? 1 : 2;
-        const iv = setInterval(() => setTumble(Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 20))), 70);
+        const iv = setInterval(() => setTumble(types.map((t) => rand(sides(t)))), 70);
         await new Promise((r) => setTimeout(r, 650));
         clearInterval(iv);
         setTumble([]);
-        finish(rollQuick(plan.modifier, adv, plan.difficulty));
+        finish(engine.resolve(types.map((t) => rand(sides(t))), plan.modifier, adv, plan.difficulty), false);
         return;
       }
       try {
-        const values = await board.current.roll(Array(adv === 'none' ? 1 : 2).fill('d20'), power);
-        if (values.length === 0) {
+        const values = await board.current.roll(types, power);
+        if (values.length === 0 || !alive.current) {
           busy.current = false;
-          setRolling(false);
           return;
         }
-        finish(resolveRoll(values, plan.modifier, adv, plan.difficulty));
+        const o = engine.resolve(values, plan.modifier, adv, plan.difficulty);
+        await board.current.focus(engine.keptIndexes(values, adv), degreeKind(o.degree));
+        finish(o, true);
       } catch {
         busy.current = false;
-        finish(rollQuick(plan.modifier, adv, plan.difficulty));
+        finish(engine.resolve(types.map((t) => rand(sides(t))), plan.modifier, adv, plan.difficulty), false);
       }
     },
-    [quick, adv, outcome, plan.modifier, plan.difficulty, finish],
+    [quick, adv, outcome, engine, plan.modifier, plan.difficulty, finish],
   );
 
   useEffect(() => {
@@ -85,7 +97,8 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
 
-  const degreeClass = outcome?.degree === 'critico' ? 'glow-crit pop' : outcome?.degree === 'pifia' ? 'shake border-danger' : 'pop';
+  const kept = outcome ? engine.keptIndexes(outcome.dice, outcome.advantage) : [];
+  const label = outcome && degreeKind(outcome.degree) ? (plan.system === 'pbta-2d6' ? (outcome.degree === 'critico' ? 'Doble seis' : 'Doble uno') : outcome.degree === 'critico' ? 'Crítico natural' : 'Pifia natural') : '';
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-bg">
@@ -97,22 +110,28 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
         <button className="btn !py-1.5" onClick={() => onClose(null)}>Cancelar</button>
       </div>
 
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1" onClick={() => outcome && board.current?.isFocusing() && board.current.skip()}>
         {!quick ? (
-          <DiceStage onBoard={(b) => (board.current = b)} onThrow={doRoll} onError={() => setWebglFailed(true)} setId={equipped} trayId={tray} />
+          <ErrorBoundary label="dados 3D" compact>
+            <DiceStage onBoard={(b) => (board.current = b)} onThrow={doRoll} onError={() => setWebglFailed(true)} onEffect={(k) => alive.current && setFx(k)} setId={equipped} trayId={tray} />
+          </ErrorBoundary>
         ) : (
-          <div className="flex h-full items-center justify-center gap-6">
-            {(tumble.length ? tumble : outcome?.dice ?? Array(adv === 'none' ? 1 : 2).fill('?')).map((v, i) => (
-              <div key={i} className={`flex h-24 w-24 items-center justify-center rounded-2xl border-2 text-4xl font-bold ${outcome && outcome.dice[i] === outcome.kept ? 'border-accent' : 'border-line opacity-60'}`}>{v}</div>
-            ))}
+          <div className="flex h-full flex-wrap content-center items-center justify-center gap-5 px-4">
+            {(tumble.length ? tumble : (outcome?.dice ?? engine.diceTypes(adv).map(() => '?'))).map((v, i) => {
+              const win = !outcome || kept.includes(i);
+              return (
+                <div key={i} className={`flex h-24 w-24 items-center justify-center rounded-2xl border-2 text-4xl font-bold transition-all duration-700 ease-out ${outcome ? (win ? 'scale-125 border-world' : 'scale-90 border-line opacity-50') : 'border-line'}`}>{v}</div>
+              );
+            })}
           </div>
         )}
-        {!outcome && !rolling && <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-xs text-mute">Toca, arrastra o agita el móvil para lanzar</p>}
+        <FxOverlay kind={fx} label={label} quick={quick} />
+        {!outcome && !rolling && engine.usesDice && <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-xs text-mute">Toca, arrastra o agita el móvil para lanzar</p>}
         {outcome && (
-          <div className={`absolute inset-x-4 top-4 rounded-2xl border border-line bg-surface/95 p-4 text-center ${degreeClass}`} aria-live="polite">
-            <p className="text-3xl font-bold tabular-nums">{outcome.total}</p>
-            <p className="text-lg font-semibold text-accent">{DEGREE_LABEL[outcome.degree]}</p>
-            <p className="text-xs text-mute">{formatFormula(plan.modifier, adv)} → [{outcome.dice.join(', ')}] {plan.modifier >= 0 ? '+' : ''}{plan.modifier}</p>
+          <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-2xl border border-line bg-surface/90 p-4 text-center" aria-live="polite">
+            <p className="display text-5xl tabular-nums">{outcome.total}</p>
+            <p className="text-lg font-semibold text-world">{DEGREE_LABEL[outcome.degree as Degree]}</p>
+            <p className="text-xs text-mute">{engine.formula(plan.modifier, outcome.advantage)} → [{outcome.dice.join(', ')}] {plan.modifier >= 0 ? '+' : ''}{plan.modifier}</p>
           </div>
         )}
       </div>
@@ -120,13 +139,15 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
       <div className="space-y-2 border-t border-line p-3">
         {!outcome && (
           <>
-            <div className="flex gap-2">
-              {(['disadvantage', 'none', 'advantage'] as const).map((a) => (
-                <button key={a} className={`chip flex-1 py-2 text-center ${adv === a ? 'chip-on' : ''}`} disabled={rolling} onClick={() => setAdv(a)}>
-                  {a === 'none' ? '1d20' : a === 'advantage' ? 'Ventaja' : 'Desventaja'}
-                </button>
-              ))}
-            </div>
+            {engine.id === 'd20-ligero' || engine.id === 'pbta-2d6' ? (
+              <div className="flex gap-2">
+                {(['disadvantage', 'none', 'advantage'] as const).map((a) => (
+                  <button key={a} className={`chip flex-1 py-2 text-center ${adv === a ? 'chip-on' : ''}`} disabled={rolling} onClick={() => setAdv(a)}>
+                    {a === 'none' ? engine.diceNotation : a === 'advantage' ? 'Ventaja' : 'Desventaja'}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div className="flex gap-2">
               {destiny > 0 && adv !== 'advantage' && (
                 <button className="btn flex flex-1 items-center justify-center gap-2 !py-2 text-xs" disabled={rolling} onClick={() => { if (spendDestiny()) setAdv(combineAdvantage([adv, 'advantage'])); }}>
@@ -135,7 +156,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
               )}
               <button className="btn !py-2 text-xs" onClick={() => setSettings({ quick2D: !quick2D })}>{quick2D ? 'Dados 3D' : 'Tirada 2D'}</button>
             </div>
-            <button className="btn-primary w-full" disabled={rolling} onClick={() => void doRoll(0.6)}>{rolling ? 'Rodando…' : `Tirar (${formatFormula(plan.modifier, adv)})`}</button>
+            <button className="btn-primary w-full" disabled={rolling} onClick={() => void doRoll(0.6)}>{rolling ? 'Rodando…' : `Tirar (${engine.formula(plan.modifier, adv)})`}</button>
           </>
         )}
         {outcome && <button className="btn-primary w-full" onClick={() => onClose(outcome)}>Confirmar resultado</button>}

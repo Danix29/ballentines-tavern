@@ -21,7 +21,7 @@ export interface ReportInput {
 
 /** Informe técnico estandarizado, listo para pegar en Antigravity Neon. Nunca incluye claves. */
 export function buildReport(r: ReportInput): string {
-  const logs = r.logs.slice(-60).map((l) => `${new Date(l.t).toISOString()} [${l.level}] ${l.scope}: ${l.msg}${l.data ? ' ' + JSON.stringify(l.data).slice(0, 240) : ''}`);
+  const logs = r.logs.slice(-80).map((l) => `${new Date(l.t).toISOString()} [${l.level}] ${l.scope}: ${l.msg}${l.data ? ' ' + JSON.stringify(l.data).slice(0, 1500) : ''}`);
   return [
     "# Reporte técnico — Ballentine's Tavern",
     `- App: ${r.appVersion} · Bundle OTA activo: ${r.bundleVersion} · Canal: ${r.channel}`,

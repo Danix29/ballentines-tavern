@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { combineD100, createDieShape, readTopValue, type DieShape, type DieType } from './geometry';
+import { combineD100, createDieShape, readTopFace, readTopValue, type DieShape, type DieType } from './geometry';
+import { ResultFx } from './effects';
+import { easeOutCubic, faceUpright, focusLook, gridLayout, type ResultKind } from './focus';
 import { DICE_SETS, TRAYS, type DiceSetId, type TrayId } from './sets';
 
 export type RollDie = DieType | 'd100';
@@ -11,6 +13,10 @@ export interface BoardOptions {
   tray: TrayId;
   onHaptic?: (k: HapticKind) => void;
   onFps?: (fps: number) => void;
+  /** Color de acento (camaleónico) para el aro y las brasas del 20 natural. */
+  accent?: number;
+  /** Efecto especial que arranca: la UI añade viñeta y etiqueta. */
+  onEffect?: (k: 'crit' | 'fumble') => void;
 }
 interface Live { shape: DieShape; mesh: THREE.Group; body: CANNON.Body; group: number }
 
@@ -74,6 +80,9 @@ export class DiceBoard {
   private floorMat: THREE.MeshStandardMaterial;
   private disposables: { dispose(): void }[] = [];
   private settleResolve: (() => void) | null = null;
+  private fx: ResultFx;
+  private focusing = false;
+  private focusAnim: { t0: number; dur: number; resolve: () => void; frames: { from: THREE.Vector3; to: THREE.Vector3; qFrom: THREE.Quaternion; qTo: THREE.Quaternion; s0: number; s1: number; o: number }[] } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, private opts: BoardOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
@@ -105,6 +114,7 @@ export class DiceBoard {
     this.addStatic(new CANNON.Vec3(0, 0, -HALF_D), new CANNON.Quaternion(), tm);
     this.addStatic(new CANNON.Vec3(0, 0, HALF_D), new CANNON.Quaternion().setFromEuler(0, Math.PI, 0), tm);
 
+    this.fx = new ResultFx(this.scene, this.camera, opts.accent ?? 0xd9a441);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     this.resize();
@@ -227,6 +237,9 @@ export class DiceBoard {
 
   /** Lanza los dados y resuelve con los valores finales (d100 devuelve 1 valor combinado). `power` 0..1. */
   async roll(types: RollDie[], power = 0.6): Promise<number[]> {
+    this.skip();
+    this.fx.stop();
+    this.focusing = false;
     this.clearDice();
     const expanded: { type: DieType; tens: boolean; owner: number }[] = [];
     types.forEach((t, i) => {
@@ -285,10 +298,14 @@ export class DiceBoard {
     this.last = t;
     this.acc = Math.min(dt / 1000, 0.05);
     this.world.step(1 / 60, this.acc, 3);
-    for (const d of this.dice) {
-      d.mesh.position.set(d.body.position.x, d.body.position.y, d.body.position.z);
-      d.mesh.quaternion.set(d.body.quaternion.x, d.body.quaternion.y, d.body.quaternion.z, d.body.quaternion.w);
+    if (!this.focusing) {
+      for (const d of this.dice) {
+        d.mesh.position.set(d.body.position.x, d.body.position.y, d.body.position.z);
+        d.mesh.quaternion.set(d.body.quaternion.x, d.body.quaternion.y, d.body.quaternion.z, d.body.quaternion.w);
+      }
     }
+    this.stepFocus(performance.now());
+    this.fx.update(performance.now(), this.acc);
     this.checkSettled(performance.now());
     this.renderer.render(this.scene, this.camera);
     this.fpsCount++;
@@ -300,9 +317,84 @@ export class DiceBoard {
     }
   };
 
+  isFocusing(): boolean {
+    return this.focusing && this.focusAnim !== null;
+  }
+
+  /** Salta la animación de acercamiento (toque del usuario). */
+  skip(): void {
+    if (this.focusAnim) this.focusAnim.t0 = -1e9;
+  }
+
+  /**
+   * Tras asentarse: acerca el resultado a cámara (~650 ms, ease-out). La cara ganadora queda perpendicular a la
+   * cámara y con el número derecho; el dado descartado (ventaja/desventaja) queda atrás y atenuado.
+   */
+  focus(winners: number[], effect: ResultKind = null): Promise<void> {
+    if (this.disposed || this.dice.length === 0) return Promise.resolve();
+    this.camera.updateMatrixWorld();
+    const camPos = this.camera.position.clone();
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const n = this.dice.length;
+    const hasLoser = winners.length > 0 && winners.length < new Set(this.dice.map((d) => d.group)).size;
+    const base = focusLook(n, true, false).scale;
+    const grid = gridLayout(n, 2 * 0.9 * base * 1.08);
+    this.focusing = true;
+    const frames = this.dice.map((d, i) => {
+      const q = new THREE.Quaternion(d.body.quaternion.x, d.body.quaternion.y, d.body.quaternion.z, d.body.quaternion.w);
+      const face = readTopFace(d.shape, q);
+      const look = focusLook(n, winners.includes(d.group), hasLoser);
+      const [gx, gy] = grid[i] as [number, number];
+      const to = camPos.clone().addScaledVector(fwd, 7 + look.back).addScaledVector(right, gx).addScaledVector(up, gy - 0.1);
+      const qTo = faceUpright(face.normal, face.verts[0]!.clone().sub(face.center), fwd.clone().negate(), up);
+      return { from: d.mesh.position.clone(), to, qFrom: d.mesh.quaternion.clone(), qTo, s0: d.mesh.scale.x, s1: look.scale, o: look.opacity };
+    });
+    return new Promise<void>((resolve) => {
+      this.focusAnim = { t0: performance.now(), dur: 650, resolve: () => { resolve(); if (effect) this.playEffect(effect); }, frames };
+    });
+  }
+
+  private stepFocus(now: number): void {
+    const a = this.focusAnim;
+    if (!a) return;
+    const k = easeOutCubic((now - a.t0) / a.dur);
+    this.dice.forEach((d, i) => {
+      const f = a.frames[i];
+      if (!f) return;
+      d.mesh.position.lerpVectors(f.from, f.to, k);
+      d.mesh.quaternion.slerpQuaternions(f.qFrom, f.qTo, k);
+      d.mesh.scale.setScalar(f.s0 + (f.s1 - f.s0) * k);
+      d.mesh.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+          mt.transparent = true;
+          mt.opacity = 1 + (f.o - 1) * k;
+        }
+      });
+    });
+    if (k >= 1) {
+      this.focusAnim = null;
+      a.resolve();
+    }
+  }
+
+  /** Efectos del 20 natural y del 1 natural (háptica y UI incluidas). */
+  playEffect(kind: 'crit' | 'fumble'): void {
+    const anchor = this.dice[0]?.mesh.position.clone() ?? new THREE.Vector3();
+    this.fx.start(kind, anchor, performance.now());
+    this.opts.onHaptic?.(kind);
+    this.opts.onEffect?.(kind);
+  }
+
   /** Libera WebGL, geometrías, materiales y observadores. Imprescindible al desmontar. */
   dispose() {
     this.disposed = true;
+    this.focusAnim?.resolve();
+    this.focusAnim = null;
+    this.fx.dispose();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.clearDice();

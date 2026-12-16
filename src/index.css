@@ -50,3 +50,12 @@ html[data-theme='claro'] .chip-on, html[data-theme='pergamino'] .chip-on { backg
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .pop, .shake, .ember, .eq-bar { animation: none; } .ember { display: none; } }
+
+/* Efectos de crítico y pifia (también en el modo 2D de respaldo) */
+.fx-vignette-fumble { background: radial-gradient(ellipse at center, transparent 35%, rgba(120, 20, 20, 0.55) 80%, rgba(20, 6, 6, 0.9) 100%); animation: fx-fade-in 0.4s ease-out; }
+@keyframes fx-fade-in { from { opacity: 0 } to { opacity: 1 } }
+.fx-crit-ring { border: 2px solid rgb(var(--world)); box-shadow: 0 0 40px rgb(var(--world) / 0.7), inset 0 0 30px rgb(var(--world) / 0.4); animation: fx-ring 1.4s ease-out forwards; }
+@keyframes fx-ring { from { transform: translate(-50%, -50%) scale(0.5); opacity: 1 } to { transform: translate(-50%, -50%) scale(2.6); opacity: 0 } }
+.fx-crit-ember { position: absolute; bottom: 30%; width: 4px; height: 4px; border-radius: 9999px; background: rgb(var(--world)); animation: fx-ember 1.6s ease-out forwards; }
+@keyframes fx-ember { from { transform: translateY(0); opacity: 1 } to { transform: translateY(-160px) translateX(20px); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .fx-crit-ring, .fx-crit-ember, .fx-vignette-fumble { animation: none; } }

@@ -15,12 +15,13 @@ interface Props {
   onThrow: (power: number) => void;
   /** Se invoca si no se pudo crear el contexto WebGL (el padre pasa a modo 2D). */
   onError?: () => void;
+  onEffect?: (k: 'crit' | 'fumble') => void;
   setId?: DiceSetId;
   trayId?: TrayId;
 }
 
 /** Canvas WebGL con ciclo de vida completo: crea el tablero al montar y lo libera al desmontar. */
-export function DiceStage({ onBoard, onThrow, onError, setId: setProp, trayId: trayProp }: Props) {
+export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp, trayId: trayProp }: Props) {
   const equipped = useProfile((s) => s.equippedSet);
   const equippedTray = useProfile((s) => s.tray);
   const setId = setProp ?? equipped;
@@ -29,6 +30,8 @@ export function DiceStage({ onBoard, onThrow, onError, setId: setProp, trayId: t
   const boardRef = useRef<DiceBoard | null>(null);
   const throwRef = useRef(onThrow);
   throwRef.current = onThrow;
+  const effectRef = useRef(onEffect);
+  effectRef.current = onEffect;
   const powerSave = useSettings((s) => s.powerSave);
 
   useEffect(() => {
@@ -49,6 +52,8 @@ export function DiceStage({ onBoard, onThrow, onError, setId: setProp, trayId: t
         if (k !== 'bounce') beep(k);
       },
       onFps: (fps) => useRuntime.getState().set({ fps3d: fps }),
+      accent: parseInt(getComputedStyle(document.documentElement).getPropertyValue('--world').trim().split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('') || 'd9a441', 16),
+      onEffect: (k) => effectRef.current?.(k),
       });
     } catch (e) {
       log.error('dice3d', 'No se pudo iniciar WebGL', (e as Error).message);
@@ -90,6 +95,7 @@ export function DiceStage({ onBoard, onThrow, onError, setId: setProp, trayId: t
         const s = start.current;
         start.current = null;
         if (!s) return;
+        if (boardRef.current?.isFocusing()) return boardRef.current.skip();
         const speed = Math.abs(e.clientY - s.y) / Math.max(60, performance.now() - s.t);
         throwRef.current(Math.min(1, 0.35 + speed * 0.9));
       }}

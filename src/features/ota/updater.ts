@@ -1,7 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { log } from '@/core/logger';
-import { isUpdateAvailable, manifestUrl, validateManifest, type VersionManifest } from './version';
+import { isUpdateAvailable, type VersionManifest } from './version';
+import { NetworkUnavailableError, loadManifest, nativeGet, webGet, type HttpGet } from './manifest';
 
 /** Repositorio público con las Releases OTA (se puede sobrescribir con VITE_OTA_REPO). */
 export const OTA_REPO = import.meta.env.VITE_OTA_REPO || 'Danix29/ballentines-tavern';
@@ -17,18 +18,34 @@ export type OtaState =
   | { phase: 'ready'; manifest: VersionManifest; bundleId: string }
   | { phase: 'error'; message: string };
 
-export async function checkForUpdate(channel: 'stable' | 'beta', current: string = __APP_VERSION__): Promise<OtaState> {
-  if (!otaConfigured()) return { phase: 'error', message: 'VITE_OTA_REPO no está configurado' };
-  try {
-    const res = await fetch(manifestUrl(OTA_REPO, channel), { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const manifest = validateManifest(await res.json());
-    return isUpdateAvailable(current, manifest) ? { phase: 'available', manifest } : { phase: 'uptodate', version: current };
-  } catch (e) {
-    log.warn('ota', 'Comprobación fallida', (e as Error).message);
-    return { phase: 'error', message: (e as Error).message };
-  }
+let inflight: Promise<OtaState> | null = null;
+let cached: { key: string; at: number; state: OtaState } | null = null;
+const CACHE_MS = 20_000;
+
+/** Comprueba actualizaciones. Deduplica llamadas concurrentes (montaje doble, reanudar la app) y cachea 20 s. */
+export function checkForUpdate(channel: 'stable' | 'beta', current: string = __APP_VERSION__, get: HttpGet = isNative() ? nativeGet : webGet): Promise<OtaState> {
+  if (!otaConfigured()) return Promise.resolve({ phase: 'error', message: 'El repositorio de actualizaciones no está configurado.' });
+  const key = `${channel}:${current}`;
+  if (cached && cached.key === key && Date.now() - cached.at < CACHE_MS && cached.state.phase !== 'error') return Promise.resolve(cached.state);
+  inflight ??= (async (): Promise<OtaState> => {
+    try {
+      const manifest = await loadManifest(OTA_REPO, channel, get);
+      const state: OtaState = isUpdateAvailable(current, manifest) ? { phase: 'available', manifest } : { phase: 'uptodate', version: current };
+      cached = { key, at: Date.now(), state };
+      return state;
+    } catch (e) {
+      return { phase: 'error', message: e instanceof NetworkUnavailableError ? e.message : 'Las actualizaciones no están disponibles ahora mismo.' };
+    }
+  })().finally(() => {
+    inflight = null;
+  });
+  return inflight;
 }
+
+export const resetOtaCache = (): void => {
+  cached = null;
+  inflight = null;
+};
 
 /** Descarga el bundle (verifica SHA-256) y lo deja preparado; applyUpdate lo activa. */
 export async function downloadUpdate(manifest: VersionManifest, onProgress: (p: number) => void): Promise<string> {

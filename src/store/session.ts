@@ -15,6 +15,9 @@ interface SessionState {
   snap: SessionSnapshot | null;
   busy: boolean;
   error: string | null;
+  /** Epoch ms hasta el que el Director "piensa" (espera inmersiva de 30 s tras fallar toda la cascada). */
+  wait: number | null;
+  setWait: (until: number | null) => void;
   /** Personaje activo en este dispositivo (Pass & Play cambia de uno a otro). */
   activeCharacterId: string | null;
   open: (b: SessionBackend, activeCharacterId?: string | null) => Promise<void>;
@@ -32,6 +35,8 @@ export const useSession = create<SessionState>((set, get) => ({
   snap: null,
   busy: false,
   error: null,
+  wait: null,
+  setWait: (until) => set({ wait: until }),
   activeCharacterId: null,
   async open(b, activeCharacterId = null) {
     get().close();
@@ -45,7 +50,7 @@ export const useSession = create<SessionState>((set, get) => ({
     unsub?.();
     unsub = null;
     get().backend?.close();
-    set({ backend: null, snap: null, busy: false, error: null });
+    set({ backend: null, snap: null, busy: false, error: null, wait: null });
   },
   apply(e) {
     set((s) => {
