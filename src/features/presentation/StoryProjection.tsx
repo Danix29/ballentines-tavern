@@ -40,6 +40,7 @@ export default function StoryProjection(p: StoryProjectionProps) {
   }, [code, title, text, sceneId, options.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openTable = () => {
+    if (host.current) return; // un doble clic no abre dos mesas
     if (!supabaseConfigured) return useToast.getState().show('Este dispositivo no tiene configurado el multijugador.');
     const next = randomCode();
     host.current = hostProjection(next, (v) => v.sceneId === scene.current.id && setVotes((old) => castVote(old, v.voter, v.index, scene.current.options)), setPeers);

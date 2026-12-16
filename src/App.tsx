@@ -177,7 +177,7 @@ function AppInner() {
     case 'join':
       return <JoinScreen code={view.code} onCancel={() => setView({ name: 'home' })} onController={() => setView({ name: 'mando', code: view.code })} onFull={() => void guard(async () => { const r = await joinByCode(view.code, useSettings.getState().nickname || 'Viajero', false); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })} />;
     case 'mando':
-      return <ControllerView code={view.code} onExit={() => setView({ name: 'home' })} />;
+      return <ErrorBoundary label="mando"><ControllerView code={view.code} onExit={() => setView({ name: 'home' })} /></ErrorBoundary>;
     case 'story':
       return <ErrorBoundary label="historia"><StoryPlayer runId={view.runId} onExit={() => { setTab('Historias'); setView({ name: 'home' }); }} onAI={() => setView({ name: 'session' })} onOpenSettings={() => { setBack({ name: 'story', runId: view.runId }); setView({ name: 'settings' }); }} /></ErrorBoundary>;
     case 'session':

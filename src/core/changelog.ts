@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.8.1',
+    notes: [
+      'El mando ignora mensajes mal formados de la sala.',
+      'En pantalla completa, Esc sale de ella sin cerrar la proyección.',
+      'Un doble clic ya no abre dos mesas.',
+    ],
+  },
+  {
     version: '0.8.0',
     notes: [
       'Modo Proyectar: juega en grupo en una tele, portátil o proyector.',

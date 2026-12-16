@@ -10,6 +10,7 @@ import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { WorldArt } from '@/ui/art/worlds';
 import { Modal } from '@/ui/kit';
 import { usePresentation } from './store';
+import { onEscape, typing, type KeyTarget } from './keys';
 
 export interface PresentationProps {
   title: string;
@@ -28,7 +29,6 @@ export interface PresentationProps {
   onExit: () => void;
 }
 
-const typing = (t: EventTarget | null) => t instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
 const toggleFullscreen = () => void (document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.())?.catch(() => undefined);
 
 /** Vista de proyección a pantalla grande: escena, narración y decisión; mantiene la pantalla encendida. */
@@ -53,9 +53,9 @@ export function PresentationScreen(p: PresentationProps) {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role="dialog"]')) return;
+      if (typing(e.target as KeyTarget | null) || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role="dialog"]')) return;
       if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-      else if (e.key === 'Escape') latest.current.onExit();
+      else if (e.key === 'Escape') onEscape(document, () => latest.current.onExit());
       else if (/^[1-9]$/.test(e.key) && usePresentation.getState().mode === 'conjunta') latest.current.onNumber?.(Number(e.key) - 1);
     };
     window.addEventListener('keydown', onKey);
