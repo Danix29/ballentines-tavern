@@ -1,6 +1,6 @@
 {
   "name": "ballentines-tavern",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "Ballentine's Tavern — rol narrativo en castellano con Director IA (Gemini), multijugador Supabase y OTA vía GitHub Releases.",

@@ -59,6 +59,10 @@ export const useSession = create<SessionState>((set, get) => ({
       const snap = { ...s.snap };
       switch (e.table) {
         case 'messages':
+          if (e.deleted) {
+            snap.messages = snap.messages.filter((m) => m.id !== e.row.id);
+            break;
+          }
           if (snap.messages.some((m) => m.id === e.row.id)) return s;
           snap.messages = [...snap.messages, e.row].sort((a, b) => a.createdAt - b.createdAt);
           break;

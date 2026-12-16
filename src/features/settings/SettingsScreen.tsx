@@ -67,7 +67,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           <ModelSelect label="Resúmenes y extracción (rápido)" value={s.fastModel} presets={TEXT_PRESETS} onChange={(v) => s.set({ fastModel: v })} />
           <ModelSelect label="Imágenes" value={s.imageModel} presets={IMAGE_PRESETS} onChange={(v) => s.set({ imageModel: v })} />
           <Toggle label="Generación de imágenes" hint="Desactivada por defecto: las claves gratuitas suelen no tener cuota de imagen. Actívala con una cuenta con facturación." value={s.imagesEnabled} onChange={(v) => s.set({ imagesEnabled: v })} />
-          <p className="text-xs text-mute">Las campañas nuevas usan estos modelos. Con «Modelo personalizado» puedes escribir cualquier ID futuro.</p>
+          <p className="text-xs text-mute">Se aplica de inmediato a todas tus partidas (nuevas y en curso). Con «Modelo personalizado» puedes escribir cualquier ID futuro.</p>
         </div>
 
         <div className="card">

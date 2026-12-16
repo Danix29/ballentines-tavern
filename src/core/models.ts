@@ -43,4 +43,17 @@ export function migrateConfig(cfg: CampaignConfig): { value: CampaignConfig; cha
 
 /** Cascada descendente por turno: modelo elegido → hydrogen → 3.8 flash → 3.5 flash → 3.5 flash-lite (sin duplicados). */
 export const CASCADE = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'] as const;
-export const modelCascade = (chosen: string): string[] => [...new Set([chosen, ...CASCADE])];
+const cooldownUntil = new Map<string, number>();
+/** Un modelo que ha dado timeout o saturación se aparta 3 minutos de las primeras posiciones de la cascada. */
+export const MODEL_COOLDOWN_MS = 3 * 60_000;
+export function markModelCooldown(model: string, ms: number = MODEL_COOLDOWN_MS, now: number = Date.now()): void {
+  cooldownUntil.set(model, now + ms);
+}
+export const isModelCoolingDown = (model: string, now: number = Date.now()): boolean => (cooldownUntil.get(model) ?? 0) > now;
+export const resetModelCooldowns = (): void => cooldownUntil.clear();
+
+/** [elegido, ...cascada] sin duplicados: primero los modelos sanos (en su orden) y al final los que están en cooldown. */
+export function modelCascade(chosen: string, now: number = Date.now()): string[] {
+  const all = [...new Set([chosen, ...CASCADE])];
+  return [...all.filter((m) => !isModelCoolingDown(m, now)), ...all.filter((m) => isModelCoolingDown(m, now))];
+}

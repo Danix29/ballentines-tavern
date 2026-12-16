@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.2',
+    notes: [
+      'Los modelos de Ajustes se aplican al instante a las campañas en curso.',
+      'Si un modelo tarda demasiado se prueba el siguiente y se aparta 3 minutos; los modelos 3.5 tienen al menos 35 s.',
+      'Si el turno falla o lo cancelas, tu mensaje vuelve a la caja de texto en vez de quedarse sin respuesta.',
+      'Mensajes de error en castellano sin textos técnicos y cabecera de la partida sin truncar en móvil.',
+    ],
+  },
+  {
     version: '0.2.1',
     notes: [
       'Primera actualización OTA real: la app arranca más rápido (bundle principal ~84 kB, el resto en chunks).',
