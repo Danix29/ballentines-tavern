@@ -5,7 +5,7 @@ import { isSetUnlocked } from '@/core/unlocks';
 import { todayKey } from '@/core/riddles';
 
 export interface SavedRumor { id: string; title: string; text: string; settingId: string; savedAt: number }
-export interface Moment { id: string; campaign: string; author: string; text: string; savedAt: number }
+export interface Moment { id: string; campaign: string; author: string; text: string; savedAt: number; messageId?: string; campaignId?: string }
 export interface RiddleRun { date: string; startedAt: number; attempts: number; solved: boolean; failed: boolean }
 export interface ExtraRiddle { riddle: string; answer: string; hint: string }
 
@@ -52,6 +52,8 @@ interface ProfileStore extends Profile {
   removeRumor: (id: string) => void;
   addMoment: (m: Omit<Moment, 'id' | 'savedAt'>) => void;
   removeMoment: (id: string) => void;
+  /** Marca o desmarca un pasaje (por id de mensaje). Devuelve true si queda marcado. */
+  toggleMoment: (m: Omit<Moment, 'id' | 'savedAt'> & { messageId: string }) => boolean;
   addTitle: (t: string) => void;
 }
 
@@ -112,6 +114,15 @@ export const useProfile = create<ProfileStore>((set, get) => {
     removeRumor: (id) => commit({ rumors: get().rumors.filter((r) => r.id !== id) }),
     addMoment: (m) => commit({ moments: [{ ...m, id: crypto.randomUUID(), savedAt: Date.now() }, ...get().moments].slice(0, 200) }),
     removeMoment: (id) => commit({ moments: get().moments.filter((m) => m.id !== id) }),
+    toggleMoment: (m) => {
+      const found = get().moments.find((x) => x.messageId === m.messageId);
+      if (found) {
+        commit({ moments: get().moments.filter((x) => x.id !== found.id) });
+        return false;
+      }
+      commit({ moments: [{ ...m, id: crypto.randomUUID(), savedAt: Date.now() }, ...get().moments].slice(0, 200) });
+      return true;
+    },
     addTitle: (t) => {
       if (!get().titles.includes(t)) commit({ titles: [...get().titles, t] });
     },

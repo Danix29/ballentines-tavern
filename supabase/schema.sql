@@ -2,7 +2,7 @@
 -- Ballentine's Tavern — esquema Supabase (idempotente: se puede re-ejecutar)
 -- Pegar completo en SQL Editor > New query > Run.
 -- ============================================================================
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ---------- Tablas ----------------------------------------------------------
 create table if not exists public.profiles (
@@ -157,7 +157,7 @@ $$;
 
 -- ---------- RPC: salas ------------------------------------------------------
 create or replace function public.create_room(p_name text, p_pace text, p_config jsonb, p_nickname text)
-returns public.rooms language plpgsql security definer set search_path = public as $$
+returns public.rooms language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_code text;
   v_room public.rooms;
@@ -165,7 +165,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'No autenticado'; end if;
   loop
-    v_code := upper(substr(translate(encode(gen_random_bytes(6), 'base64'), '+/=OIl01', 'ABCDEFGH'), 1, 5));
+    v_code := upper(substr(translate(encode(extensions.gen_random_bytes(6), 'base64'), '+/=OIl01', 'ABCDEFGH'), 1, 5));
     exit when not exists (select 1 from public.rooms where code = v_code);
     v_try := v_try + 1;
     if v_try > 20 then raise exception 'No se pudo generar un código único'; end if;
@@ -178,7 +178,7 @@ begin
 end $$;
 
 create or replace function public.join_room(p_code text, p_nickname text, p_spectator boolean default false)
-returns public.rooms language plpgsql security definer set search_path = public as $$
+returns public.rooms language plpgsql security definer set search_path = public, extensions as $$
 declare v_room public.rooms;
 begin
   if auth.uid() is null then raise exception 'No autenticado'; end if;

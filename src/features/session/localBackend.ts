@@ -45,6 +45,7 @@ export class LocalBackend implements SessionBackend {
       players: [],
       room: null,
       actions: [],
+      online: [],
     };
   }
 

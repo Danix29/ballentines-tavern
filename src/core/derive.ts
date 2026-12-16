@@ -31,6 +31,9 @@ export function computeWorldClock(messages: readonly Message[], start: CampaignC
   return { day, hour: (minutes % 1440) / 60, weather };
 }
 export const dayPeriod = (hour: number): string => (hour < 6 ? 'madrugada' : hour < 12 ? 'mañana' : hour < 15 ? 'mediodía' : hour < 20 ? 'tarde' : 'noche');
+/** Versión corta para la cabecera móvil (sin clima, que queda en el panel del mundo). */
+export const formatClockShort = (c: WorldClock): string => `Día ${c.day} ${String(Math.floor(c.hour)).padStart(2, '0')}:${String(Math.round((c.hour % 1) * 60) % 60).padStart(2, '0')}`;
+
 export const formatWorldClock = (c: WorldClock): string => `Día ${c.day} · ${String(Math.floor(c.hour)).padStart(2, '0')}:${String(Math.round((c.hour % 1) * 60)).padStart(2, '0')} (${dayPeriod(c.hour)}) · ${c.weather}`;
 
 export type TimelineKind = 'escena' | 'decision' | 'tirada' | 'resumen';

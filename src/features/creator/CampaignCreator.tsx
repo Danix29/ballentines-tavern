@@ -10,12 +10,13 @@ import type { WorldPick } from '@/features/home/WorldsTab';
 import { RULE_ENGINES, type SystemId } from '@/core/rules/engine';
 import { pickTextFile, saveAndShare } from '@/services/storage/files';
 
-export type PlayMode = 'solo' | 'passplay' | 'directo' | 'asincrono';
+export type PlayMode = 'solo' | 'passplay' | 'hibrido' | 'directo' | 'asincrono';
 const MODES: { id: PlayMode; label: string; hint: string; online?: boolean }[] = [
   { id: 'solo', label: 'Solitario', hint: 'Tú y el Director, sin conexión' },
   { id: 'passplay', label: 'Pass & Play', hint: 'Varios amigos en un mismo móvil' },
-  { id: 'directo', label: 'Online · En Directo', hint: 'Tiempo real con tiradas compartidas', online: true },
-  { id: 'asincrono', label: 'Online · Asíncrono', hint: 'A ratos durante el día', online: true },
+  { id: 'hibrido', label: 'Online · Híbrido', hint: 'Tiempo real con quien esté conectado; los demás se ponen al día después', online: true },
+  { id: 'directo', label: 'Online · En Directo', hint: 'El Director responde a cada acción al momento', online: true },
+  { id: 'asincrono', label: 'Online · Esperar a todos', hint: 'La ronda se resuelve cuando responden todos', online: true },
 ];
 const TONE_LABEL: Record<(typeof TONES)[number], string> = { crudo: 'Crudo', melancolico: 'Melancólico', epico: 'Épico', distendido: 'Distendido', intriga: 'Intriga', terror: 'Terror psicológico' };
 
@@ -97,7 +98,7 @@ export function CampaignCreator({ onDone, onCancel, onlineAvailable, prefill, in
       <span className="label mt-4">Estilo del narrador</span>
       <div className="mb-5 flex flex-wrap gap-2"><button className={`chip ${styleId === '' ? 'chip-on' : ''}`} onClick={() => setStyleId('')}>Por defecto</button>{styles.map((x) => <button key={x.id} className={`chip ${styleId === x.id ? 'chip-on' : ''}`} onClick={() => setStyleId(x.id)}>{x.name}</button>)}</div>
       <span className="label">Modo de juego</span>
-      {MODES.filter((m) => (m.id === 'passplay' ? flag('passPlay') : m.id === 'directo' ? flag('liveMode') : m.id === 'asincrono' ? flag('asyncMode') : true)).map((m) => (
+      {MODES.filter((m) => (m.id === 'passplay' ? flag('passPlay') : m.id === 'directo' || m.id === 'hibrido' ? flag('liveMode') : m.id === 'asincrono' ? flag('asyncMode') : true)).map((m) => (
         <button key={m.id} disabled={m.online && !onlineAvailable} className={`card mb-2 block w-full text-left disabled:opacity-40 ${mode === m.id ? '!border-world/60' : ''}`} onClick={() => setMode(m.id)}>
           <span className="block text-[15px]">{m.label}</span>
           <span className="text-xs text-mute">{m.online && !onlineAvailable ? 'Requiere configurar Supabase' : m.hint}</span>

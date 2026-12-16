@@ -5,6 +5,17 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.3',
+    notes: [
+      'Mesa (OOC) y Susurro consultan siempre al Director en solitario; en línea eliges entre chat de grupo y susurro privado.',
+      'Narrar y Marcar funcionan: lectura con estado Detener, marcadores persistentes y listado en Más > Marcadores.',
+      'Sala de espera antes de empezar una mesa online, con jugadores en vivo, ritmo y botón Iniciar partida.',
+      'Nuevo ritmo Híbrido: avanza con quien está conectado sin bloquear por los ausentes, con Resolver turno ahora.',
+      'Realtime más estable (una sola suscripción, reconexión con espera y recarga al volver a la app).',
+      'Avisos puntuales (p. ej. Ilustrar sin imágenes) como notificación descartable y cabecera compacta.',
+    ],
+  },
+  {
     version: '0.2.2',
     notes: [
       'Los modelos de Ajustes se aplican al instante a las campañas en curso.',

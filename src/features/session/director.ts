@@ -6,6 +6,7 @@ import { computeReputation, computeWorldClock, formatWorldClock, pendingHelpFor 
 import type { Message } from '@/core/schemas/state';
 import type { GeminiTurn } from '@/core/schemas/gemini';
 import { log } from '@/core/logger';
+import { presenceSummary, rhythmOf } from '@/core/hybrid';
 import { useSettings } from '@/store/settings';
 import type { SessionBackend, SessionSnapshot } from './backend';
 
@@ -22,7 +23,7 @@ export function turnEvents(turn: GeminiTurn): NonNullable<NonNullable<Message['m
 }
 
 /** Contexto de mundo para el prompt: reloj, reputación, hilos, grupos y secretos (solo los que este dispositivo puede ver). */
-export function worldExtras(snap: SessionSnapshot, viewerId?: string): WorldExtras {
+export function worldExtras(snap: SessionSnapshot, viewerId?: string, meId = ''): WorldExtras {
   const rep = Object.entries(computeReputation(snap.messages)).map(([f, r]) => `${f} ${r.value >= 0 ? '+' : ''}${r.value}`).join(', ');
   const secrets: Record<string, string> = {};
   for (const c of snap.characters) {
@@ -36,8 +37,20 @@ export function worldExtras(snap: SessionSnapshot, viewerId?: string): WorldExtr
     split: snap.config.split.length ? snap.config.split.map((g) => `${g.name}${g.location ? ` (${g.location})` : ''}: ${g.characterIds.map((id) => snap.characters.find((c) => c.id === id)?.name).filter(Boolean).join(', ')}`).join(' | ') : undefined,
     helps: snap.characters.filter((c) => pendingHelpFor(snap.messages, c.name)).map((c) => c.name).join(', ') || undefined,
     style: snap.config.narratorStyle || undefined,
+    presence: presenceLine(snap, meId),
     secrets,
   };
+}
+
+function presenceLine(snap: SessionSnapshot, meId: string): string | undefined {
+  if (!snap.room || rhythmOf(snap.config, snap.room.pace) !== 'hibrido') return undefined;
+  const { active, background } = presenceSummary(snap.players, snap.online, meId);
+  const label = (nick: string) => {
+    const p = snap.players.find((x) => x.nickname === nick);
+    const c = snap.characters.find((x) => x.ownerId === p?.id);
+    return c ? c.name : nick;
+  };
+  return `activos ahora: ${active.map(label).join(', ') || 'nadie'}${background.length ? `; acompañan en segundo plano (no los bloquees; narra sus apariciones con ligereza): ${background.map(label).join(', ')}` : ''}`;
 }
 
 export interface TurnInput {
@@ -61,7 +74,7 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
   const settings = useSettings.getState();
   const fast = settings.fastModel || config.fastModel;
   const mainModel = input.whisper ? fast : settings.narrationModel || config.narrationModel;
-  const sections = buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: config.recentTurns, viewerId }, config, snap.characters, snap.clocks, worldExtras(snap, viewerId));
+  const sections = buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: config.recentTurns, viewerId }, config, snap.characters, snap.clocks, worldExtras(snap, viewerId, narrator.id));
   const turn = await generateTurn(
     deps,
     {
@@ -76,7 +89,7 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
   const isPrivate = !!input.whisper;
   await backend.postMessage({
     campaignId: snap.campaignId,
-    channel: 'ic',
+    channel: isPrivate ? 'ooc' : 'ic', // la respuesta a un susurro se lee en la misma pestaña donde se hizo
     role: 'narrator',
     kind: 'msg',
     authorId: narrator.id,

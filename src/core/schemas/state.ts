@@ -105,6 +105,10 @@ export const CampaignConfig = z.object({
   narrationModel: z.string(),
   fastModel: z.string(),
   recentTurns: z.number().int().min(4).max(30).default(12),
+  /** Sala de espera: false hasta que el anfitrión inicia la partida (las campañas antiguas no lo traen = iniciadas). */
+  started: z.boolean().default(true),
+  /** Ritmo de la mesa online (el híbrido no cabe en rooms.pace, que solo admite directo/asincrono). */
+  rhythm: z.enum(['hibrido', 'directo', 'esperar']).optional(),
   /** Estilo del narrador (biblioteca editable). */
   narratorStyle: z.string().default(''),
   /** Reloj del mundo inicial. */

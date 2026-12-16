@@ -18,4 +18,6 @@ export interface ActionCtx {
   patchConfig: (p: Partial<SessionSnapshot['config']>) => void;
   onRoll: (plan: { label: string; modifier: number; reason: string; trait: string }) => Promise<RollOutcome | null>;
   close: () => void;
+  /** Salta a un mensaje de la partida (marcadores). */
+  goTo?: (messageId: string) => void;
 }

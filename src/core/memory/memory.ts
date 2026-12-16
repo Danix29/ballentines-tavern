@@ -71,6 +71,8 @@ export interface WorldExtras {
   split?: string;
   helps?: string;
   style?: string;
+  /** Ritmo híbrido: quiénes actúan en esta ronda y quiénes acompañan en segundo plano. */
+  presence?: string;
   /** Secretos por id de personaje que el Director puede conocer en este turno. */
   secrets?: Record<string, string>;
 }
@@ -109,6 +111,7 @@ export function buildSections(
     world?.split && `Grupo dividido (narra cada escena por separado, indicando el grupo): ${world.split}`,
     world?.helps && `Ayudas de compañeros sin gastar: ${world.helps}`,
     world?.style && `Estilo del narrador: ${world.style}`,
+    world?.presence && `Presencia en la mesa: ${world.presence}`,
   ].filter(Boolean).join('\n');
   const tokensEstimate = estimateTokens([summaryText, recentText, lore, state, worldText].join('\n'));
   return { summaries: summaryText, recent: recentText, lore, state, world: worldText, tokensEstimate };
