@@ -79,7 +79,6 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   useAutoDirector(me);
   const swipe = useSwipe((dir) => setPanel(dir === 'left' ? 'Ficha' : 'Relojes'));
 
-  useEffect(() => () => stopSpeaking(), []);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -130,7 +129,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     if (prev !== null && roundNo && roundNo > prev) void notifyTurn(snap?.config.title ?? 'Ballentine\'s Tavern', `Ronda ${roundNo}: ya puedes actuar`);
   }, [roundNo]); // eslint-disable-line react-hooks/exhaustive-deps
   // Al salir de la sesión se cancelan las esperas de 30 s y los reintentos en curso.
-  useEffect(() => () => cancelTurn(), []);
+  useEffect(() => () => { cancelTurn(); stopSpeaking(); }, []);
 
   const messages = useMemo(() => snap?.messages ?? [], [snap?.messages]);
   const pendingRoll = useMemo(() => {
@@ -279,6 +278,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const markedIds = new Set(profile.moments.filter((x) => x.campaignId === snap.campaignId && x.messageId).map((x) => x.messageId as string));
   const goTo = (id: string) => {
     setActions(false);
+    setSceneTab('todos');
     setTab('ic');
     setTimeout(() => document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
   };
@@ -327,7 +327,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
           </header>
         )}
         {!immersive && room && <div className="relative z-10 border-b border-line px-4 py-1.5 text-[11px] uppercase tracking-[0.14em] text-mute">Sala <span className="text-fg">{room.code}</span> · {room.pace === 'directo' ? 'En directo' : 'Asíncrono'} · {snap.players.length} jugadores</div>}
-        {!immersive && room && !spectator && rhythm !== 'esperar' && <RhythmBar snap={snap} backend={backend} onError={(m) => toast(m)} />}
+        {!immersive && room && !spectator && <RhythmBar snap={snap} backend={backend} onError={(m) => toast(m)} />}
         {!immersive && room?.pace === 'asincrono' && !spectator && <RoundBar room={room} players={snap.players} actions={snap.actions} meId={backend.myId} onAdvance={(f) => void backend.advanceRound(f)} />}
 
         {!immersive && (
@@ -388,7 +388,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
                 {tab === 'ic' ? (
                   <Composer reversed={left} prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(null); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} />
                 ) : (
-                  <Composer reversed={left} prefill={oocPrefill} focusSignal={focusSignal} placeholder={remote && !whisperPrivate ? 'Escribe al grupo…' : 'Susurra al Director…'} disabled={busy} onSend={(t) => void sendOOC(t)} />
+                  <Composer reversed={left} prefill={oocPrefill} focusSignal={focusSignal} placeholder={remote && !whisperPrivate ? 'Escribe al grupo…' : 'Susurra al Director…'} disabled={false} onSend={(t) => { setOocPrefill(null); void sendOOC(t); }} />
                 )}
               </>
             )}

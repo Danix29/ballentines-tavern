@@ -5,6 +5,16 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.0',
+    notes: [
+      'Nuevo icono: d20 con la llama de la chimenea sobre negro (adaptativo, monocromo y web).',
+      'Narrar usa voz nativa de Android (requiere el APK nuevo; con el APK anterior sigue la voz del WebView).',
+      'Los avisos se ven en toda la app; el anfitrión puede volver a Híbrido o Directo desde Esperar a todos.',
+      'Los susurros al Director ya no esperan a un turno público en curso.',
+      'Reconexión más fiable: recupera la presencia al volver a la app y no pierde mensajes pendientes.',
+    ],
+  },
+  {
     version: '0.2.3',
     notes: [
       'Mesa (OOC) y Susurro consultan siempre al Director en solitario; en línea eliges entre chat de grupo y susurro privado.',

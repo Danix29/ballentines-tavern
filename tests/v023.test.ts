@@ -186,6 +186,6 @@ describe('Aviso de imágenes desactivadas y versión', () => {
     expect(useToast.getState().message).toBeNull();
   });
   it('changelog 0.2.3 presente', () => {
-    expect(CHANGELOG[0]?.version).toBe('0.2.3');
+    expect(CHANGELOG.some((c) => c.version === '0.2.3')).toBe(true);
   });
 });

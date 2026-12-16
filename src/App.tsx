@@ -51,7 +51,7 @@ function Fallback() {
 }
 
 export default function App() {
-  return <Suspense fallback={<Fallback />}><AppInner /></Suspense>;
+  return <><Toast /><Suspense fallback={<Fallback />}><AppInner /></Suspense></>;
 }
 
 function AppInner() {
@@ -168,7 +168,6 @@ function AppInner() {
       };
       return (
         <Shell tab={tab} onTab={setTab} onAccount={() => setView({ name: 'account' })}>
-          <Toast />
           {err && <p className="mb-3 rounded-2xl border border-danger/40 p-3 text-center text-xs text-danger" onClick={() => setErr('')}>{err}</p>}
           <ErrorBoundary key={tab} label={`pestaña ${tab}`} compact>
           {tab === 'Jugar' && (
