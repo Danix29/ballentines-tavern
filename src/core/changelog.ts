@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.8.0',
+    notes: [
+      'Modo Proyectar: juega en grupo en una tele, portátil o proyector.',
+      'Decidid juntos en la pantalla grande o cada uno desde su móvil, escaneando un QR.',
+      'Los enlaces de sala abren directamente la unión a la mesa.',
+    ],
+  },
+  {
     version: '0.7.0',
     notes: [
       'Seis mundos nuevos con ganchos de inicio y su propio ambiente.',

@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from 'react';
+import { friendlyMessage } from '@/core/gemini/errors';
+import { supabaseConfigured } from '@/services/supabase/client';
+import { ensureSession } from '@/services/supabase/auth';
+import { keepScreenOn } from '@/services/wakeLock';
+import { RemoteBackend, joinRoom } from '@/features/session/remoteBackend';
+import { useSettings } from '@/store/settings';
+import { Screen } from '@/ui/kit';
+import { joinProjection, type ProjectedState } from './channel';
+
+const SENT = 'Decisión enviada — mirando a la pantalla grande';
+
+/** Mando ligero: resumen de la escena y decidir. Sin audio ni narración en el móvil. */
+export default function ControllerView({ code, onExit }: { code: string; onExit: () => void }) {
+  const nickname = useSettings((s) => s.nickname) || 'Jugador';
+  const [state, setState] = useState<ProjectedState>();
+  const [silent, setSilent] = useState(false);
+  const [sent, setSent] = useState<{ sceneId: string; index: number }>();
+  const [text, setText] = useState('');
+  const [who, setWho] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const channel = useRef<ReturnType<typeof joinProjection> | null>(null);
+  const player = useRef<RemoteBackend | null>(null);
+
+  useEffect(() => {
+    if (!supabaseConfigured) {
+      setMsg('Este dispositivo no tiene configurado el multijugador.');
+      return;
+    }
+    const release = keepScreenOn();
+    channel.current = joinProjection(code, crypto.randomUUID(), setState);
+    const t = setTimeout(() => setSilent(true), 6000);
+    return () => {
+      clearTimeout(t);
+      release();
+      channel.current?.close();
+    };
+  }, [code]);
+
+  const send = async (value: string) => {
+    if (!value.trim() || !state) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      if (!player.current) {
+        const me = await ensureSession(nickname);
+        const room = await joinRoom(code, nickname, false);
+        player.current = new RemoteBackend(room.id, me.id, nickname);
+      }
+      await player.current.submitAction(value.trim(), who || state.characters[0] || nickname);
+      setSent({ sceneId: state.sceneId, index: -1 });
+      setText('');
+    } catch (e) {
+      setMsg(friendlyMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const vote = (index: number) => {
+    channel.current?.vote(index, state!.sceneId);
+    setSent({ sceneId: state!.sceneId, index });
+  };
+
+  const done = !!state && sent?.sceneId === state.sceneId;
+  return (
+    <Screen title={`Mando · ${code}`} onBack={onExit}>
+      {!state && <p className="narr narr-i text-center text-mute">{silent ? 'No hay ninguna pantalla proyectando con ese código. Comprueba que la mesa sigue abierta.' : 'Buscando la pantalla grande…'}</p>}
+      {state && (
+        <>
+          <p className="display text-2xl">{state.title}</p>
+          <p className="narr mb-4 line-clamp-5 !text-base text-mute">{state.excerpt}</p>
+          {done && <p className="mb-3 text-center text-world">{SENT}</p>}
+          {state.kind === 'historia' ? (
+            state.options.map((o, i) => <button key={o} className={`card mb-3 flex min-h-[64px] w-full items-center gap-3 text-left text-lg ${done && sent?.index === i ? '!border-world' : ''}`} onClick={() => vote(i)}><span className="display text-3xl text-world">{i + 1}</span>{o}</button>)
+          ) : (
+            !done && (
+              <>
+                {state.characters.length > 1 && (
+                  <div className="mb-3 flex flex-wrap gap-2">{state.characters.map((c) => <button key={c} className={`chip ${(who || state.characters[0]) === c ? 'chip-on' : ''}`} onClick={() => setWho(c)}>{c}</button>)}</div>
+                )}
+                <div className="mb-3 flex flex-wrap gap-2">{state.options.map((o) => <button key={o} className="chip !text-sm" disabled={busy} onClick={() => void send(o)}>{o}</button>)}</div>
+                <textarea className="input mb-2 min-h-24" value={text} onChange={(e) => setText(e.target.value)} placeholder="¿Qué haces?" aria-label="Tu acción" />
+                <button className="btn-primary w-full py-4" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'Enviando…' : 'Enviar decisión'}</button>
+              </>
+            )
+          )}
+        </>
+      )}
+      {msg && <p className="mt-3 text-sm text-danger">{msg}</p>}
+    </Screen>
+  );
+}

@@ -20,4 +20,6 @@ export interface ActionCtx {
   close: () => void;
   /** Salta a un mensaje de la partida (marcadores). */
   goTo?: (messageId: string) => void;
+  /** Abre la vista de proyección en pantalla grande. */
+  project?: () => void;
 }
