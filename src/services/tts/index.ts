@@ -40,7 +40,7 @@ export async function speakMessage(id: string, text: string, onProblem: (msg: st
       return done() as void;
     } catch (e) {
       if (isStale()) return;
-      log.info('tts', `Capa ${provider.id} no disponible, se usa la voz del dispositivo`, (e as Error).message);
+      log.warn('tts', `Capa ${provider.id} no disponible, se usa la voz del dispositivo`, (e as Error).message);
     }
   }
   if (isStale()) return;

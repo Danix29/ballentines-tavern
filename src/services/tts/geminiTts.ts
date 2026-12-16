@@ -1,4 +1,4 @@
-import { TTS_MODEL, isModelCoolingDown, markModelCooldown } from '@/core/models';
+import { TTS_MODELS, isModelCoolingDown, markModelCooldown } from '@/core/models';
 import { log } from '@/core/logger';
 import { keyRing } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
@@ -6,42 +6,73 @@ import { cacheKey, getCached, putCached } from './cache';
 import { toAudioBlob } from './wav';
 import type { TtsContext, TtsProvider, TtsRequest } from './types';
 
-const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent`;
+const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 const TIMEOUT_MS = 30_000;
+const MAX_DETAIL = 160;
 
-export const directive = (style?: string): string =>
-  `Lee en castellano de España como narrador de una partida de rol: dicción clara, pausas naturales${style ? ` y un tono acorde a esta ambientación: ${style}` : ''}. Di solo el texto siguiente.\n\n`;
+/** Gemini 3.8 TTS lee `text` al pie de la letra: la interpretación va aparte, en `speechMetadata.style`. */
+export const styleFor = (style?: string): string =>
+  `narrador de rol en castellano de España, dicción clara y pausas naturales${style ? `; ambientación: ${style}` : ''}`;
 
-interface AudioPayload { candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[] }
+interface AudioPayload { candidates?: { finishReason?: string; content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[] }
 
-/** Síntesis con rotación de claves BYOK. La clave viaja en cabecera, nunca en la URL ni en los registros. */
-export async function synthesize(req: TtsRequest, voiceName: string, signal: AbortSignal): Promise<Blob> {
-  if (isModelCoolingDown(TTS_MODEL)) throw new Error('El modelo de voz está en pausa');
-  let lastError = new Error('No hay ninguna clave disponible para la voz');
-  for (const k of keyRing.available('text')) {
-    const res = await fetch(ENDPOINT, {
-      method: 'POST',
-      signal,
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': k.key },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: directive(req.style) + req.text }] }],
-        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } },
-      }),
-    });
-    if (res.ok) {
-      const part = ((await res.json()) as AudioPayload).candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-      if (!part?.inlineData?.data) throw new Error('Gemini no devolvió audio');
-      return toAudioBlob(part.inlineData.data, part.inlineData.mimeType ?? 'audio/L16;rate=24000');
-    }
-    lastError = new Error(`Voz de Gemini no disponible (${res.status})`);
-    if (res.status === 429) keyRing.markExhausted(k.id);
-    else if (res.status === 401 || res.status === 403) keyRing.markInvalid(k.id);
-    else {
-      if (res.status === 503) markModelCooldown(TTS_MODEL);
-      break;
-    }
+/** Detalle del error para el diagnóstico, sin claves ni URLs (acepta cuerpos que no sean JSON). */
+async function errorDetail(res: Response, key: string): Promise<string> {
+  let detail = '';
+  try {
+    const body = await res.text();
+    detail = body;
+    detail = (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? body;
+  } catch {
+    /* cuerpo ilegible o no JSON: se usa lo leído */
   }
-  throw lastError;
+  const clean = detail.split(key).join('[clave]').replace(/https?:\/\/\S+/g, '[url]').replace(/AIza[\w-]+/g, '[clave]').replace(/\s+/g, ' ').trim();
+  return clean.slice(0, MAX_DETAIL) || 'sin detalle';
+}
+
+/** Síntesis en cascada de modelos con rotación de claves BYOK. La clave viaja en cabecera, nunca en la URL ni en los registros. */
+export async function synthesize(req: TtsRequest, voiceName: string, signal: AbortSignal): Promise<Blob> {
+  const keys = keyRing.available('text');
+  const invalid = new Set<string>();
+  const limited = new Set<string>();
+  let succeededWith = '';
+  let lastError = new Error(keys.length ? 'Los modelos de voz están en pausa' : 'No hay ninguna clave disponible para la voz');
+  try {
+    for (const model of TTS_MODELS) {
+      if (isModelCoolingDown(model)) continue;
+      for (const k of keys.filter((x) => !invalid.has(x.id))) {
+        const res = await fetch(endpoint(model), {
+          method: 'POST',
+          signal,
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': k.key },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: req.text, speechMetadata: { style: styleFor(req.style) } }] }],
+            generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } },
+          }),
+        });
+        if (res.ok) {
+          const candidate = ((await res.json()) as AudioPayload).candidates?.[0];
+          const part = candidate?.content?.parts?.find((p) => p.inlineData?.data);
+          if (!part?.inlineData?.data) throw new Error(`[${model}] Sin audio (${candidate?.finishReason ?? 'sin motivo'})`);
+          succeededWith = k.id;
+          return toAudioBlob(part.inlineData.data, part.inlineData.mimeType ?? 'audio/wav');
+        }
+        lastError = new Error(`[${model}] ${res.status}: ${await errorDetail(res, k.key)}`);
+        if (res.status === 429) limited.add(k.id);
+        else if (res.status === 401 || res.status === 403) {
+          invalid.add(k.id);
+          keyRing.markInvalid(k.id);
+        } else if (res.status === 404 || res.status === 410 || res.status === 503) {
+          markModelCooldown(model);
+          break; // siguiente modelo
+        } else throw lastError;
+      }
+    }
+    throw lastError;
+  } finally {
+    // La cuota es por modelo: solo se pausa una clave que no haya servido en ninguno.
+    limited.forEach((id) => id !== succeededWith && keyRing.markExhausted(id));
+  }
 }
 
 let controller: AbortController | null = null;
@@ -85,6 +116,7 @@ export const geminiProvider: TtsProvider = {
         blob = await synthesize(req, voice, own.signal);
       } finally {
         clearTimeout(timeout);
+        if (controller === own) controller = null;
       }
       await putCached(key, blob).catch((e: Error) => log.warn('tts', 'No se pudo guardar el audio en caché', e.message));
       if (ctx.isStale()) return;
