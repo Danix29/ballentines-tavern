@@ -11,6 +11,8 @@ import { RiddlesTab } from '@/features/home/RiddlesTab';
 import { ChroniclesTab } from '@/features/home/ChroniclesTab';
 import { AccountScreen } from '@/features/home/AccountScreen';
 import { NicknameGate } from '@/features/home/NicknameGate';
+import { WorldCreator } from '@/features/creator/WorldCreator';
+import { Toast } from '@/ui/Toast';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { SessionScreen } from '@/features/session/SessionScreen';
 import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
@@ -33,6 +35,7 @@ type View =
   | { name: 'home' }
   | { name: 'settings' }
   | { name: 'account' }
+  | { name: 'newWorld' }
   | { name: 'dice' }
   | { name: 'newCampaign' }
   | { name: 'newChar'; cfg: CampaignConfig; mode: PlayMode; chars: Character[] }
@@ -51,12 +54,13 @@ export default function App() {
   const nick = s.nickname || 'Viajero';
 
   useEffect(() => {
-    applyTheme(s.theme, s.customAccent, s.highContrast);
+    applyTheme(s.theme, s.customAccent, s.highContrast, { contrast: s.customContrast, border: s.customBorder });
     const r = document.documentElement;
     r.style.setProperty('--narr-size', `${s.fontSize}px`);
     r.style.setProperty('--narr-lh', String(s.lineHeight));
+    r.style.setProperty('--col-w', `${s.columnWidth}px`);
     r.dataset.dyslexia = s.dyslexiaFont ? '1' : '0';
-  }, [s.theme, s.customAccent, s.highContrast, s.fontSize, s.lineHeight, s.dyslexiaFont]);
+  }, [s.theme, s.customAccent, s.highContrast, s.fontSize, s.lineHeight, s.dyslexiaFont, s.columnWidth, s.customContrast, s.customBorder]);
 
   // Pantalla encendida: Wake Lock con re-adquisición al volver a primer plano (el SO lo libera al ocultar la app).
   useEffect(() => {
@@ -123,6 +127,8 @@ export default function App() {
   switch (view.name) {
     case 'settings':
       return <SettingsScreen onBack={() => setView(back === 'session' ? { name: 'session' } : back === 'account' ? { name: 'account' } : { name: 'home' })} />;
+    case 'newWorld':
+      return <WorldCreator onCancel={() => setView({ name: 'home' })} onDone={() => { setTab('Mundos'); setView({ name: 'home' }); }} />;
     case 'account':
       return <AccountScreen onBack={() => setView({ name: 'home' })} onConfig={() => { setBack('account'); setView({ name: 'settings' }); }} />;
     case 'dice':
@@ -151,6 +157,7 @@ export default function App() {
       };
       return (
         <Shell tab={tab} onTab={setTab} onAccount={() => setView({ name: 'account' })}>
+          <Toast />
           {err && <p className="mb-3 rounded-2xl border border-danger/40 p-3 text-center text-xs text-danger" onClick={() => setErr('')}>{err}</p>}
           <ErrorBoundary key={tab} label={`pestaña ${tab}`} compact>
           {tab === 'Jugar' && (
@@ -159,7 +166,7 @@ export default function App() {
               onOpenLocal={(id) => void guard(async () => { await openLocalCampaign(id); await db.campaigns.update(id, { updatedAt: Date.now() }); setView({ name: 'session' }); })}
             />
           )}
-          {tab === 'Mundos' && <WorldsTab onStart={(p) => startNew({ prefill: p })} onCreate={() => startNew()} />}
+          {tab === 'Mundos' && <WorldsTab onStart={(p) => startNew({ prefill: p })} onCreate={() => setView({ name: 'newWorld' })} />}
           {tab === 'Dados' && <DiceTab onLauncher={() => setView({ name: 'dice' })} />}
           {tab === 'Mesas' && (
             <TablesTab

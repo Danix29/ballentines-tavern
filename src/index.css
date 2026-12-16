@@ -13,7 +13,8 @@
   --c-fg: 240 240 240; --c-mute: 150 150 158; --c-accent: 230 230 235; --c-accent-fg: 0 0 0;
   --c-danger: 255 90 90; --c-good: 90 220 140;
 }
-html[data-dyslexia='1'] { --font-narr: 'Comic Sans MS', 'Trebuchet MS', sans-serif; --font-ui: 'Comic Sans MS', 'Trebuchet MS', sans-serif; }
+html[data-dyslexia='1'] { --font-narr: 'OpenDyslexic', 'Comic Sans MS', sans-serif; --font-ui: 'OpenDyslexic', 'Comic Sans MS', sans-serif; }
+html[data-dyslexia='1'] .narr { letter-spacing: 0.02em; }
 html, body, #root { height: 100%; }
 body {
   margin: 0; background: rgb(var(--c-bg)); color: rgb(var(--c-fg)); font-family: var(--font-ui);

@@ -53,6 +53,8 @@ export const Character = z.object({
   stress: Meter.default(0),
   determination: z.number().int().min(0).max(5).default(2),
   scars: z.array(z.string()).default([]),
+  /** Campos de la ficha ocultos al resto de la mesa (viajan en character_secrets, no en la fila pública). */
+  privacy: z.object({ backstory: z.boolean().default(false), dilemmas: z.boolean().default(false), bonds: z.boolean().default(false), compass: z.boolean().default(false) }).default({ backstory: false, dilemmas: false, bonds: false, compass: false }),
   milestones: z.array(z.string()).default([]),
   titles: z.array(z.string()).default([]),
   secret: z.string().default(''),
@@ -103,11 +105,41 @@ export const CampaignConfig = z.object({
   narrationModel: z.string(),
   fastModel: z.string(),
   recentTurns: z.number().int().min(4).max(30).default(12),
+  /** Estilo del narrador (biblioteca editable). */
+  narratorStyle: z.string().default(''),
+  /** Reloj del mundo inicial. */
+  worldStart: z.object({ day: z.number().int().default(1), hour: z.number().default(18), weather: z.string().default('despejado') }).default({ day: 1, hour: 18, weather: 'despejado' }),
+  /** Dividir al grupo: grupos con sus personajes. */
+  split: z.array(z.object({ id: z.string(), name: z.string(), location: z.string().default(''), characterIds: z.array(z.string()) })).default([]),
   chapter: z.number().int().min(1).default(1),
 });
 export type CampaignConfig = z.infer<typeof CampaignConfig>;
 
 export const Visibility = z.enum(['public', 'private']);
+
+/** Datos extra de un mensaje (viajan en campaign_messages.meta, así que se sincronizan sin cambiar el esquema SQL). */
+export const MessageMeta = z.object({
+  rollRequest: z.any().optional(),
+  suggestedActions: z.array(z.string()).optional(),
+  rollId: z.string().optional(),
+  /** Efectos de estado de un turno del Director: sirven para derivar reputación, reloj del mundo y línea evolutiva. */
+  events: z
+    .object({
+      reputation: z.array(z.object({ faction: z.string(), delta: z.number(), rumor: z.string().optional() })).optional(),
+      worldTime: z.object({ hours: z.number(), weather: z.string().optional() }).optional(),
+      scars: z.array(z.object({ character: z.string(), text: z.string() })).optional(),
+      milestones: z.array(z.object({ character: z.string(), text: z.string() })).optional(),
+      titles: z.array(z.object({ character: z.string(), title: z.string() })).optional(),
+    })
+    .optional(),
+  /** Sub-escena paralela ("Dividir al grupo"). */
+  scene: z.string().optional(),
+  help: z.object({ to: z.string(), from: z.string() }).optional(),
+  flashback: z.boolean().optional(),
+  poll: z.object({ id: z.string(), question: z.string(), options: z.array(z.string()) }).optional(),
+  vote: z.object({ pollId: z.string(), option: z.number() }).optional(),
+});
+export type MessageMeta = z.infer<typeof MessageMeta>;
 export const MessageKind = z.enum(['msg', 'summary', 'system', 'roll']);
 export const Message = z.object({
   id: z.string(),
@@ -121,7 +153,7 @@ export const Message = z.object({
   visibility: Visibility.default('public'),
   recipientId: z.string().nullable().default(null),
   chapter: z.number().int().default(1),
-  meta: z.object({ rollRequest: z.any().optional(), suggestedActions: z.array(z.string()).optional(), rollId: z.string().optional() }).nullable().default(null),
+  meta: MessageMeta.nullable().default(null),
   createdAt: z.number(),
 });
 export type Message = z.infer<typeof Message>;

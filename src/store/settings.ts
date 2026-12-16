@@ -24,7 +24,19 @@ export interface Settings {
   otaAuto: boolean;
   diagnostics: boolean;
   readMode: 'novela' | 'tarjetas';
+  notifications: boolean;
+  columnWidth: number;
+  hand: 'derecha' | 'izquierda';
+  customContrast: number;
+  customBorder: 'fino' | 'ninguno' | 'marcado';
+  narratorStyles: { id: string; name: string; prompt: string }[];
 }
+
+export const DEFAULT_STYLES = [
+  { id: 'clasico', name: 'Clásico', prompt: 'Prosa literaria cuidada, descripciones sensoriales y ritmo pausado.' },
+  { id: 'noir', name: 'Noir', prompt: 'Frases cortas, cinismo, sombras y diálogos afilados.' },
+  { id: 'epico', name: 'Épico', prompt: 'Tono solemne y grandioso, con peso en cada decisión.' },
+];
 
 export const DEFAULT_SETTINGS: Settings = {
   nickname: '',
@@ -47,6 +59,12 @@ export const DEFAULT_SETTINGS: Settings = {
   otaAuto: true,
   diagnostics: false,
   readMode: 'novela',
+  notifications: false,
+  columnWidth: 640,
+  hand: 'derecha',
+  customContrast: 1,
+  customBorder: 'fino',
+  narratorStyles: DEFAULT_STYLES,
 };
 
 const KEY = 'bt.settings';

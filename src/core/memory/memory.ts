@@ -63,7 +63,20 @@ export function pendingForSummary(messages: readonly Message[], recentTurns: num
   return older.length >= SUMMARY_BATCH ? older : [];
 }
 
+/** Estado del mundo para el prompt (derivado de mensajes y ajustes). */
+export interface WorldExtras {
+  clock?: string;
+  reputation?: string;
+  threads?: string[];
+  split?: string;
+  helps?: string;
+  style?: string;
+  /** Secretos por id de personaje que el Director puede conocer en este turno. */
+  secrets?: Record<string, string>;
+}
+
 export interface PromptSections {
+  world: string;
   summaries: string;
   recent: string;
   lore: string;
@@ -76,6 +89,7 @@ export function buildSections(
   _config: CampaignConfig,
   characters: readonly Character[],
   clocks: readonly Clock[],
+  world?: WorldExtras,
 ): PromptSections {
   const { summaries, recent } = splitMemory(input);
   const recentText = recent.map(formatMessage).join('\n');
@@ -84,10 +98,18 @@ export function buildSections(
   const state = [
     ...characters.map(
       (c) =>
-        `PJ ${c.name} (${c.concept}) | ${Object.entries(c.traits).map(([k, v]) => `${k}${(v ?? 0) >= 0 ? '+' : ''}${v}`).join(' ')} | estrés ${c.stress}/10 | virtudes: ${c.quirks.filter((q) => q.kind === 'virtud').map((q) => q.name).join(', ') || '-'} | defectos: ${c.quirks.filter((q) => q.kind === 'defecto').map((q) => q.name).join(', ') || '-'} | vínculos: ${c.bonds.map((b) => `${b.name}(conf${b.trust}/afe${b.affection}/tem${b.fear})`).join(', ') || '-'}`,
+        `PJ ${c.name} (${c.concept}) | ${Object.entries(c.traits).map(([k, v]) => `${k}${(v ?? 0) >= 0 ? '+' : ''}${v}`).join(' ')} | estrés ${c.stress}/10 | virtudes: ${c.quirks.filter((q) => q.kind === 'virtud').map((q) => q.name).join(', ') || '-'} | defectos: ${c.quirks.filter((q) => q.kind === 'defecto').map((q) => q.name).join(', ') || '-'} | vínculos: ${c.bonds.map((b) => `${b.name}(conf${b.trust}/afe${b.affection}/tem${b.fear})`).join(', ') || '-'} | cicatrices: ${c.scars.join('; ') || '-'} | hitos: ${c.milestones.join('; ') || '-'}${c.titles.length ? ` | títulos: ${c.titles.join(', ')}` : ''}${world?.secrets?.[c.id] ? ` | SECRETO (solo para el Director, no lo reveles a otros jugadores): ${world.secrets[c.id]}` : ''}`,
     ),
     ...clocks.map((c) => `Reloj "${c.name}" [${c.kind}] ${c.filled}/${c.segments}`),
   ].join('\n');
-  const tokensEstimate = estimateTokens([summaryText, recentText, lore, state].join('\n'));
-  return { summaries: summaryText, recent: recentText, lore, state, tokensEstimate };
+  const worldText = [
+    world?.clock && `Momento del mundo: ${world.clock}`,
+    world?.reputation && `Reputación por facción: ${world.reputation}`,
+    world?.threads?.length ? `Hilos sueltos y promesas pendientes (rescátalos cuando encaje):\n${world.threads.map((t) => `- ${t}`).join('\n')}` : '',
+    world?.split && `Grupo dividido (narra cada escena por separado, indicando el grupo): ${world.split}`,
+    world?.helps && `Ayudas de compañeros sin gastar: ${world.helps}`,
+    world?.style && `Estilo del narrador: ${world.style}`,
+  ].filter(Boolean).join('\n');
+  const tokensEstimate = estimateTokens([summaryText, recentText, lore, state, worldText].join('\n'));
+  return { summaries: summaryText, recent: recentText, lore, state, world: worldText, tokensEstimate };
 }

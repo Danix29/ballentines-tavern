@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ChangeEvent, SessionBackend, SessionSnapshot } from '@/features/session/backend';
 import { log } from '@/core/logger';
+import { mergeHidden } from '@/features/session/remoteMap';
 
 const upsert = <T extends { id: string }>(arr: T[], row: T): T[] => {
   const i = arr.findIndex((x) => x.id === row.id);
@@ -63,8 +64,13 @@ export const useSession = create<SessionState>((set, get) => ({
           break;
         case 'clocks': snap.clocks = upsert(snap.clocks, e.row); break;
         case 'entities': snap.entities = upsert(snap.entities, e.row); break;
-        case 'characters': snap.characters = upsert(snap.characters, { ...e.row, secret: e.row.secret || snap.characters.find((c) => c.id === e.row.id)?.secret || '' }); break;
+        case 'characters': {
+          const prev = snap.characters.find((c) => c.id === e.row.id);
+          snap.characters = upsert(snap.characters, { ...mergeHidden(e.row, prev?.ownerId === s.backend?.myId || s.backend?.kind === 'local' ? prev : undefined), secret: e.row.secret || prev?.secret || '' });
+          break;
+        }
         case 'config': snap.config = e.row; break;
+        case 'drop': snap.messages = snap.messages.filter((m) => m.id !== e.id); break;
         case 'resync': return { snap: e.row };
         case 'rolls': snap.rolls = upsert(snap.rolls, e.row); break;
         case 'room': snap.room = e.row; if (e.row.config) snap.config = e.row.config; if (snap.room.roundNo !== s.snap.room?.roundNo) snap.actions = []; break;

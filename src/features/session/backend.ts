@@ -55,6 +55,7 @@ export type ChangeEvent =
   | { table: 'players'; row: PlayerInfo; deleted?: boolean }
   | { table: 'actions'; row: RoundAction }
   | { table: 'config'; row: CampaignConfig }
+  | { table: 'drop'; id: string }
   | { table: 'resync'; row: SessionSnapshot };
 
 export type NewMessage = Omit<Message, 'id' | 'createdAt' | 'meta'> & { meta?: Message['meta'] };

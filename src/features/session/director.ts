@@ -1,12 +1,47 @@
 import { applyTurn, describeChanges } from '@/core/applyTurn';
 import { generateSummary, generateTurn, type DirectorDeps } from '@/core/gemini/director';
 import { buildSummaryPrompt, buildSystemPrompt, buildTurnPrompt } from '@/core/gemini/prompts';
-import { buildSections, formatMessage, pendingForSummary } from '@/core/memory/memory';
+import { buildSections, formatMessage, pendingForSummary, type WorldExtras } from '@/core/memory/memory';
+import { computeReputation, computeWorldClock, formatWorldClock, pendingHelpFor } from '@/core/derive';
+import type { Message } from '@/core/schemas/state';
 import type { GeminiTurn } from '@/core/schemas/gemini';
 import { log } from '@/core/logger';
 import type { SessionBackend, SessionSnapshot } from './backend';
 
+/** Efectos de estado del turno que se guardan en el mensaje (derivan reputación, reloj y línea evolutiva). */
+export function turnEvents(turn: GeminiTurn): NonNullable<NonNullable<Message['meta']>['events']> | undefined {
+  const ev = {
+    reputation: turn.reputation.length ? turn.reputation : undefined,
+    worldTime: turn.worldTime ? { hours: turn.worldTime.hours, weather: turn.worldTime.weather } : undefined,
+    scars: turn.scars.length ? turn.scars : undefined,
+    milestones: turn.milestones.length ? turn.milestones : undefined,
+    titles: turn.titles.length ? turn.titles : undefined,
+  };
+  return Object.values(ev).some(Boolean) ? ev : undefined;
+}
+
+/** Contexto de mundo para el prompt: reloj, reputación, hilos, grupos y secretos (solo los que este dispositivo puede ver). */
+export function worldExtras(snap: SessionSnapshot, viewerId?: string): WorldExtras {
+  const rep = Object.entries(computeReputation(snap.messages)).map(([f, r]) => `${f} ${r.value >= 0 ? '+' : ''}${r.value}`).join(', ');
+  const secrets: Record<string, string> = {};
+  for (const c of snap.characters) {
+    // Solo partidas en solitario o susurros del propio dueño: nunca se filtra el secreto a la mesa.
+    if (c.secret && (snap.mode === 'solo' || (viewerId && c.ownerId === viewerId))) secrets[c.id] = c.secret;
+  }
+  return {
+    clock: formatWorldClock(computeWorldClock(snap.messages, snap.config.worldStart)),
+    reputation: rep || undefined,
+    threads: snap.entities.filter((e) => e.kind === 'hilo' && e.active).map((e) => `${e.name}: ${e.summary}`),
+    split: snap.config.split.length ? snap.config.split.map((g) => `${g.name}${g.location ? ` (${g.location})` : ''}: ${g.characterIds.map((id) => snap.characters.find((c) => c.id === id)?.name).filter(Boolean).join(', ')}`).join(' | ') : undefined,
+    helps: snap.characters.filter((c) => pendingHelpFor(snap.messages, c.name)).map((c) => c.name).join(', ') || undefined,
+    style: snap.config.narratorStyle || undefined,
+    secrets,
+  };
+}
+
 export interface TurnInput {
+  /** Sub-escena (dividir al grupo) a la que pertenece este turno. */
+  scene?: string;
   actions: { name: string; text: string }[];
   rollReport?: string;
   ooc?: string[];
@@ -21,7 +56,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnapshot, deps: DirectorDeps, input: TurnInput, narrator: { id: string; name: string }): Promise<GeminiTurn> {
   const { config } = snap;
   const viewerId = input.whisper?.id;
-  const sections = buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: config.recentTurns, viewerId }, config, snap.characters, snap.clocks);
+  const sections = buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: config.recentTurns, viewerId }, config, snap.characters, snap.clocks, worldExtras(snap, viewerId));
   const turn = await generateTurn(
     deps,
     {
@@ -45,7 +80,7 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
     visibility: isPrivate ? 'private' : 'public',
     recipientId: isPrivate ? (input.whisper?.id ?? null) : null,
     chapter: config.chapter,
-    meta: { rollRequest: turn.rollRequest ?? undefined, suggestedActions: turn.suggestedActions },
+    meta: { rollRequest: turn.rollRequest ?? undefined, suggestedActions: turn.suggestedActions, events: isPrivate ? undefined : turnEvents(turn), scene: input.scene },
   });
 
   // Los susurros no mutan el estado compartido (evita filtrar secretos a la mesa).

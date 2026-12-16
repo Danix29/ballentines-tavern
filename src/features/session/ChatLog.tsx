@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Message } from '@/core/schemas/state';
 import { flag } from '@/core/flags';
 import { Divider, IconBookmark, IconD20, IconSpeaker } from '@/ui/icons';
+import type { PollView } from '@/core/derive';
 
 export type ReadMode = 'novela' | 'tarjetas';
 
@@ -37,9 +38,27 @@ function RollChip({ m }: { m: Message }) {
   );
 }
 
-interface Props { messages: Message[]; meId: string; mode: ReadMode; onPickAction?: (a: string) => void; onMark?: (m: Message) => void }
+interface Props { messages: Message[]; meId: string; mode: ReadMode; polls?: PollView[]; onVote?: (pollId: string, option: number) => void; onPickAction?: (a: string) => void; onMark?: (m: Message) => void }
 
-export function ChatLog({ messages, meId, mode, onPickAction, onMark }: Props) {
+function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option: number) => void }) {
+  const total = Math.max(1, p.voters);
+  return (
+    <div className="card my-3">
+      <p className="label">Votación</p>
+      <p className="narr mb-2">{p.question}</p>
+      {p.options.map((o, i) => (
+        <button key={i} className="relative mb-1.5 block w-full overflow-hidden rounded-xl border border-line px-3 py-2 text-left text-sm" onClick={() => onVote?.(p.id, i)}>
+          <span className="absolute inset-y-0 left-0 bg-world/20" style={{ width: `${((p.votes[i] ?? 0) / total) * 100}%` }} />
+          <span className="relative flex justify-between"><span>{o}</span><span className="text-mute">{p.votes[i] ?? 0}</span></span>
+        </button>
+      ))}
+      <p className="text-[11px] text-mute">{p.voters} {p.voters === 1 ? 'voto' : 'votos'}</p>
+    </div>
+  );
+}
+
+export function ChatLog({ messages: all, meId, mode, polls = [], onVote, onPickAction, onMark }: Props) {
+  const messages = all.filter((m) => !m.meta?.vote); // los votos se muestran en el recuento, no como mensajes
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -58,8 +77,9 @@ export function ChatLog({ messages, meId, mode, onPickAction, onMark }: Props) {
 
   if (mode === 'novela') {
     return (
-      <article className="mx-auto max-w-prose">
+      <article className="mx-auto" style={{ maxWidth: 'var(--col-w, 640px)' }}>
         {messages.map((m, i) => {
+          if (m.meta?.poll) return <PollCard key={m.id} p={polls.find((x) => x.id === m.meta!.poll!.id) ?? { ...m.meta.poll, votes: [], voters: 0 }} onVote={onVote} />;
           if (m.kind === 'roll') return <RollChip key={m.id} m={m} />;
           if (m.role === 'system') return <p key={m.id} className="my-3 text-center text-xs italic text-mute">{m.text}</p>;
           if (m.role === 'narrator') {
@@ -89,6 +109,7 @@ export function ChatLog({ messages, meId, mode, onPickAction, onMark }: Props) {
   return (
     <div className="space-y-3">
       {messages.map((m) => {
+        if (m.meta?.poll) return <PollCard key={m.id} p={polls.find((x) => x.id === m.meta!.poll!.id) ?? { ...m.meta.poll, votes: [], voters: 0 }} onVote={onVote} />;
         if (m.kind === 'roll') {
           const r = parseRoll(m.text);
           return (

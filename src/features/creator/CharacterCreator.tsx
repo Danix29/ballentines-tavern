@@ -4,6 +4,13 @@ import { buildCharacter, emptyDraft, traitsValid, validateDraft, type CharacterD
 import { DILEMMAS, QUIRKS, TRAIT_VALUES } from '@/core/templates';
 import { ARCHETYPES, Portrait } from '@/ui/art/portraits';
 import { AutoTextarea, Field, Screen } from '@/ui/kit';
+import { CharacterSketch } from '@/core/schemas/gemini';
+import { generateStructured } from '@/core/gemini/director';
+import { directorDeps } from '@/features/session/turnService';
+import { listenOnce, speechSupported } from '@/services/speech';
+import { pickTextFile } from '@/services/storage/files';
+import { useSettings } from '@/store/settings';
+import { IconMic } from '@/ui/icons';
 
 const STEPS = ['Quién eres', 'Rasgos', 'Dilemas', 'Virtud y defecto', 'Vínculos', 'Secreto'] as const;
 
@@ -12,6 +19,26 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
   const [d, setD] = useState<CharacterDraft>(emptyDraft());
   const [errors, setErrors] = useState<string[]>([]);
   const [arch, setArch] = useState<string>('errante');
+  const fastModel = useSettings((x) => x.fastModel);
+  const [desc, setDesc] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState('');
+
+  const fillFromAI = async () => {
+    setAiBusy(true);
+    setAiMsg('');
+    try {
+      const r = await generateStructured(directorDeps(), CharacterSketch, { model: fastModel, system: 'Eres un ayudante de creación de personajes de rol. Escribes en castellano y respondes solo JSON.', prompt: `Extrae de esta descripción un personaje de rol. No inventes lo que no se diga (deja cadenas vacías).\nJSON: {"name": string, "concept": string (todo lo relevante, sin límite), "ally": string, "rival": string, "debt": string, "secret": string}\n\nDESCRIPCIÓN:\n${desc}`, temperature: 0.4 }, fastModel);
+      if (!r.data) throw new Error('No pude interpretar la descripción. Prueba con más detalle.');
+      patch({ name: r.data.name || d.name, concept: r.data.concept || d.concept, ally: r.data.ally || d.ally, rival: r.data.rival || d.rival, debt: r.data.debt || d.debt, secret: r.data.secret || d.secret });
+      setAiMsg('Ficha rellenada: revisa y corrige lo que quieras.');
+    } catch (e) {
+      setAiMsg((e as Error).message);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+  const importJson = () => void Promise.all([pickTextFile(), import('@/features/share/json')]).then(([t, m]) => onDone(m.importCharacter(t, ownerId))).catch((e: Error) => setErrors([e.message]));
   const patch = (p: Partial<CharacterDraft>) => setD((prev) => ({ ...prev, ...p }));
 
   const canNext = [d.name.trim().length >= 2, traitsValid(d.traits), d.dilemmaChoices.filter((c) => c !== undefined).length === DILEMMAS.length, !!d.virtue && !!d.flaw, true, true][step] ?? false;
@@ -36,6 +63,16 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
           <Field label="Nombre">
             <input className="input" value={d.name} onChange={(e) => patch({ name: e.target.value })} maxLength={40} placeholder="Ej. Elara Venn" autoFocus />
           </Field>
+          <div className="card mb-4">
+            <span className="label">Descríbelo hablando o escribiendo</span>
+            <AutoTextarea value={desc} onChange={setDesc} placeholder="Una pastelera retirada que fue espía en la guerra y teme que la encuentren…" />
+            <div className="mt-2 flex gap-2">
+              {speechSupported() && <button className="btn flex items-center gap-1.5 !py-2 text-xs" onClick={() => void listenOnce().then((t) => t && setDesc((x) => `${x} ${t}`.trim())).catch((e: Error) => setAiMsg(e.message))}><IconMic size={15} />Dictar</button>}
+              <button className="btn-primary flex-1 !py-2 text-xs" disabled={aiBusy || desc.trim().length < 10} onClick={() => void fillFromAI()}>{aiBusy ? 'Pensando…' : 'Rellenar la ficha con IA'}</button>
+            </div>
+            {aiMsg && <p className="mt-2 text-xs text-mute">{aiMsg}</p>}
+            <button className="mt-3 text-[11px] uppercase tracking-[0.14em] text-mute underline underline-offset-4" onClick={importJson}>Importar personaje (JSON)</button>
+          </div>
           <span className="label">Rostro</span>
           <div className="mb-4 grid grid-cols-4 gap-2">
             {ARCHETYPES.map((a) => (
