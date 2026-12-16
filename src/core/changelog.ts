@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.3',
+    notes: [
+      'La voz expresiva usa Gemini 3.8 TTS, con un segundo modelo de respaldo.',
+      'El diagnóstico explica por qué falla la voz de Gemini.',
+      'La voz del dispositivo sigue funcionando aunque no se puedan listar las voces.',
+    ],
+  },
+  {
     version: '0.4.2',
     notes: [
       'Narrador expresivo con Gemini (tu clave), con caché para volver a escuchar sin conexión.',

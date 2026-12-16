@@ -55,7 +55,7 @@ export function stopDevice(): void {
 async function speakNative(req: TtsRequest, ctx: TtsContext): Promise<void> {
   const { voice, rate, pitch } = prefs();
   await TextToSpeech.stop().catch(() => undefined);
-  const index = voice ? (await TextToSpeech.getSupportedVoices()).voices.findIndex((v) => v.voiceURI === voice) : -1;
+  const index = voice ? (await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }))).voices.findIndex((v) => v.voiceURI === voice) : -1;
   ctx.onPlaying();
   for (const text of nativeChunks(req.text)) {
     if (ctx.isStale()) return;

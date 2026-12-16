@@ -4,7 +4,8 @@ import type { CampaignConfig } from './schemas/state';
 export const DEFAULT_NARRATION_MODEL = 'gemini-4-hydrogen';
 export const DEFAULT_FAST_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_IMAGE_MODEL = 'gemini-2.5-flash-image';
-export const TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+export const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
+export const TTS_MODEL = TTS_MODELS[0];
 
 export const TEXT_PRESETS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] as const;
 export const IMAGE_PRESETS = [DEFAULT_IMAGE_MODEL] as const;
