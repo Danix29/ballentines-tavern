@@ -10,6 +10,7 @@ import { IconFlame } from '@/ui/icons';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { webglAvailable, type DiceBoard } from './engine';
 import { DiceStage } from './DiceStage';
+import { QUICK_ROLL_MS } from './timing';
 import { degreeKind } from './focus';
 import { FxOverlay } from './FxOverlay';
 
@@ -70,7 +71,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
       const sides = (t: string) => (t === 'd20' ? 20 : 6);
       if (quick || !board.current) {
         const iv = setInterval(() => setTumble(types.map((t) => rand(sides(t)))), 70);
-        await new Promise((r) => setTimeout(r, 650));
+        await new Promise((r) => setTimeout(r, QUICK_ROLL_MS));
         clearInterval(iv);
         setTumble([]);
         finish(engine.resolve(types.map((t) => rand(sides(t))), plan.modifier, adv, plan.difficulty), false);
@@ -122,7 +123,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
             {(tumble.length ? tumble : (outcome?.dice ?? engine.diceTypes(adv).map(() => '?'))).map((v, i) => {
               const win = !outcome || kept.includes(i);
               return (
-                <div key={i} className={`flex h-24 w-24 items-center justify-center rounded-2xl border-2 text-4xl font-bold transition-all duration-700 ease-out ${outcome ? (win ? 'scale-125 border-world' : 'scale-90 border-line opacity-50') : 'border-line'}`}>{v}</div>
+                <div key={i} className={`flex h-24 w-24 items-center justify-center rounded-2xl border-2 text-4xl font-bold transition-all duration-500 ease-out ${outcome ? (win ? 'scale-125 border-world' : 'scale-90 border-line opacity-50') : 'border-line'}`}>{v}</div>
               );
             })}
           </div>

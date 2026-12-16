@@ -5,6 +5,16 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.5',
+    notes: [
+      'Desliza a los lados para cambiar de pestaña.',
+      'Nuevo logo en la cabecera y tarjetas más rectangulares.',
+      'Luz tras tu personaje y efectos de fondo: farolillos, lluvia o nieve.',
+      'Seis ambientes sonoros nuevos.',
+      'Los dados se lanzan y asientan más rápido.',
+    ],
+  },
+  {
     version: '0.6.0',
     notes: [
       'Ahora también en iPhone, Windows y Mac: instálala desde el navegador y juega sin conexión.',

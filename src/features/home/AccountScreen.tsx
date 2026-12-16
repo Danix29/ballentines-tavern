@@ -13,7 +13,7 @@ import { useProfile } from '@/store/profile';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { IconArrow, IconBack, IconBug, IconInfo, IconShare, IconSparkle } from '@/ui/icons';
-import { Embers } from '@/ui/Embers';
+import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { Modal, Segments } from '@/ui/kit';
 import { AmbientPlayer } from './AmbientPlayer';
 
@@ -56,7 +56,7 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
 
   return (
     <div className="relative flex h-full flex-col">
-      <Embers count={10} />
+      <AmbientBackdrop />
       <header className="relative z-10 flex items-center gap-1 px-3 py-3">
         <button className="flex h-10 items-center gap-2 rounded-full px-2 text-mute" onClick={onBack}><IconBack size={20} /><span className="text-[11px] uppercase tracking-[0.16em]">Cuenta</span></button>
       </header>

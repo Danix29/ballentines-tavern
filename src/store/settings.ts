@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { loadJson, saveJson } from '@/services/storage/prefs';
+import type { BackdropPref } from '@/core/backdrop';
 import type { ThemeId } from '@/features/themes/themes';
 import { DEFAULT_FAST_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_NARRATION_MODEL, migrateModels } from '@/core/models';
 
@@ -39,6 +40,8 @@ export interface Settings {
   ttsPitch: number;
   /** Catálogos comunitarios adicionales (solo https://). */
   customCatalogUrls?: string[];
+  /** Efecto visual de fondo; sin valor = automático (apagado si el sistema pide menos movimiento). */
+  backdrop?: BackdropPref;
 }
 
 export const DEFAULT_STYLES = [

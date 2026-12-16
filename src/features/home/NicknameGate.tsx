@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Embers } from '@/ui/Embers';
+import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 
 export function NicknameGate({ onSet }: { onSet: (n: string) => void }) {
   const [n, setN] = useState('');
   return (
     <div className="relative h-full">
-      <Embers />
+      <AmbientBackdrop />
       <div className="relative z-10 mx-auto flex h-full max-w-sm flex-col justify-center px-6">
         <h1 className="display text-5xl leading-none">Ballentine&apos;s Tavern</h1>
         <p className="narr narr-i mb-8 mt-3 text-mute">Rol narrativo en castellano. La chimenea está encendida; dinos cómo te llamas.</p>

@@ -12,7 +12,7 @@ import { notifyTurn } from '@/services/notify';
 import { useSession } from '@/store/session';
 import { useRuntime, keyRing } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
-import { Embers } from '@/ui/Embers';
+import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { IconBack, IconBook, IconCards, IconClose, IconD20, IconEye, IconGear, IconImage, IconPlus, IconSheet, IconWhisper } from '@/ui/icons';
 import { useMediaQuery } from '@/ui/useMediaQuery';
@@ -315,7 +315,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   return (
     <div className="relative flex h-full">
       <div className="relative flex h-full min-w-0 flex-1 flex-col">
-        <Embers count={8} />
+        <AmbientBackdrop settingId={snap.config.settingId} />
         {immersive && <button className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-bg/80 text-mute" aria-label="Salir de la lectura inmersiva" onClick={() => { setImmersive(false); void document.exitFullscreen?.().catch(() => undefined); }}><IconClose size={16} /></button>}
         {!immersive && (
           <header className="relative z-10 flex items-center gap-1 border-b border-line px-2 py-2">
@@ -324,7 +324,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               <h1 className="display truncate text-xl leading-tight">{snap.config.title}</h1>
               <p className="truncate text-[10px] uppercase tracking-[0.06em] text-mute">Cap. {snap.config.chapter} · Esc. {Math.max(1, sceneN)} · {clockText}</p>
             </div>
-            <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Modo de lectura">
+            <div className="flex rounded-xl border border-line p-0.5" role="group" aria-label="Modo de lectura">
               {([['novela', IconBook, 'Modo Novela'], ['tarjetas', IconCards, 'Modo Tarjetas']] as const).map(([id, Ico, label]) => (
                 <button key={id} className={`flex h-8 w-8 items-center justify-center rounded-full ${readMode === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} aria-label={label} aria-pressed={readMode === id} onClick={() => setSettings({ readMode: id })}><Ico size={16} /></button>
               ))}

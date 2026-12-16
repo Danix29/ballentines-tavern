@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { RHYTHM_HINT, RHYTHM_LABEL, rhythmOf, type Rhythm } from '@/core/hybrid';
-import { Embers } from '@/ui/Embers';
+import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { IconBack, IconKey } from '@/ui/icons';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
 import type { SessionBackend, SessionSnapshot } from './backend';
@@ -28,7 +28,7 @@ export function Lobby({ snap, backend, onStart, onExit }: { snap: SessionSnapsho
 
   return (
     <div className="relative flex h-full flex-col">
-      <Embers count={10} />
+      <AmbientBackdrop />
       <header className="relative z-10 flex items-center gap-1 px-3 py-3">
         <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la sala"><IconBack size={20} /></button>
         <p className="text-[11px] uppercase tracking-[0.16em] text-mute">Sala de espera</p>

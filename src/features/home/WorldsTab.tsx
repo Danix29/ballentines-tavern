@@ -71,9 +71,9 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
         </section>
       )}
 
-      <div className="mt-6 grid grid-cols-2 rounded-full border border-line p-1" role="tablist">
+      <div className="mt-6 grid grid-cols-2 rounded-2xl border border-line p-1" role="tablist">
         {(['main', 'mine'] as const).map((m) => (
-          <button key={m} role="tab" aria-selected={mode === m} className={`rounded-full py-2 text-[11px] font-medium uppercase tracking-[0.16em] ${mode === m ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => setMode(m)}>
+          <button key={m} role="tab" aria-selected={mode === m} className={`rounded-xl py-2 text-[11px] font-medium uppercase tracking-[0.16em] ${mode === m ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => setMode(m)}>
             {m === 'main' ? 'Mundos principales' : 'Mis mundos'}
           </button>
         ))}
@@ -81,7 +81,7 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {entries.map((e, i) => (
-          <div key={e.id} className={`relative overflow-hidden rounded-[20px] border ${i === sel ? 'border-world/60' : 'border-line'}`}>
+          <div key={e.id} className={`relative overflow-hidden rounded-2xl border ${i === sel ? 'border-world/60' : 'border-line'}`}>
             <button className="block w-full text-left" onClick={() => setSel(i)} aria-label={`Elegir ${e.name}`}>
               <WorldArt settingId={e.settingId} coverKey={e.coverKey} className="h-36 w-full" />
               <div className="absolute inset-0 bg-gradient-to-t from-bg/90 via-transparent to-transparent" />
