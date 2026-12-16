@@ -49,7 +49,7 @@ describe('feature flags remotos', () => {
 describe('store de sesión', () => {
   const cfg = CampaignConfig.parse({ title: 't', settingId: 's', tone: { crudo: 1, melancolico: 1, epico: 1, distendido: 1, intriga: 1, terror: 1 }, narrationModel: 'a', fastModel: 'b' });
   const mk = (secret: string) => Character.parse({ id: 'c1', ownerId: 'u', name: 'Elara', traits: { temple: 1, ingenio: 1, labia: 1, sigilo: 0, empatia: 0 }, secret });
-  const snap = (): SessionSnapshot => ({ campaignId: 'c', config: cfg, mode: 'solo', characters: [], messages: [], clocks: [], entities: [], rolls: [], players: [], room: null, actions: [] });
+  const snap = (): SessionSnapshot => ({ campaignId: 'c', config: cfg, mode: 'solo', characters: [], messages: [], clocks: [], entities: [], rolls: [], players: [], room: null, actions: [], online: [] });
 
   it('conserva el secreto en personaje nuevo y en actualizaciones posteriores', () => {
     useSession.setState({ snap: snap() });

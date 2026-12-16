@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listenOnce, speechSupported, stopListening } from '@/services/speech';
 import { IconMic, IconSend, IconStop } from '@/ui/icons';
 
@@ -7,10 +7,12 @@ let nonceSeq = 0;
 /** Cada llamada devuelve un valor nuevo: rellenar dos veces seguidas con el mismo texto vuelve a escribirlo en la caja. */
 export const makePrefill = (text: string): Prefill => ({ text, nonce: ++nonceSeq });
 
-export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, prefill, reversed }: { reversed?: boolean; placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; extraLeft?: React.ReactNode; prefill?: Prefill | null }) {
+export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, prefill, reversed, focusSignal }: { focusSignal?: number; reversed?: boolean; placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; extraLeft?: React.ReactNode; prefill?: Prefill | null }) {
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (prefill) setText(prefill.text); }, [prefill]);
+  useEffect(() => { if (focusSignal) box.current?.focus(); }, [focusSignal]);
   useEffect(() => () => stopListening(), []);
   const shown = text;
 
@@ -33,6 +35,7 @@ export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, p
     <div className={`flex items-end gap-2 border-t border-line p-2 ${reversed ? 'flex-row-reverse' : ''}`}>
       {extraLeft}
       <textarea
+        ref={box}
         className="input max-h-32 min-h-11 flex-1 resize-none"
         rows={1}
         value={shown}

@@ -123,7 +123,7 @@ function AppInner() {
   const finishCampaign = (cfg: CampaignConfig, mode: PlayMode, chars: Character[]) =>
     guard(async () => {
       if (mode === 'solo' || mode === 'passplay') await createLocalCampaign(cfg, mode, chars, nick);
-      else await createOnlineCampaign(cfg, mode, (ownerId) => ({ ...(chars[0] as Character), ownerId }), nick);
+      else await createOnlineCampaign(cfg, mode === 'asincrono' ? 'esperar' : mode, (ownerId) => ({ ...(chars[0] as Character), ownerId }), nick);
       setView({ name: 'session' });
     });
 
@@ -181,7 +181,7 @@ function AppInner() {
           {tab === 'Dados' && <DiceTab onLauncher={() => setView({ name: 'dice' })} />}
           {tab === 'Mesas' && (
             <TablesTab
-              onCreateOnline={() => startNew({ mode: 'directo' })}
+              onCreateOnline={() => startNew({ mode: 'hibrido' })}
               onPassPlay={() => startNew({ mode: 'passplay' })}
               onSettings={() => { setBack('home'); setView({ name: 'settings' }); }}
               onOpenRoom={(id) => void guard(async () => { const r = await openRoom(id, nick); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}

@@ -1,3 +1,4 @@
+import type { Rhythm } from '@/core/hybrid';
 import type { CampaignConfig, Character, Clock, Message, RollRecord, WorldEntity } from '@/core/schemas/state';
 import type { TurnLockApi } from '@/core/turnLock';
 
@@ -43,6 +44,8 @@ export interface SessionSnapshot {
   players: PlayerInfo[];
   room: RoomInfo | null;
   actions: RoundAction[];
+  /** Ids de jugadores conectados ahora (Presence de Realtime); vacío en partidas locales. */
+  online: string[];
 }
 
 export type ChangeEvent =
@@ -56,6 +59,7 @@ export type ChangeEvent =
   | { table: 'actions'; row: RoundAction }
   | { table: 'config'; row: CampaignConfig }
   | { table: 'drop'; id: string }
+  | { table: 'presence'; ids: string[] }
   | { table: 'resync'; row: SessionSnapshot };
 
 export type NewMessage = Omit<Message, 'id' | 'createdAt' | 'meta'> & { meta?: Message['meta'] };
@@ -69,6 +73,8 @@ export interface SessionBackend {
   postMessage(m: NewMessage): Promise<Message>;
   /** Borra un mensaje propio (revertir un mensaje cuyo turno falló). Solo partidas locales. */
   deleteMessage?(id: string): Promise<void>;
+  /** Anfitrión: cambia el ritmo de la mesa en caliente (config.rhythm + rooms.pace). */
+  setRhythm?(r: Rhythm): Promise<void>;
   saveClock(c: Clock): Promise<void>;
   saveEntity(e: WorldEntity): Promise<void>;
   saveCharacter(c: Character): Promise<void>;

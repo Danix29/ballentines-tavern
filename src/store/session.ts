@@ -74,8 +74,9 @@ export const useSession = create<SessionState>((set, get) => ({
           break;
         }
         case 'config': snap.config = e.row; break;
+        case 'presence': snap.online = e.ids; break;
         case 'drop': snap.messages = snap.messages.filter((m) => m.id !== e.id); break;
-        case 'resync': return { snap: e.row };
+        case 'resync': return { snap: { ...e.row, online: s.snap.online } };
         case 'rolls': snap.rolls = upsert(snap.rolls, e.row); break;
         case 'room': snap.room = e.row; if (e.row.config) snap.config = e.row.config; if (snap.room.roundNo !== s.snap.room?.roundNo) snap.actions = []; break;
         case 'players':

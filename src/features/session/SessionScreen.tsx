@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { combineAdvantage, type RollOutcome } from '@/core/rules/d20';
 import { getEngine } from '@/core/rules/engine';
 import { TRAIT_LABEL, type Character, type RollRecord, type TraitKey, type WorldEntity } from '@/core/schemas/state';
-import { pendingHelpFor, polls as derivePolls, sceneFor, computeWorldClock, formatWorldClock } from '@/core/derive';
+import { pendingHelpFor, polls as derivePolls, sceneFor, computeWorldClock, formatClockShort } from '@/core/derive';
 import { buildSections } from '@/core/memory/memory';
 import type { RollPlan } from '@/features/dice3d/RollOverlay';
 import { generateImage, scenePrompt } from '@/features/media/portrait';
@@ -24,6 +24,12 @@ import { log } from '@/core/logger';
 import { ChatLog } from './ChatLog';
 import { Composer, makePrefill, type Prefill } from './Composer';
 import { RoundBar } from './RoundBar';
+import { RhythmBar } from './RhythmBar';
+import { Lobby } from './Lobby';
+import { hybridReady, lobbyActive, rhythmOf } from '@/core/hybrid';
+import { speakMessage, stopSpeaking } from '@/services/tts';
+import { useToast } from '@/services/notify';
+import { startRoomMatch } from './flows';
 import { PANEL_TABS, PanelBody, SidePanel } from './panels';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
 import { cancelTurn, collectPendingInput, directorDeps, triggerDirector } from './turnService';
@@ -58,6 +64,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const [rollPlan, setRollPlan] = useState<{ plan: RollPlan; ch: Character; trait: TraitKey; reason: string } | null>(null);
   const [extraRoll, setExtraRoll] = useState<{ plan: RollPlan; resolve: (o: RollOutcome | null) => void } | null>(null);
   const [whisperPrivate, setWhisperPrivate] = useState(false);
+  const [focusSignal, setFocusSignal] = useState(0);
+  const toast = (m: string, action?: { label: string; run: () => void }) => useToast.getState().show(m, action);
   const [prefill, setPrefill] = useState<Prefill | null>(null);
   const [oocPrefill, setOocPrefill] = useState<Prefill | null>(null);
   const [passIdx, setPassIdx] = useState(0);
@@ -71,6 +79,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   useAutoDirector(me);
   const swipe = useSwipe((dir) => setPanel(dir === 'left' ? 'Ficha' : 'Relojes'));
 
+  useEffect(() => () => stopSpeaking(), []);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -147,7 +156,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const allFailed = !!room && room.turnState === 'awaiting_ai' && !room.lockHolder && room.failedPlayers.length > 0 && snap.players.filter((p) => p.hasKey).every((p) => room.failedPlayers.includes(p.id));
   const engine = getEngine(snap.config.ruleSystem);
   const accent = SETTINGS.find((t) => t.id === snap.config.settingId)?.accent;
-  const clockText = formatWorldClock(computeWorldClock(messages, snap.config.worldStart));
+  const clockText = formatClockShort(computeWorldClock(messages, snap.config.worldStart));
+  const rhythm = room ? rhythmOf(snap.config, room.pace) : 'directo';
 
   const post = (text: string, channel: 'ic' | 'ooc', visibility: 'public' | 'private' = 'public', meta: Parameters<typeof backend.postMessage>[0]['meta'] = null, kind: 'msg' | 'system' = 'msg') =>
     backend.postMessage({
@@ -173,8 +183,12 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         }
         return;
       }
-      await post(text, 'ic');
-      if (remote) return void (await backend.requestTurn());
+      const posted = await post(text, 'ic');
+      if (remote) {
+        // Híbrido: se resuelve cuando han actuado todos los conectados; los ausentes nunca bloquean.
+        if (rhythm === 'hibrido' && !hybridReady([...messages, posted], snap.players, snap.online, backend.myId)) return;
+        return void (await backend.requestTurn());
+      }
       if (isPass) {
         if (passIdx < snap.characters.length - 1) setPassIdx(passIdx + 1);
         else { setPassIdx(0); void triggerDirector(me, { activeCharacterName: snap.characters[0]?.name }); }
@@ -183,13 +197,14 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
       }
       void triggerDirector(me);
     } catch (e) {
-      useSession.getState().setBusy(false, (e as Error).message);
+      toast((e as Error).message);
     }
   };
 
+  /** Mesa (OOC): en solitario siempre consulta al Director (fastModel); en línea, o susurro privado con IA, o chat de grupo sin IA. */
   const sendOOC = async (text: string) => {
     try {
-      if (whisperPrivate) {
+      if (!remote || whisperPrivate) {
         const sent = await post(text, 'ooc', 'private');
         const outcome = await triggerDirector(me, { whisper: { id: backend.myId, name: nickname, text }, actions: [] });
         if (outcome !== 'done' && backend.deleteMessage) {
@@ -198,7 +213,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         }
       } else await post(text, 'ooc');
     } catch (e) {
-      useSession.getState().setBusy(false, (e as Error).message);
+      toast((e as Error).message);
     }
   };
 
@@ -227,12 +242,14 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   };
 
   const illustrate = async () => {
+    // Una acción puntual nunca usa la tarjeta roja del turno: aviso descartable con acción rápida.
+    if (!useSettings.getState().imagesEnabled) return toast('La generación de imágenes está desactivada en Ajustes.', { label: 'Ir a Ajustes', run: onOpenSettings });
     const last = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public');
-    if (!last) return;
+    if (!last) return toast('Aún no hay ninguna escena que ilustrar.');
     try {
       setSceneImg(await generateImage(`scene:${last.id}`, scenePrompt(last.text)));
     } catch (e) {
-      useSession.getState().setBusy(false, (e as Error).message);
+      toast((e as Error).message);
     }
   };
 
@@ -252,13 +269,23 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     patchConfig: (p) => useSession.getState().patchConfig(p),
     onRoll: (plan) => new Promise((resolve) => setExtraRoll({ plan: { ...plan, advantage: 'none', difficulty: 'normal', system: snap.config.ruleSystem }, resolve })),
     close: () => setActions(false),
+    goTo: (id) => goTo(id),
   };
 
   const sceneFilter = (m: (typeof messages)[number]) => sceneTab === 'todos' || !split.length || !m.meta?.scene || m.meta.scene === sceneTab;
   const visible = messages.filter((m) => (tab === 'ic' ? m.channel === 'ic' && m.kind !== 'summary' && sceneFilter(m) : m.channel === 'ooc'));
   const canRoll = pendingRoll && engine.usesDice && !spectator && (!remote || snap.characters.some((c) => c.ownerId === backend.myId));
   const sceneN = messages.filter((m) => m.role === 'narrator' && m.visibility === 'public' && m.chapter === snap.config.chapter).length;
-  const mark = (m: { text: string }) => profile.addMoment({ campaign: snap.config.title, author: 'Director', text: m.text.length > 280 ? `${m.text.slice(0, 277)}…` : m.text });
+  const markedIds = new Set(profile.moments.filter((x) => x.campaignId === snap.campaignId && x.messageId).map((x) => x.messageId as string));
+  const goTo = (id: string) => {
+    setActions(false);
+    setTab('ic');
+    setTimeout(() => document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+  };
+  const mark = (m: { id: string; text: string }) => {
+    const on = profile.toggleMoment({ campaign: snap.config.title, campaignId: snap.campaignId, messageId: m.id, author: 'Director', text: m.text.length > 280 ? `${m.text.slice(0, 277)}…` : m.text });
+    toast(on ? 'Pasaje marcado. Lo encontrarás en Marcadores (panel) y en Crónicas.' : 'Marcador quitado.');
+  };
   const lastNarr = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public');
   // Último mensaje IC del jugador sin respuesta posterior del Director (para ofrecer "Editar mensaje").
   const lastIc = [...messages].reverse().find((m) => m.channel === 'ic' && m.visibility === 'public' && m.kind === 'msg');
@@ -274,6 +301,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     extra: <>{mine.length > 1 && !isPass && <div className="mt-3">{mine.map((c) => <button key={c.id} className="chip mr-1" onClick={() => setActive(c.id)}>{c.name}</button>)}</div>}{room && <RoomShare code={room.code} />}</>,
   };
 
+  if (remote && lobbyActive(snap.config, messages.length)) return <Lobby snap={snap} backend={backend} onExit={onExit} onStart={() => startRoomMatch(backend, snap, nickname)} />;
   if (dice) return <Suspense fallback={null}><FreeRoller onBack={() => setDice(false)} /></Suspense>;
   const left = hand === 'izquierda';
 
@@ -299,6 +327,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
           </header>
         )}
         {!immersive && room && <div className="relative z-10 border-b border-line px-4 py-1.5 text-[11px] uppercase tracking-[0.14em] text-mute">Sala <span className="text-fg">{room.code}</span> · {room.pace === 'directo' ? 'En directo' : 'Asíncrono'} · {snap.players.length} jugadores</div>}
+        {!immersive && room && !spectator && rhythm !== 'esperar' && <RhythmBar snap={snap} backend={backend} onError={(m) => toast(m)} />}
         {!immersive && room?.pace === 'asincrono' && !spectator && <RoundBar room={room} players={snap.players} actions={snap.actions} meId={backend.myId} onAdvance={(f) => void backend.advanceRound(f)} />}
 
         {!immersive && (
@@ -311,7 +340,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4" {...swipe}>
           {sceneImg && <img src={sceneImg} alt="Escena ilustrada" className="mb-4 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
           <ErrorBoundary compact label="historia">
-            <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} />
+            <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg))} />
           </ErrorBoundary>
           {wait ? (
             <div className="card mt-4 text-center" role="status" aria-live="polite">
@@ -346,15 +375,20 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               <>
                 {tab === 'ic' && quick.length > 0 && !busy && <div className={`no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2 ${left ? 'flex-row-reverse' : ''}`}>{quick.map((a) => <button key={a} className="chip shrink-0" onClick={() => setPrefill(makePrefill(a))}>{a}</button>)}</div>}
                 <div className={`flex justify-around px-2 pt-2 text-mute ${left ? 'flex-row-reverse' : ''}`}>
-                  {([[IconSheet, 'Ficha', () => (wide ? setDockTab('Ficha') : setPanel('Ficha')), !wide], [IconWhisper, 'Susurro', () => setTab(tab === 'ooc' ? 'ic' : 'ooc'), true], [IconD20, 'Dados', () => setDice(true), true], [IconImage, 'Ilustrar', () => void illustrate(), true], [IconPlus, 'Más', () => setActions(true), true]] as const).filter((x) => x[3] || x[1] !== 'Ficha').map(([Ico, label, fn]) => (
+                  {([[IconSheet, 'Ficha', () => (wide ? setDockTab('Ficha') : setPanel('Ficha')), !wide], [IconWhisper, 'Susurro', () => { if (tab === 'ooc') return setTab('ic'); setTab('ooc'); setWhisperPrivate(true); setFocusSignal((n) => n + 1); }, true], [IconD20, 'Dados', () => setDice(true), true], [IconImage, 'Ilustrar', () => void illustrate(), true], [IconPlus, 'Más', () => setActions(true), true]] as const).filter((x) => x[3] || x[1] !== 'Ficha').map(([Ico, label, fn]) => (
                     <button key={label} className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] uppercase tracking-[0.14em] ${label === 'Susurro' && tab === 'ooc' ? 'text-world' : ''}`} onClick={fn}><Ico size={20} />{label}</button>
                   ))}
                 </div>
-                {tab === 'ooc' && remote && <button className="mx-4 mb-1 text-left text-[11px] uppercase tracking-[0.12em] text-mute" onClick={() => setWhisperPrivate(!whisperPrivate)}>{whisperPrivate ? 'Susurro privado: solo tú lo ves' : 'Nota a la mesa y al Director'} · tocar para cambiar</button>}
+                {tab === 'ooc' && (remote ? (
+                  <div className="mx-4 mb-1 flex gap-2" role="group" aria-label="Destino del mensaje">
+                    <button className={`chip ${!whisperPrivate ? 'chip-on' : ''}`} aria-pressed={!whisperPrivate} onClick={() => setWhisperPrivate(false)}>Chat de grupo (sin IA)</button>
+                    <button className={`chip ${whisperPrivate ? 'chip-on' : ''}`} aria-pressed={whisperPrivate} onClick={() => setWhisperPrivate(true)}>Susurro privado al Director</button>
+                  </div>
+                ) : <p className="mx-4 mb-1 text-[11px] uppercase tracking-[0.12em] text-mute">Consulta al Director: ajusta ritmo o corrige detalles sin romper la inmersión</p>)}
                 {tab === 'ic' ? (
                   <Composer reversed={left} prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(null); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} />
                 ) : (
-                  <Composer reversed={left} prefill={oocPrefill} placeholder="Susurra al Director…" disabled={busy} onSend={(t) => void sendOOC(t)} />
+                  <Composer reversed={left} prefill={oocPrefill} focusSignal={focusSignal} placeholder={remote && !whisperPrivate ? 'Escribe al grupo…' : 'Susurra al Director…'} disabled={busy} onSend={(t) => void sendOOC(t)} />
                 )}
               </>
             )}

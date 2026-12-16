@@ -16,10 +16,12 @@ const Minigames = L(() => import('./Minigames'), 'MinigamesModal');
 const Downtime = L(() => import('./Downtime'), 'DowntimeModal');
 const Branch = L(() => import('./Branches'), 'BranchModal');
 const Finale = L(() => import('./Finale'), 'FinaleModal');
+const Bookmarks = L(() => import('./Bookmarks'), 'BookmarksModal');
 const Board = lazy(() => import('./Board').then((m) => ({ default: m.InvestigationBoard })));
 
-type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin';
+type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin' | 'marcadores';
 const ITEMS: { id: Id; label: string; hint: string; icon: React.ReactNode }[] = [
+  { id: 'marcadores', label: 'Marcadores', hint: 'Pasajes que has guardado en esta campaña', icon: <IconBook size={20} /> },
   { id: 'flashback', label: 'Flashback', hint: 'Estaba preparado (cuesta 1 de estrés)', icon: <IconClock size={20} /> },
   { id: 'negociar', label: 'Negociación', hint: 'Barra de persuasión con argumentos', icon: <IconWhisper size={20} /> },
   { id: 'hoguera', label: 'Hoguera', hint: 'Preguntas guiadas que unen al grupo', icon: <IconCandle size={20} /> },
@@ -55,6 +57,7 @@ export function ActionsSheet({ ctx }: { ctx: ActionCtx }) {
           {open === 'libre' && <Downtime {...props} />}
           {open === 'ramas' && <Branch {...props} />}
           {open === 'fin' && <Finale {...props} />}
+          {open === 'marcadores' && <Bookmarks {...props} />}
         </Suspense>
       </ErrorBoundary>
     );

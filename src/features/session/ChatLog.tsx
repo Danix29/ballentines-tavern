@@ -1,24 +1,11 @@
 import { useEffect, useRef } from 'react';
 import type { Message } from '@/core/schemas/state';
 import { flag } from '@/core/flags';
+import { useTts } from '@/services/tts';
 import { Divider, IconBookmark, IconD20, IconSpeaker } from '@/ui/icons';
 import type { PollView } from '@/core/derive';
 
 export type ReadMode = 'novela' | 'tarjetas';
-
-function speak(text: string) {
-  if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  // Narrador y diálogos: las frases entre comillas/raya se leen con otro tono.
-  for (const part of text.split(/(«[^»]*»|"[^"]*"|—[^—\n]*)/g).filter(Boolean)) {
-    const dialogue = /^(«|"|—)/.test(part);
-    const u = new SpeechSynthesisUtterance(part.replace(/[«»"—]/g, ''));
-    u.lang = 'es-ES';
-    u.pitch = dialogue ? 1.25 : 0.85;
-    u.rate = dialogue ? 1.05 : 0.95;
-    window.speechSynthesis.speak(u);
-  }
-}
 
 /** Resumen y detalle de una tirada a partir del texto registrado ("Nombre — Rasgo: [..] = n · Grado (motivo)"). */
 export function parseRoll(text: string): { head: string; degree: string; detail: string } {
@@ -38,7 +25,7 @@ function RollChip({ m }: { m: Message }) {
   );
 }
 
-interface Props { messages: Message[]; meId: string; mode: ReadMode; polls?: PollView[]; onVote?: (pollId: string, option: number) => void; onPickAction?: (a: string) => void; onMark?: (m: Message) => void }
+interface Props { messages: Message[]; meId: string; mode: ReadMode; markedIds?: Set<string>; onSpeak?: (m: Message) => void; polls?: PollView[]; onVote?: (pollId: string, option: number) => void; onPickAction?: (a: string) => void; onMark?: (m: Message) => void }
 
 function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option: number) => void }) {
   const total = Math.max(1, p.voters);
@@ -57,19 +44,26 @@ function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option
   );
 }
 
-export function ChatLog({ messages: all, meId, mode, polls = [], onVote, onPickAction, onMark }: Props) {
+export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSpeak, onVote, onPickAction, onMark }: Props) {
+  const speakingId = useTts((x) => x.speakingId);
   const messages = all.filter((m) => !m.meta?.vote); // los votos se muestran en el recuento, no como mensajes
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length]);
   const lastNarr = [...messages].reverse().find((m) => m.role === 'narrator');
-  const tools = (m: Message) => (
-    <span className="flex items-center gap-3 text-mute">
-      {m.channel === 'ic' && flag('tts') && <button aria-label="Leer en voz alta" onClick={() => speak(m.text)}><IconSpeaker size={16} /></button>}
-      {onMark && <button aria-label="Guardar momento memorable" onClick={() => onMark(m)}><IconBookmark size={16} /></button>}
-    </span>
-  );
+  // Botones con área táctil cómoda; stopPropagation evita que el contenedor (lectura inmersiva, gestos) se coma el toque.
+  const tools = (m: Message) => {
+    const marked = markedIds?.has(m.id) ?? false;
+    const speaking = speakingId === m.id;
+    const btn = 'flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 text-[11px] uppercase tracking-[0.1em]';
+    return (
+      <span className="flex items-center gap-1 text-mute">
+        {flag('tts') && onSpeak && <button type="button" className={`${btn} ${speaking ? 'text-world' : ''}`} aria-pressed={speaking} aria-label={speaking ? 'Detener lectura' : 'Narrar en voz alta'} onClick={(e) => { e.stopPropagation(); onSpeak(m); }}><IconSpeaker size={16} />{speaking ? 'Detener' : 'Narrar'}</button>}
+        {onMark && <button type="button" className={`${btn} ${marked ? 'text-world' : ''}`} aria-pressed={marked} aria-label={marked ? 'Quitar marcador' : 'Marcar pasaje'} onClick={(e) => { e.stopPropagation(); onMark(m); }}><IconBookmark size={16} className={marked ? 'fill-current' : ''} />{marked ? 'Marcado' : 'Marcar'}</button>}
+      </span>
+    );
+  };
   const chips = (m: Message) =>
     m.id === lastNarr?.id && m.meta?.suggestedActions?.length ? (
       <div className="mt-3 flex flex-wrap gap-2">{m.meta.suggestedActions.map((a) => <button key={a} className="chip" onClick={() => onPickAction?.(a)}>{a}</button>)}</div>
@@ -85,7 +79,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], onVote, onPickA
           if (m.role === 'narrator') {
             const firstScene = !messages.slice(0, i).some((x) => x.role === 'narrator');
             return (
-              <section key={m.id}>
+              <section key={m.id} id={`msg-${m.id}`}>
                 {!firstScene && <Divider className="my-7" />}
                 <p className="narr first-letter:display first-letter:float-left first-letter:mr-2 first-letter:text-5xl first-letter:leading-[0.9]">{m.text}</p>
                 <div className="mt-2 flex items-center justify-end">{tools(m)}</div>
@@ -122,10 +116,10 @@ export function ChatLog({ messages: all, meId, mode, polls = [], onVote, onPickA
         if (m.role === 'system') return <div key={m.id} className="rounded-[20px] border border-dashed border-line p-3 text-center text-xs italic text-mute">{m.text}</div>;
         const narrator = m.role === 'narrator';
         return (
-          <div key={m.id} className={`rounded-[20px] border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
+          <div key={m.id} id={`msg-${m.id}`} className={`rounded-[20px] border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
             <p className="mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-mute">
               <span>{narrator ? 'Director' : m.authorName}{m.visibility === 'private' ? ' · privado' : ''}</span>
-              {narrator && m.channel === 'ic' ? tools(m) : null}
+              {narrator ? tools(m) : null}
             </p>
             <p className={narrator ? 'narr' : 'text-[15px]'}>{m.text}</p>
             {chips(m)}

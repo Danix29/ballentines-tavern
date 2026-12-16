@@ -3,9 +3,10 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { create } from 'zustand';
 import { useSettings } from '@/store/settings';
 
-interface ToastState { message: string | null; show: (m: string) => void; clear: () => void }
-/** Aviso dentro de la app (siempre disponible, sin permisos). */
-export const useToast = create<ToastState>((set) => ({ message: null, show: (message) => set({ message }), clear: () => set({ message: null }) }));
+export interface ToastAction { label: string; run: () => void }
+interface ToastState { message: string | null; action: ToastAction | null; show: (m: string, action?: ToastAction) => void; clear: () => void }
+/** Aviso dentro de la app (siempre disponible, sin permisos), con acción rápida opcional. */
+export const useToast = create<ToastState>((set) => ({ message: null, action: null, show: (message, action) => set({ message, action: action ?? null }), clear: () => set({ message: null, action: null }) }));
 
 /** Pide permiso de avisos locales (solo al activar el ajuste, nunca al arrancar). */
 export async function enableNotifications(): Promise<boolean> {

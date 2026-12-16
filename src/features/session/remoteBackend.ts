@@ -6,7 +6,18 @@ import type { ClaimResult } from '@/core/turnLock';
 import { log } from '@/core/logger';
 import { migrateConfig } from '@/core/models';
 import { db } from '@/services/storage/db';
+import { App } from '@capacitor/app';
+import { paceFor, type Rhythm } from '@/core/hybrid';
 import { characterToRow, packSecret, unpackSecret, toAction, toCharacter, toClock, toEntity, toMessage, toPlayer, toRoll, toRoom } from './remoteMap';
+
+/** Mensajes de sala en castellano: nunca errores técnicos de PostgreSQL en la interfaz. */
+export function roomError(raw: string): string {
+  if (/sala no encontrada/i.test(raw)) return 'No existe ninguna sala activa con ese código.';
+  if (/no autenticado|jwt|not authenticated/i.test(raw)) return 'Tu sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.';
+  if (/failed to fetch|network|timeout/i.test(raw)) return 'Sin conexión con el servidor de mesas. Revisa tu red.';
+  if (/permission|sin permiso|row-level security|rls/i.test(raw)) return 'No tienes permiso para hacer eso en esta sala.';
+  return 'No se pudo completar la operación de la sala. Inténtalo de nuevo en un momento.';
+}
 
 const fail = (e: { message: string } | null, ctx: string) => {
   if (e) throw new Error(`${ctx}: ${e.message}`);
@@ -17,12 +28,12 @@ const looksOffline = (e: unknown): boolean => (typeof navigator !== 'undefined' 
 export class RemoteBackend implements SessionBackend {
   readonly kind = 'remote' as const;
   private emit: ((e: ChangeEvent) => void) | null = null;
-  private onOnline = () => void this.flushOutbox().then(() => this.load()).then((snap) => this.emit?.({ table: 'resync', row: snap })).catch((e: Error) => log.warn('sync', 'Resincronización fallida', e.message));
+  private onOnline = () => void this.silentRefetch();
   private channel: RealtimeChannel | null = null;
   constructor(
     private readonly roomId: string,
     readonly myId: string,
-    _myName?: string,
+    private readonly myName = '',
   ) {}
 
   private get sb() {
@@ -63,15 +74,68 @@ export class RemoteBackend implements SessionBackend {
       players: (players.data ?? []).map(toPlayer),
       room: info,
       actions: (rd.data ?? []).map(toAction),
+      online: [],
     };
   }
 
+  // --- Realtime: una única suscripción activa, reconexión con backoff y resincronización al volver a primer plano ---
+  private closed = true;
+  private attempt = 0;
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private connected = false;
+  private dropped = false;
+  private appHandle: { remove: () => void } | null = null;
+  private onVisible = () => {
+    if (this.closed || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    void this.resume();
+  };
+
+  /** Número de canales abiertos por esta instancia (0 o 1): lo comprueban los tests de idempotencia. */
+  get activeChannels(): number {
+    return this.channel ? 1 : 0;
+  }
+
   subscribe(cb: (e: ChangeEvent) => void): () => void {
+    this.teardown(); // idempotente: nunca dos suscripciones a la vez (StrictMode, remontajes)
     this.emit = cb;
+    this.closed = false;
+    this.attempt = 0;
+    this.connected = false;
+    this.dropped = false;
     window.addEventListener('online', this.onOnline);
+    document.addEventListener('visibilitychange', this.onVisible);
+    void App.addListener('appStateChange', (st) => st.isActive && this.onVisible())
+      .then((h) => {
+        if (this.closed) void h.remove();
+        else this.appHandle = h;
+      })
+      .catch(() => undefined);
     void this.flushOutbox();
+    this.openChannel();
+    return () => this.teardown();
+  }
+
+  private teardown(): void {
+    const had = !this.closed || this.channel !== null;
+    this.closed = true;
+    clearTimeout(this.retry);
+    window.removeEventListener('online', this.onOnline);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisible);
+    this.appHandle?.remove();
+    this.appHandle = null;
+    const ch = this.channel;
+    this.channel = null; // los estados que lleguen de este canal (CLOSED incluido) se ignoran por obsoletos
+    if (ch) void this.sb.removeChannel(ch);
+    if (had) this.emit = null;
+  }
+
+  private openChannel(): void {
+    const stale = this.channel;
+    this.channel = null;
+    if (stale) void this.sb.removeChannel(stale); // se limpia el anterior antes de crear otro
+    const cb = (e: ChangeEvent) => this.emit?.(e);
     const f = `room_id=eq.${this.roomId}`;
-    const ch = this.sb.channel(`room:${this.roomId}`);
+    const ch = this.sb.channel(`room:${this.roomId}`, { config: { presence: { key: this.myId } } });
     const on = (table: string, filter: string | undefined, handle: (payload: { eventType: string; new: Record<string, unknown>; old: Record<string, unknown> }) => void) =>
       ch.on('postgres_changes' as never, { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) } as never, handle as never);
     on('campaign_messages', f, (p) => cb({ table: 'messages', row: toMessage(p.new) }));
@@ -82,24 +146,61 @@ export class RemoteBackend implements SessionBackend {
     on('round_actions', f, (p) => cb({ table: 'actions', row: toAction(p.new) }));
     on('room_players', f, (p) => cb(p.eventType === 'DELETE' ? { table: 'players', row: toPlayer(p.old), deleted: true } : { table: 'players', row: toPlayer(p.new) }));
     on('rooms', `id=eq.${this.roomId}`, (p) => cb({ table: 'room', row: toRoom(p.new) }));
-    let connected = false;
-    let dropped = false;
+    ch.on('presence' as never, { event: 'sync' } as never, (() => cb({ table: 'presence', ids: Object.keys(ch.presenceState()) })) as never);
+    this.channel = ch;
     ch.subscribe((status) => {
+      if (this.channel !== ch) return; // canal obsoleto: sin logs ni reacciones (evita el doble CLOSED)
       log.info('realtime', `canal ${status}`);
       if (status === 'SUBSCRIBED') {
-        // Tras una reconexión se pudieron perder eventos: recarga el snapshot completo.
+        this.attempt = 0;
+        void ch.track({ nickname: this.myName });
         void this.flushOutbox();
-        if (connected && dropped) void this.load().then((snap) => cb({ table: 'resync', row: snap })).catch((e: Error) => log.warn('realtime', 'resync fallido', e.message));
-        connected = true;
-        dropped = false;
-      } else if (connected && (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) dropped = true;
+        if (this.connected && this.dropped) void this.silentRefetch();
+        this.connected = true;
+        this.dropped = false;
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        this.dropped = true;
+        this.scheduleReconnect();
+      }
     });
-    this.channel = ch;
-    return () => {
-      window.removeEventListener('online', this.onOnline);
-      this.emit = null;
-      void this.sb.removeChannel(ch);
-    };
+  }
+
+  /** Backoff ligero (1, 2, 4, 8, 15 s) sin crear canales duplicados. */
+  private scheduleReconnect(): void {
+    if (this.closed || this.retry) return;
+    const delay = Math.min(15_000, 1000 * 2 ** this.attempt++);
+    this.retry = setTimeout(() => {
+      this.retry = undefined;
+      if (!this.closed) this.openChannel();
+    }, delay);
+  }
+
+  /** Al volver a primer plano: reconecta si el canal no está unido y recarga el estado sin ruido. */
+  private async resume(): Promise<void> {
+    const state = (this.channel as unknown as { state?: string } | null)?.state;
+    if (!this.channel || (state && state !== 'joined')) {
+      this.dropped = true;
+      clearTimeout(this.retry);
+      this.retry = undefined;
+      this.openChannel();
+    }
+    await this.silentRefetch();
+  }
+
+  private async silentRefetch(): Promise<void> {
+    try {
+      await this.flushOutbox();
+      this.emit?.({ table: 'resync', row: await this.load() });
+    } catch (e) {
+      log.warn('realtime', 'resync fallido', (e as Error).message);
+    }
+  }
+
+  async setRhythm(r: Rhythm): Promise<void> {
+    const { data, error } = await this.sb.from('rooms').select('config').eq('id', this.roomId).single();
+    if (error) throw new Error(roomError(error.message));
+    const { error: e2 } = await this.sb.from('rooms').update({ pace: paceFor(r), config: { ...(data?.config as object), rhythm: r } }).eq('id', this.roomId);
+    if (e2) throw new Error(roomError(e2.message));
   }
 
   /** Reenvía lo escrito sin conexión (cola persistente en IndexedDB) y retira los marcadores provisionales. */
@@ -209,12 +310,12 @@ export class RemoteBackend implements SessionBackend {
 
 export async function createRoom(name: string, pace: 'directo' | 'asincrono', config: CampaignConfig, nickname: string) {
   const { data, error } = await getSupabase().rpc('create_room', { p_name: name, p_pace: pace, p_config: config, p_nickname: nickname });
-  fail(error, 'crear sala');
+  if (error) throw new Error(roomError(error.message));
   return toRoom(data);
 }
 export async function joinRoom(code: string, nickname: string, spectator: boolean) {
   const { data, error } = await getSupabase().rpc('join_room', { p_code: code, p_nickname: nickname, p_spectator: spectator });
-  fail(error, 'unirse');
+  if (error) throw new Error(roomError(error.message));
   return toRoom(data);
 }
 export interface RoomSummary { id: string; code: string; name: string; pace: 'directo' | 'asincrono'; turnState: string; roundNo: number; players: number; answered: number }
