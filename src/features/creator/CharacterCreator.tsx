@@ -3,7 +3,7 @@ import { TRAITS, TRAIT_LABEL, type Character, type TraitKey } from '@/core/schem
 import { buildCharacter, emptyDraft, traitsValid, validateDraft, type CharacterDraft } from '@/core/characterBuilder';
 import { DILEMMAS, QUIRKS, TRAIT_VALUES } from '@/core/templates';
 import { ARCHETYPES, Portrait } from '@/ui/art/portraits';
-import { Field, Screen } from '@/ui/kit';
+import { AutoTextarea, Field, Screen } from '@/ui/kit';
 
 const STEPS = ['Quién eres', 'Rasgos', 'Dilemas', 'Virtud y defecto', 'Vínculos', 'Secreto'] as const;
 
@@ -44,8 +44,8 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
               </button>
             ))}
           </div>
-          <Field label="Concepto en una frase">
-            <input className="input" value={d.concept} onChange={(e) => patch({ concept: e.target.value })} maxLength={80} placeholder="Ej. Ex-médica de guerra que huye de su pasado" />
+          <Field label="Quién es: concepto, carácter, pasado…">
+            <AutoTextarea value={d.concept} onChange={(v) => patch({ concept: v })} placeholder="Escribe todo lo que quieras. Ej. Ex-médica de guerra que huye de su pasado…" />
           </Field>
         </>
       )}
@@ -100,7 +100,7 @@ export function CharacterCreator({ ownerId, onDone, onCancel }: { ownerId: strin
 
       {step === 5 && (
         <Field label="Un secreto que nadie en la mesa conoce (solo lo ve tu Director privado)">
-          <textarea className="input min-h-28" value={d.secret} onChange={(e) => patch({ secret: e.target.value })} maxLength={500} />
+          <AutoTextarea value={d.secret} onChange={(v) => patch({ secret: v })} maxHeight={420} />
         </Field>
       )}
 

@@ -1,5 +1,7 @@
 
 export interface GenRequest {
+  /** Qué clave preferida usar (narración/texto o imágenes). Por defecto 'text'. */
+  usage?: 'text' | 'image';
   model: string;
   system?: string;
   prompt: string;

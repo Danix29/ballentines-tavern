@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TRAITS, TRAIT_LABEL, type Character, type Clock, type RollRecord, type WorldEntity } from '@/core/schemas/state';
 import { DEGREE_LABEL } from '@/core/rules/d20';
-import { Meter, Modal } from '@/ui/kit';
+import { AutoTextarea, Meter, Modal } from '@/ui/kit';
 import { IconClock, IconFlame, IconKey, IconLock } from '@/ui/icons';
 import { PortraitButton } from '@/features/media/PortraitButton';
 import type { PlayerInfo } from './backend';
@@ -36,17 +36,45 @@ export function ClockView({ c }: { c: Clock }) {
   );
 }
 
-export function SheetView({ ch }: { ch: Character }) {
+/** Concepto largo: recortado con elegancia y expandible; edición con textarea sin límite. */
+function ConceptBlock({ concept, onSave }: { concept: string; onSave?: (c: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState(concept);
+  const long = concept.length > 160 || concept.split('\n').length > 3;
+  if (edit) {
+    return (
+      <div className="mb-3">
+        <AutoTextarea value={draft} onChange={setDraft} />
+        <div className="mt-2 flex gap-2">
+          <button className="btn-primary !py-1.5 text-xs" onClick={() => { onSave?.(draft.trim()); setEdit(false); }}>Guardar</button>
+          <button className="btn !py-1.5 text-xs" onClick={() => { setDraft(concept); setEdit(false); }}>Cancelar</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mb-3 min-w-0">
+      <p className={`narr break-words !text-[15px] text-mute ${open ? '' : 'line-clamp-3'}`}>{concept || 'Sin concepto todavía.'}</p>
+      <div className="mt-1 flex gap-4 text-[11px] uppercase tracking-[0.14em] text-mute">
+        {long && <button className="underline underline-offset-4" onClick={() => setOpen(!open)}>{open ? 'Ver menos' : 'Ver más'}</button>}
+        {onSave && <button className="underline underline-offset-4" onClick={() => { setDraft(concept); setEdit(true); }}>Editar</button>}
+      </div>
+    </div>
+  );
+}
+
+export function SheetView({ ch, onEditConcept }: { ch: Character; onEditConcept?: (c: string) => void }) {
   return (
     <div>
       <div className="mb-3 flex items-center gap-3">
         <PortraitButton character={ch} />
-        <div>
-          <h3 className="text-lg font-semibold">{ch.name}</h3>
-          <p className="text-sm text-mute">{ch.concept}</p>
-          {ch.titles.length > 0 && <p className="text-xs text-accent">{ch.titles.join(' · ')}</p>}
+        <div className="min-w-0">
+          <h3 className="display break-words text-3xl leading-tight">{ch.name}</h3>
+          {ch.titles.length > 0 && <p className="text-xs text-world">{ch.titles.join(' · ')}</p>}
         </div>
       </div>
+      <ConceptBlock concept={ch.concept} onSave={onEditConcept} />
       <div className="mb-3 grid grid-cols-5 gap-1 text-center">
         {TRAITS.map((k) => (
           <div key={k} className="rounded-lg border border-line py-1">
@@ -112,14 +140,14 @@ export function PlayersView({ players, meId }: { players: PlayerInfo[]; meId: st
 }
 
 const TABS = ['Ficha', 'Relojes', 'Lore', 'Tiradas', 'Mesa'] as const;
-export function SidePanel({ onClose, ch, clocks, entities, rolls, players, meId, extra }: { onClose: () => void; ch?: Character; clocks: Clock[]; entities: WorldEntity[]; rolls: RollRecord[]; players: PlayerInfo[]; meId: string; extra?: React.ReactNode }) {
+export function SidePanel({ onClose, ch, clocks, entities, rolls, players, meId, extra, onEditConcept }: { onClose: () => void; ch?: Character; clocks: Clock[]; entities: WorldEntity[]; rolls: RollRecord[]; players: PlayerInfo[]; meId: string; extra?: React.ReactNode; onEditConcept?: (c: string) => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Ficha');
   return (
     <Modal title="Panel de campaña" onClose={onClose}>
       <div className="mb-3 flex gap-1 overflow-x-auto">
         {TABS.map((t) => <button key={t} className={`chip whitespace-nowrap ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
       </div>
-      {tab === 'Ficha' && (ch ? <SheetView ch={ch} /> : <p className="text-sm text-mute">Sin personaje.</p>)}
+      {tab === 'Ficha' && (ch ? <SheetView ch={ch} onEditConcept={onEditConcept} /> : <p className="text-sm text-mute">Sin personaje.</p>)}
       {tab === 'Relojes' && (clocks.length ? clocks.map((c) => <ClockView key={c.id} c={c} />) : <p className="text-sm text-mute">Sin relojes activos.</p>)}
       {tab === 'Lore' && <LoreView entities={entities} />}
       {tab === 'Tiradas' && <RollsView rolls={rolls} />}

@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.1.2',
+    notes: [
+      'Gestor de API Keys: etiquetas, estado, probar clave, activar o desactivar, prioridad y claves distintas para texto e imágenes.',
+      'Rotación automática al alcanzar el límite de una clave, sin cortar la partida.',
+      'El concepto del personaje ya no tiene límite de longitud y se puede editar desde la ficha.',
+    ],
+  },
+  {
     version: '0.1.1',
     notes: [
       'Rediseño completo: negro AMOLED real, tipografía gótica y editorial, iconos propios y atmósfera camaleónica por mundo.',
