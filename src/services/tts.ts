@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { Capacitor } from '@capacitor/core';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { log } from '@/core/logger';
 
 /** Lectura en voz alta con speechSynthesis del WebView (el APK no incluye un plugin nativo de TTS). */
@@ -8,16 +10,39 @@ export const NO_VOICE_MESSAGE = 'Este dispositivo no tiene voz instalada para le
 const START_WATCHDOG_MS = 4000;
 const VOICES_TIMEOUT_MS = 1200;
 
-export const ttsAvailable = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+export const ttsAvailable = (): boolean => nativeTts() || typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 
-/** Narrador y diálogos: las frases entre comillas o tras raya se leen con otro tono. */
+const MAX_CHUNK = 220;
+
+/** Divide un fragmento largo por frase (. ! ? ;) y, si una frase aún supera el límite, por espacios. */
+export function chunkText(text: string, max = MAX_CHUNK): string[] {
+  const out: string[] = [];
+  for (const sentence of text.match(/[^.!?;]+[.!?;]*\s*/g) ?? [text]) {
+    let rest = sentence.trim();
+    while (rest.length > max) {
+      const cut = rest.lastIndexOf(' ', max);
+      const at = cut > 0 ? cut : max;
+      out.push(rest.slice(0, at).trim());
+      rest = rest.slice(at).trim();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+
+/** Narrador y diálogos (otro tono); los tramos largos se subdividen para evitar cortes en Android. */
 export function splitSpeech(text: string): { text: string; dialogue: boolean }[] {
   return text
     .split(/(«[^»]*»|"[^"]*"|—[^—\n]*)/g)
     .filter((p) => p.trim())
-    .map((p) => ({ text: p.replace(/[«»"—]/g, '').trim(), dialogue: /^(«|"|—)/.test(p) }))
-    .filter((p) => p.text);
+    .flatMap((p) => {
+      const dialogue = /^(«|"|—)/.test(p);
+      return chunkText(p.replace(/[«»"—]/g, '').trim()).map((t) => ({ text: t, dialogue }));
+    });
 }
+
+let runId = 0;
+const nativeTts = (): boolean => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('TextToSpeech');
 
 /** Espera a onvoiceschanged un tiempo corto; si getVoices() sigue vacío no se aborta (se habla igualmente con lang es-ES). */
 async function loadVoices(): Promise<SpeechSynthesisVoice[]> {
@@ -36,7 +61,9 @@ async function loadVoices(): Promise<SpeechSynthesisVoice[]> {
 }
 
 export function stopSpeaking(): void {
-  if (ttsAvailable()) window.speechSynthesis.cancel();
+  runId++; // invalida lecturas en curso, incluidas las que aún esperan a las voces
+  if (nativeTts()) void TextToSpeech.stop().catch(() => undefined);
+  else if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   useTts.setState({ speakingId: null });
 }
 
@@ -55,12 +82,15 @@ export async function speakMessage(id: string, text: string, onProblem: (msg: st
     log.warn('tts', 'speechSynthesis no disponible en este WebView');
     return onProblem(NO_VOICE_MESSAGE);
   }
+  const myRun = ++runId;
+  const parts = splitSpeech(text);
+  if (parts.length === 0) return;
+  if (nativeTts()) return speakNative(id, parts, myRun, onProblem);
   const synth = window.speechSynthesis;
   synth.cancel(); // desatasca colas colgadas de lecturas anteriores
   const voices = await loadVoices();
+  if (myRun !== runId) return; // otra lectura o un stop se adelantó mientras esperábamos las voces
   const voice = voices.find((v) => v.lang?.toLowerCase().startsWith('es'));
-  const parts = splitSpeech(text);
-  if (parts.length === 0) return;
   useTts.setState({ speakingId: id });
   let started = false;
   let failed = false;
@@ -89,4 +119,22 @@ export async function speakMessage(id: string, text: string, onProblem: (msg: st
     if (i === parts.length - 1) u.onend = () => { clearTimeout(watchdog); if (useTts.getState().speakingId === id) useTts.setState({ speakingId: null }); };
     synth.speak(u);
   });
+}
+
+/** Motor nativo (plugin Capacitor): fragmentos en secuencia comprobando que la lectura sigue vigente entre cada uno. */
+async function speakNative(id: string, parts: { text: string; dialogue: boolean }[], myRun: number, onProblem: (msg: string) => void): Promise<void> {
+  useTts.setState({ speakingId: id });
+  try {
+    await TextToSpeech.stop().catch(() => undefined);
+    for (const p of parts) {
+      if (myRun !== runId) return;
+      await TextToSpeech.speak({ text: p.text, lang: 'es-ES', rate: p.dialogue ? 1.05 : 0.95, pitch: p.dialogue ? 1.25 : 0.85, volume: 1, category: 'playback', queueStrategy: 0 });
+    }
+  } catch (e) {
+    if (myRun !== runId) return; // detenido a propósito
+    log.warn('tts', `Fallo del TTS nativo: ${(e as Error).message}`);
+    onProblem(NO_VOICE_MESSAGE);
+  } finally {
+    if (myRun === runId && useTts.getState().speakingId === id) useTts.setState({ speakingId: null });
+  }
 }

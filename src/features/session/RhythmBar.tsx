@@ -13,7 +13,7 @@ export function RhythmBar({ snap, backend, onError }: { snap: SessionSnapshot; b
     <div className="relative z-10 flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 text-xs">
       <span className="text-[11px] uppercase tracking-[0.12em] text-mute">{RHYTHM_LABEL[rhythm]}{rhythm === 'hibrido' ? ` · ${online} de ${active.length} conectados` : ''}</span>
       {isHost && (['hibrido', 'directo', 'esperar'] as Rhythm[]).map((r) => <button key={r} className={`chip ${rhythm === r ? 'chip-on' : ''}`} onClick={() => void backend.setRhythm?.(r).catch((e: Error) => onError(e.message))}>{RHYTHM_LABEL[r]}</button>)}
-      {rhythm !== 'esperar' && isHost && <button className="chip ml-auto chip-on" disabled={room.turnState === 'awaiting_ai'} onClick={() => void backend.requestTurn().catch((e: Error) => onError(e.message))}>Resolver turno ahora</button>}
+      {isHost && <button className="chip ml-auto chip-on" disabled={room.turnState === 'awaiting_ai'} onClick={() => void backend.requestTurn().catch((e: Error) => onError(e.message))}>Resolver turno ahora</button>}
     </div>
   );
 }

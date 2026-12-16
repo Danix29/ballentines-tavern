@@ -35,6 +35,9 @@ export function collectPendingInput(snap: SessionSnapshot): TurnInput {
 
 let running = false;
 let controller: AbortController | null = null;
+// Los susurros OOC (modelo rápido, privados) van por su propio carril: no esperan al turno público ni lo bloquean.
+let whisperRunning = false;
+let whisperController: AbortController | null = null;
 let userCancelled = false;
 /** Presupuesto máximo de un turno: por debajo del TTL del Turn Lock (90 s). */
 const TURN_BUDGET_MS = 80_000;
@@ -49,18 +52,21 @@ export function armBudget(ac: AbortController, ms: number = TURN_BUDGET_MS): () 
 export function cancelTurn(): void {
   userCancelled = true;
   controller?.abort();
+  whisperController?.abort();
 }
 
 /** Dispara un turno del Director (con Turn Lock en salas online). */
 export async function triggerDirector(me: { id: string; name: string }, extra?: Partial<TurnInput>): Promise<RunOutcome> {
   const { backend } = useSession.getState();
-  if (!backend || running) return 'busy';
-  running = true;
-  userCancelled = false;
-  controller = new AbortController();
-  const signal = controller.signal;
+  const isWhisper = !!extra?.whisper;
+  if (!backend || (isWhisper ? whisperRunning : running)) return 'busy';
+  const ac = new AbortController();
+  if (isWhisper) { whisperRunning = true; whisperController = ac; } else { running = true; userCancelled = false; controller = ac; }
+  /** Un carril no apaga el indicador de ocupado mientras el otro siga activo. */
+  const otherActive = () => (isWhisper ? running : whisperRunning);
+  const signal = ac.signal;
   const budgetEnd = Date.now() + TURN_BUDGET_MS;
-  const disarm = armBudget(controller);
+  const disarm = armBudget(ac);
   const store = useSession.getState();
   store.setBusy(true);
   useRuntime.getState().set({ lockState: backend.kind === 'remote' ? 'reclamando…' : 'local' });
@@ -86,7 +92,7 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
   try {
     if (backend.kind === 'local' || extra?.whisper) {
       await work();
-      store.setBusy(false);
+      if (!otherActive()) store.setBusy(false);
       return 'done';
     }
     const outcome = await runWithTurnLock(backend.lock, work);
@@ -97,22 +103,23 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
       failed_nokeys: 'No hay ninguna API Key de Gemini configurada.',
       failed_error: 'El turno ha fallado. Puedes reintentarlo.',
     };
-    store.setBusy(false, msg[outcome] ?? null);
+    if (!otherActive()) store.setBusy(false, msg[outcome] ?? null);
     return outcome;
   } catch (e) {
     if (e instanceof AbortedError) {
       // Cancelación del jugador: silencio. Expiración del presupuesto de 80 s: mensaje claro.
-      store.setBusy(false, userCancelled ? null : 'El Director ha tardado demasiado en responder. Puedes reintentarlo.');
+      if (!otherActive()) store.setBusy(false, userCancelled ? null : 'El Director ha tardado demasiado en responder. Puedes reintentarlo.');
       return 'failed_error';
     }
     log.error('turn', 'Turno fallido', (e as Error).message);
-    store.setBusy(false, friendlyMessage(e));
+    if (!otherActive()) store.setBusy(false, friendlyMessage(e));
     return 'failed_error';
   } finally {
     disarm();
-    running = false;
-    controller = null;
-    useSession.getState().setWait(null);
-    useRuntime.getState().set({ lockState: 'libre' });
+    if (isWhisper) { whisperRunning = false; whisperController = null; } else { running = false; controller = null; }
+    if (!otherActive()) {
+      useSession.getState().setWait(null);
+      useRuntime.getState().set({ lockState: 'libre' });
+    }
   }
 }

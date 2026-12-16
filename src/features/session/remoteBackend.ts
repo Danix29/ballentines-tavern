@@ -28,7 +28,7 @@ const looksOffline = (e: unknown): boolean => (typeof navigator !== 'undefined' 
 export class RemoteBackend implements SessionBackend {
   readonly kind = 'remote' as const;
   private emit: ((e: ChangeEvent) => void) | null = null;
-  private onOnline = () => void this.silentRefetch();
+  private onOnline = () => void this.resume();
   private channel: RealtimeChannel | null = null;
   constructor(
     private readonly roomId: string,
@@ -168,6 +168,7 @@ export class RemoteBackend implements SessionBackend {
   /** Backoff ligero (1, 2, 4, 8, 15 s) sin crear canales duplicados. */
   private scheduleReconnect(): void {
     if (this.closed || this.retry) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return; // esperará al evento 'online'
     const delay = Math.min(15_000, 1000 * 2 ** this.attempt++);
     this.retry = setTimeout(() => {
       this.retry = undefined;
@@ -183,7 +184,7 @@ export class RemoteBackend implements SessionBackend {
       clearTimeout(this.retry);
       this.retry = undefined;
       this.openChannel();
-    }
+    } else void this.channel.track({ nickname: this.myName }); // restaura Presence tras segundo plano
     await this.silentRefetch();
   }
 
@@ -303,8 +304,7 @@ export class RemoteBackend implements SessionBackend {
     await this.sb.from('room_players').update({ typing_until: new Date(Date.now() + 4000).toISOString() }).eq('room_id', this.roomId).eq('user_id', this.myId);
   }
   close() {
-    if (this.channel) void this.sb.removeChannel(this.channel);
-    this.channel = null;
+    this.teardown();
   }
 }
 

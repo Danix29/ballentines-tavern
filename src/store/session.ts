@@ -76,7 +76,11 @@ export const useSession = create<SessionState>((set, get) => ({
         case 'config': snap.config = e.row; break;
         case 'presence': snap.online = e.ids; break;
         case 'drop': snap.messages = snap.messages.filter((m) => m.id !== e.id); break;
-        case 'resync': return { snap: { ...e.row, online: s.snap.online } };
+        case 'resync': {
+          // Conserva los mensajes optimistas aún sin confirmar y la presencia actual.
+          const pending = s.snap.messages.filter((m) => m.id.startsWith('pending:'));
+          return { snap: { ...e.row, online: s.snap.online, messages: [...e.row.messages, ...pending].sort((a, b) => a.createdAt - b.createdAt) } };
+        }
         case 'rolls': snap.rolls = upsert(snap.rolls, e.row); break;
         case 'room': snap.room = e.row; if (e.row.config) snap.config = e.row.config; if (snap.room.roundNo !== s.snap.room?.roundNo) snap.actions = []; break;
         case 'players':
