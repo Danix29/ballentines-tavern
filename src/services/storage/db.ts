@@ -21,6 +21,8 @@ export interface MapRow { campaignId: string; positions: Record<string, { x: num
 export interface HofRow { id: string; campaignId: string; title: string; epilogue: string; endedAt: number; chapters: number; characters: string[] }
 export interface OutboxRow { id: string; campaignId: string; payload: unknown; createdAt: number }
 
+export interface TtsRow { key: string; blob: Blob; bytes: number; updatedAt: number }
+
 export interface ImageRow {
   key: string;
   blob: string; // data URL comprimido
@@ -44,6 +46,7 @@ class TavernDB extends Dexie {
   outbox!: EntityTable<OutboxRow, 'id'>;
   stories!: EntityTable<StoryRow, 'id'>;
   storyRuns!: EntityTable<StoryRun, 'id'>;
+  ttsCache!: EntityTable<TtsRow, 'key'>;
 
   constructor() {
     super('ballentines-tavern');
@@ -69,6 +72,8 @@ class TavernDB extends Dexie {
       stories: '&id, source, downloadedAt',
       storyRuns: '&id, storyId, updatedAt',
     });
+    // v4: caché de audio narrado (no entra en las copias de seguridad).
+    this.version(4).stores({ ttsCache: '&key, updatedAt' });
   }
 }
 

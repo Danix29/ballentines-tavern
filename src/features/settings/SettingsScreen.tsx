@@ -10,6 +10,7 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { AccountSection } from './AccountSection';
 import { ModelSelect } from './ModelSelect';
 import { NarratorStyles } from './NarratorStyles';
+import { NarratorVoice } from './NarratorVoice';
 import { enableNotifications } from '@/services/notify';
 import { IMAGE_PRESETS, TEXT_PRESETS } from '@/core/models';
 import { KeysSection } from './KeysSection';
@@ -83,6 +84,8 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         </div>
 
         <NarratorStyles />
+
+        <NarratorVoice />
 
         <AccountSection />
 

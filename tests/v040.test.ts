@@ -154,7 +154,7 @@ describe('salto al Director IA', () => {
     const run = choose(c, createRun(c, hero()), 'coger');
     await db.storyRuns.put(run);
     const before = JSON.stringify(await db.storyRuns.get(run.id));
-    const id = await handoffOfflineRunToAI(run, c, 'Ana');
+    const id = await handoffOfflineRunToAI(run, c);
     const campaign = await db.campaigns.get(id);
     expect(campaign?.config.storyModule?.state).toMatch(/llave/);
     expect(buildSystemPrompt(campaign!.config)).toContain('HISTORIA BASE');

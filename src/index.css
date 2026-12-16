@@ -25,6 +25,8 @@ body {
 /* Cormorant es de ojo pequeño: se escala respecto a la preferencia de tamaño del usuario. */
 .narr { font-family: var(--font-narr); font-size: calc(var(--narr-size) * 1.18); line-height: var(--narr-lh); white-space: pre-wrap; }
 .narr-i { font-style: italic; }
+/* Capitular del modo Novela: pegada al resto de la primera palabra (WebView de Android incluido). */
+.dropcap::first-letter { float: left; font-family: var(--font-narr); font-size: 2.7em; line-height: 0.85; margin: 0.04em 0.05em 0 0; padding: 0; letter-spacing: 0; }
 
 .btn { @apply rounded-2xl border border-line bg-transparent px-4 py-2.5 text-sm font-medium text-fg transition active:scale-[0.98] disabled:opacity-40; }
 .btn-primary { @apply btn; background: rgb(var(--world) / 0.18); border-color: rgb(var(--world) / 0.45); }

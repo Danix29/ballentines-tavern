@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { keyRing } from '@/store/runtime';
 import { SETTINGS } from '@/core/templates';
 import { applyWorldAccent } from '@/core/world';
 import { friendlyMessage } from '@/core/gemini/errors';
@@ -16,7 +15,7 @@ import { Modal } from '@/ui/kit';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { CreditsCard } from './CreditsCard';
 import { OfflineStoryBackend, historyMessages, nodeOf, visibleChoices } from './offlineEngine';
-import { handoffOfflineRunToAI } from './aiAdapter';
+import { handoffOfflineRunToAI, settingsActionFor } from './aiAdapter';
 
 const RollOverlay = lazy(() => import('@/features/dice3d/RollOverlay').then((m) => ({ default: m.RollOverlay })));
 const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
@@ -35,7 +34,6 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
   const busyRef = useRef(false);
   const readMode = useSettings((s) => s.readMode);
   const setSettings = useSettings((s) => s.set);
-  const nickname = useSettings((s) => s.nickname) || 'Viajero';
   const moments = useProfile((s) => s.moments);
   const toggleMoment = useProfile((s) => s.toggleMoment);
   const toast = (m: string, action?: { label: string; run: () => void }) => useToast.getState().show(m, action);
@@ -88,9 +86,9 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
   const mark = (m: Message) => toast(toggleMoment({ campaign: cart.title, campaignId: run.id, messageId: m.id, author: 'Narrador', text: m.text.slice(0, 280) }) ? 'Pasaje marcado.' : 'Marcador quitado.');
   const handoff = () =>
     exclusive(() =>
-      handoffOfflineRunToAI(run, cart, nickname)
+      handoffOfflineRunToAI(run, cart)
         .then(() => onAI())
-        .catch((e: unknown) => toast(friendlyMessage(e), keyRing.hasAny() ? undefined : { label: 'Ir a Ajustes', run: onOpenSettings })),
+        .catch((e: unknown) => toast(friendlyMessage(e), settingsActionFor(onOpenSettings))),
     );
   const jump = (id?: string) => {
     setPanel(null);
@@ -116,7 +114,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
         <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={() => setPanel('menu')} aria-label="Más"><IconMenu size={20} /></button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <ChatLog messages={historyMessages(run)} meId={backend.myId} mode={readMode} markedIds={new Set(mine.map((m) => m.messageId!))} onSpeak={(m) => void speakMessage(m.id, m.text, (t) => toast(t))} onMark={mark} />
+        <ChatLog messages={historyMessages(run)} meId={backend.myId} mode={readMode} markedIds={new Set(mine.map((m) => m.messageId!))} onSpeak={(m) => void speakMessage(m.id, m.text, (t) => toast(t), { style: SETTINGS.find((t) => t.id === cart.settingId)?.tagline })} onMark={mark} />
       </div>
       <div className="max-h-[45%] space-y-2 overflow-y-auto border-t border-line p-3">
         {run.finished ? (

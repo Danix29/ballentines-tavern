@@ -77,7 +77,10 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     if (!snap) return;
     const input = { ...collectPendingInput(snap), ...extra };
     const active = snap.characters.find((c) => c.id === useSession.getState().activeCharacterId);
-    if (input.actions.length === 0 && !input.rollReport && !input.whisper) throw new Error('No hay acciones pendientes');
+    if (input.actions.length === 0 && !input.rollReport && !input.whisper) {
+      if (snap.messages.some((m) => m.role === 'narrator')) return;
+      throw new Error('No hay acciones pendientes');
+    }
     useRuntime.getState().set({ lockState: 'adquirido' });
     const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal, budgetEnd), { activeCharacterName: active?.name, ...input }, me), {
       isRetryable: (e) => e instanceof DirectorBusyError,
