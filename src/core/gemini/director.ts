@@ -36,7 +36,7 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
   if (!deps.ring.hasAny()) throw new NoKeysError();
   const tried = new Set<string>();
   for (;;) {
-    const key = deps.ring.available().find((k) => !tried.has(k.id));
+    const key = deps.ring.available(req.usage ?? 'text').find((k) => !tried.has(k.id));
     if (!key) throw new QuotaExhaustedError();
     tried.add(key.id);
     const t0 = Date.now();
@@ -46,14 +46,16 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
       return res.text;
     } catch (e) {
       const kind = classifyError(e);
-      log.warn('gemini', `Fallo (${kind}) con ${key.label}`, { model: req.model, msg: (e as Error).message });
       if (kind === 'quota') {
+        // Rotación silenciosa: el jugador no ve error; queda constancia discreta en el diagnóstico.
+        log.info('gemini', `Límite alcanzado con «${key.label}»; rotando a la siguiente clave activa`, { model: req.model });
         deps.ring.markExhausted(key.id);
         continue;
       }
+      log.warn('gemini', `Fallo (${kind}) con ${key.label}`, { model: req.model, msg: (e as Error).message });
       if (kind === 'notfound') throw new ModelUnavailableError(req.model);
       if (kind === 'auth') {
-        deps.ring.markExhausted(key.id, 10 * 60_000);
+        deps.ring.markInvalid(key.id);
         continue;
       }
       throw e;

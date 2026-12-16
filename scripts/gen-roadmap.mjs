@@ -46,7 +46,7 @@ const groups = [
     ['Rebobinar / ramificar escena', P, ''],
     ['Susurro al Director (OOC)', I, ''],
     ['Control de longitud de narración', I, 'densidad literaria pendiente'],
-    ['Gestor de múltiples API Keys con rotación', I, ''],
+    ['Gestor de múltiples API Keys con rotación', I, 'etiquetas, estado con cuenta atrás, probar clave, prioridad, asignación por uso (texto/imágenes)'],
     ['Monitor de tokens y ventana de contexto', B, 'contador acumulado; falta ventana activa'],
     ['Retratos/escenas bajo demanda con caché', I, 'desactivado por defecto; retratos de arquetipo locales incluidos'],
   ]],

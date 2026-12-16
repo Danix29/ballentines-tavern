@@ -225,7 +225,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
           <p className="text-sm text-mute">Toca cuando esté listo</p>
         </button>
       )}
-      {panel && <SidePanel onClose={() => setPanel(false)} ch={active} clocks={snap.clocks} entities={snap.entities} rolls={snap.rolls} players={snap.players} meId={backend.myId} extra={<>{mine.length > 1 && !isPass && <div className="mt-3">{mine.map((c) => <button key={c.id} className="chip mr-1" onClick={() => setActive(c.id)}>{c.name}</button>)}</div>}{room && <RoomShare code={room.code} />}</>} />}
+      {panel && <SidePanel onClose={() => setPanel(false)} onEditConcept={active && (!remote || active.ownerId === backend.myId) ? (c) => { const next = { ...active, concept: c }; void backend.saveCharacter(next).then(() => useSession.getState().apply({ table: 'characters', row: next })).catch((e: Error) => useSession.getState().setBusy(false, e.message)); } : undefined} ch={active} clocks={snap.clocks} entities={snap.entities} rolls={snap.rolls} players={snap.players} meId={backend.myId} extra={<>{mine.length > 1 && !isPass && <div className="mt-3">{mine.map((c) => <button key={c.id} className="chip mr-1" onClick={() => setActive(c.id)}>{c.name}</button>)}</div>}{room && <RoomShare code={room.code} />}</>} />}
       {rollPlan && <Suspense fallback={null}><RollOverlay plan={rollPlan.plan} onClose={(o) => void onRollDone(o)} /></Suspense>}
     </div>
   );

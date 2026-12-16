@@ -34,7 +34,7 @@ export async function generateImage(key: string, prompt: string): Promise<string
   if (!flag('imageGeneration')) throw new Error('La generación de imágenes está pausada por feature flag');
   if (!s.imagesEnabled) throw new Error('La generación de imágenes está desactivada en Ajustes');
   let lastErr: unknown = new Error('No hay API Key de Gemini');
-  for (const k of keyRing.available()) {
+  for (const k of keyRing.available('image')) {
     try {
       const res = await geminiImage(k.key, s.imageModel, prompt);
       const blob = await compressImage(res.base64, res.mime);

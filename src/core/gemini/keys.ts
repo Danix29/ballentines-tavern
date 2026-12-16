@@ -2,25 +2,47 @@ export interface StoredKey {
   id: string;
   label: string;
   key: string;
+  /** Ausente en datos antiguos = activa. */
+  enabled?: boolean;
+  /** Rechazada por Gemini (401/403): no se usa hasta que "Probar clave" la valide de nuevo. */
+  invalid?: boolean;
 }
 export interface KV {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
 }
+export type KeyUsage = 'text' | 'image';
+export type KeyStatus = 'activa' | 'pausa' | 'invalida' | 'desactivada';
+export interface KeyAssignment {
+  /** Clave preferida para narración y texto (null = automática por prioridad). */
+  text: string | null;
+  /** Clave preferida para imágenes (null = la misma que texto). */
+  image: string | null;
+}
 
 const STORAGE_KEY = 'bt.gemini.keys';
+const COOLDOWN_KEY = 'bt.gemini.cooldowns';
+const ASSIGN_KEY = 'bt.gemini.assign';
 const DEFAULT_COOLDOWN_MS = 60_000;
 
 /**
- * Anillo local de API Keys de Gemini. Las claves jamás salen del dispositivo.
- * La clave "agotada" (429) entra en enfriamiento y se rota a la siguiente.
+ * Anillo local de API Keys de Gemini (BYOK): las claves jamás salen del dispositivo.
+ * Orden de la lista = prioridad. Una clave con límite (429) entra en enfriamiento con cuenta atrás
+ * (persistida, sobrevive a un reinicio) y la rotación pasa sola a la siguiente clave activa.
  */
 export class KeyRing {
   private cooldown = new Map<string, number>();
   constructor(
     private readonly kv: KV,
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    try {
+      const raw = JSON.parse(kv.getItem(COOLDOWN_KEY) ?? '{}') as Record<string, number>;
+      for (const [id, until] of Object.entries(raw)) if (until > now()) this.cooldown.set(id, until);
+    } catch {
+      /* sin cooldowns previos */
+    }
+  }
 
   list(): StoredKey[] {
     try {
@@ -30,9 +52,14 @@ export class KeyRing {
       return [];
     }
   }
-
   private save(keys: StoredKey[]): void {
     this.kv.setItem(STORAGE_KEY, JSON.stringify(keys));
+  }
+  private patch(id: string, p: Partial<StoredKey>): void {
+    this.save(this.list().map((k) => (k.id === id ? { ...k, ...p } : k)));
+  }
+  private persistCooldowns(): void {
+    this.kv.setItem(COOLDOWN_KEY, JSON.stringify(Object.fromEntries(this.cooldown)));
   }
 
   add(key: string, label = ''): StoredKey {
@@ -40,34 +67,89 @@ export class KeyRing {
     if (clean.length < 20) throw new Error('La API Key parece demasiado corta');
     const keys = this.list();
     if (keys.some((k) => k.key === clean)) throw new Error('Esa clave ya está guardada');
-    const entry = { id: crypto.randomUUID(), label: label.trim() || `Clave ${keys.length + 1}`, key: clean };
+    const entry: StoredKey = { id: crypto.randomUUID(), label: label.trim() || `Clave ${keys.length + 1}`, key: clean, enabled: true };
     this.save([...keys, entry]);
     return entry;
   }
-
+  rename(id: string, label: string): void {
+    const l = label.trim();
+    if (l) this.patch(id, { label: l.slice(0, 40) });
+  }
+  setEnabled(id: string, enabled: boolean): void {
+    this.patch(id, { enabled });
+  }
+  /** Sube (-1) o baja (+1) la prioridad de una clave. */
+  move(id: string, dir: -1 | 1): void {
+    const keys = this.list();
+    const i = keys.findIndex((k) => k.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= keys.length) return;
+    [keys[i], keys[j]] = [keys[j] as StoredKey, keys[i] as StoredKey];
+    this.save(keys);
+  }
   remove(id: string): void {
     this.save(this.list().filter((k) => k.id !== id));
     this.cooldown.delete(id);
+    this.persistCooldowns();
+    const a = this.getAssignment();
+    this.kv.setItem(ASSIGN_KEY, JSON.stringify({ text: a.text === id ? null : a.text, image: a.image === id ? null : a.image }));
   }
 
   markExhausted(id: string, ms = DEFAULT_COOLDOWN_MS): void {
     this.cooldown.set(id, this.now() + ms);
+    this.persistCooldowns();
   }
-
+  clearCooldown(id: string): void {
+    this.cooldown.delete(id);
+    this.persistCooldowns();
+  }
+  markInvalid(id: string): void {
+    this.patch(id, { invalid: true });
+  }
+  clearInvalid(id: string): void {
+    this.patch(id, { invalid: false });
+  }
+  cooldownLeftMs(id: string): number {
+    return Math.max(0, (this.cooldown.get(id) ?? 0) - this.now());
+  }
   isCoolingDown(id: string): boolean {
-    return (this.cooldown.get(id) ?? 0) > this.now();
+    return this.cooldownLeftMs(id) > 0;
   }
 
-  /** Claves utilizables ahora, en orden (principal primero). */
-  available(): StoredKey[] {
-    return this.list().filter((k) => !this.isCoolingDown(k.id));
+  status(id: string): KeyStatus {
+    const k = this.list().find((x) => x.id === id);
+    if (!k || k.enabled === false) return 'desactivada';
+    if (k.invalid) return 'invalida';
+    return this.isCoolingDown(id) ? 'pausa' : 'activa';
   }
 
+  getAssignment(): KeyAssignment {
+    try {
+      const a = JSON.parse(this.kv.getItem(ASSIGN_KEY) ?? '{}') as Partial<KeyAssignment>;
+      return { text: a.text ?? null, image: a.image ?? null };
+    } catch {
+      return { text: null, image: null };
+    }
+  }
+  setAssignment(usage: KeyUsage, id: string | null): void {
+    this.kv.setItem(ASSIGN_KEY, JSON.stringify({ ...this.getAssignment(), [usage]: id }));
+  }
+
+  /** Claves utilizables ahora para un uso, en orden de intento: la preferida primero y el resto por prioridad. */
+  available(usage: KeyUsage = 'text'): StoredKey[] {
+    const usable = this.list().filter((k) => this.status(k.id) === 'activa');
+    const a = this.getAssignment();
+    const preferred = usage === 'image' ? (a.image ?? a.text) : a.text;
+    const first = usable.find((k) => k.id === preferred);
+    return first ? [first, ...usable.filter((k) => k.id !== first.id)] : usable;
+  }
+
+  /** ¿Hay alguna clave que se pueda usar (activa y no inválida), aunque esté en pausa? */
   hasAny(): boolean {
-    return this.list().length > 0;
+    return this.list().some((k) => k.enabled !== false && !k.invalid);
   }
 
   static mask(key: string): string {
-    return key.length > 8 ? `${key.slice(0, 4)}…${key.slice(-4)}` : '••••';
+    return key.length > 8 ? `${key.slice(0, 4)}••••${key.slice(-4)}` : '••••';
   }
 }

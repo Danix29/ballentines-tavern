@@ -82,3 +82,25 @@ export function Modal({ onClose, children, title }: { onClose: () => void; child
 
 /** Etiqueta de sección: mayúsculas espaciadas, gris apagado. */
 export const Eyebrow = ({ children, className = '' }: { children: ReactNode; className?: string }) => <p className={`label !mb-0 ${className}`}>{children}</p>;
+
+/** Textarea con crecimiento automático y sin límite de longitud (con scroll suave a partir de una altura máxima). */
+export function AutoTextarea({ value, onChange, className = '', maxHeight = 320, ...rest }: { value: string; onChange: (v: string) => void; className?: string; maxHeight?: number; placeholder?: string; autoFocus?: boolean; 'aria-label'?: string }) {
+  const grow = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
+  };
+  return (
+    <textarea
+      ref={grow}
+      rows={2}
+      className={`input resize-none overflow-y-auto break-words [scroll-behavior:smooth] ${className}`}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value);
+        grow(e.target);
+      }}
+      {...rest}
+    />
+  );
+}

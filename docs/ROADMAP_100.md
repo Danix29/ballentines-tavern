@@ -59,7 +59,7 @@ Generado con `node scripts/gen-roadmap.mjs`. Un test verifica que hay exactament
 | 35 | Rebobinar / ramificar escena | `PENDIENTE` |  |
 | 36 | Susurro al Director (OOC) | `IMPLEMENTADO` |  |
 | 37 | Control de longitud de narración | `IMPLEMENTADO` | densidad literaria pendiente |
-| 38 | Gestor de múltiples API Keys con rotación | `IMPLEMENTADO` |  |
+| 38 | Gestor de múltiples API Keys con rotación | `IMPLEMENTADO` | etiquetas, estado con cuenta atrás, probar clave, prioridad, asignación por uso (texto/imágenes) |
 | 39 | Monitor de tokens y ventana de contexto | `BASE_LISTA` | contador acumulado; falta ventana activa |
 | 40 | Retratos/escenas bajo demanda con caché | `IMPLEMENTADO` | desactivado por defecto; retratos de arquetipo locales incluidos |
 
