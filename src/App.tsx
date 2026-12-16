@@ -59,7 +59,7 @@ export default function App() {
 
 function AppInner() {
   const [view, setView] = useState<View>({ name: 'home' });
-  const [back, setBack] = useState<'home' | 'session' | 'account'>('home');
+  const [back, setBack] = useState<'home' | 'session' | 'account' | { name: 'story'; runId: string }>('home');
   const [tab, setTab] = useState<Tab>('Jugar');
   const [newOpts, setNewOpts] = useState<{ prefill?: WorldPick; mode?: PlayMode }>({});
   const [err, setErr] = useState('');
@@ -141,7 +141,7 @@ function AppInner() {
   const openSettings = () => { setBack('home'); setView({ name: 'settings' }); };
   switch (view.name) {
     case 'settings':
-      return <SettingsScreen onBack={() => setView(back === 'session' ? { name: 'session' } : back === 'account' ? { name: 'account' } : { name: 'home' })} />;
+      return <SettingsScreen onBack={() => setView(typeof back === 'object' ? back : back === 'session' ? { name: 'session' } : back === 'account' ? { name: 'account' } : { name: 'home' })} />;
     case 'newWorld':
       return <WorldCreator onOpenSettings={openSettings} onCancel={() => setView({ name: 'home' })} onDone={() => { setTab('Mundos'); setView({ name: 'home' }); }} />;
     case 'account':
@@ -163,7 +163,7 @@ function AppInner() {
     case 'joinChar':
       return <CharacterCreator ownerId={useSession.getState().backend?.myId ?? ''} onCancel={exitSession} onDone={(ch) => void guard(async () => { await addMyCharacter(ch); setView({ name: 'session' }); })} />;
     case 'story':
-      return <ErrorBoundary label="historia"><StoryPlayer runId={view.runId} onExit={() => { setTab('Historias'); setView({ name: 'home' }); }} onAI={() => setView({ name: 'session' })} onOpenSettings={openSettings} /></ErrorBoundary>;
+      return <ErrorBoundary label="historia"><StoryPlayer runId={view.runId} onExit={() => { setTab('Historias'); setView({ name: 'home' }); }} onAI={() => setView({ name: 'session' })} onOpenSettings={() => { setBack({ name: 'story', runId: view.runId }); setView({ name: 'settings' }); }} /></ErrorBoundary>;
     case 'session':
       return <ErrorBoundary label="partida"><SessionScreen onExit={exitSession} onOpenSettings={() => { setBack('session'); setView({ name: 'settings' }); }} /></ErrorBoundary>;
     default: {

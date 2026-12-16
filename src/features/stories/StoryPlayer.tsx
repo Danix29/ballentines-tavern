@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { keyRing } from '@/store/runtime';
 import { SETTINGS } from '@/core/templates';
 import { applyWorldAccent } from '@/core/world';
 import { friendlyMessage } from '@/core/gemini/errors';
@@ -30,6 +31,8 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
   const [rolling, setRolling] = useState(false);
   const [dice, setDice] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const readMode = useSettings((s) => s.readMode);
   const setSettings = useSettings((s) => s.set);
   const nickname = useSettings((s) => s.nickname) || 'Viajero';
@@ -71,9 +74,24 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
   const pending = run.pendingCheck ? node.choices.find((c) => c.id === run.pendingCheck!.choiceId)?.check : undefined;
   const choices = visibleChoices(cart, run);
   const mine = moments.filter((m) => m.campaignId === run.id);
-  const step = (p: Promise<StoryRun>) => void p.then(setRun).catch((e: Error) => toast(e.message));
+  /** Serializa las acciones: un doble toque no avanza dos veces ni crea dos campañas. */
+  const exclusive = (fn: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    void fn().finally(() => {
+      busyRef.current = false;
+      setBusy(false);
+    });
+  };
+  const step = (action: () => Promise<StoryRun>) => exclusive(() => action().then(setRun).catch((e: Error) => toast(e.message)));
   const mark = (m: Message) => toast(toggleMoment({ campaign: cart.title, campaignId: run.id, messageId: m.id, author: 'Narrador', text: m.text.slice(0, 280) }) ? 'Pasaje marcado.' : 'Marcador quitado.');
-  const handoff = () => void handoffOfflineRunToAI(run, cart, nickname).then(onAI).catch((e: unknown) => toast(friendlyMessage(e), { label: 'Ir a Ajustes', run: onOpenSettings }));
+  const handoff = () =>
+    exclusive(() =>
+      handoffOfflineRunToAI(run, cart, nickname)
+        .then(() => onAI())
+        .catch((e: unknown) => toast(friendlyMessage(e), keyRing.hasAny() ? undefined : { label: 'Ir a Ajustes', run: onOpenSettings })),
+    );
   const jump = (id?: string) => {
     setPanel(null);
     setTimeout(() => document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
@@ -104,19 +122,19 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
         {run.finished ? (
           <>
             <p className="display text-center text-2xl text-world">{ENDING[run.finished]}</p>
-            <button className="btn-primary w-full py-3" onClick={handoff}>Continuar con el Director IA</button>
+            <button className="btn-primary w-full py-3" disabled={busy} onClick={handoff}>Continuar con el Director IA</button>
             <button className="btn w-full" onClick={() => setPanel('credits')}>Créditos de la historia</button>
           </>
         ) : pending ? (
           <>
             <p className="text-center text-sm">{pending.label} · {TRAIT_LABEL[pending.stat]} · CD {pending.dc}</p>
-            <button className="btn-primary w-full py-3" onClick={() => setRolling(true)}>Lanzar los dados</button>
-            <button className="btn w-full !py-2 text-xs" onClick={() => step(backend.cancelCheck())}>Elegir otra cosa</button>
+            <button className="btn-primary w-full py-3" disabled={busy} onClick={() => setRolling(true)}>Lanzar los dados</button>
+            <button className="btn w-full !py-2 text-xs" disabled={busy} onClick={() => step(() => backend.cancelCheck())}>Elegir otra cosa</button>
           </>
         ) : (
           <>
             {choices.map((c) => (
-              <button key={c.id} className="card block min-h-[44px] w-full !py-3 text-left text-sm" onClick={() => step(backend.choose(c.id))}>
+              <button key={c.id} className="card block min-h-[44px] w-full !py-3 text-left text-sm disabled:opacity-50" disabled={busy} onClick={() => step(() => backend.choose(c.id))}>
                 {c.label}
                 {c.check && <span className="ml-2 text-[10px] uppercase tracking-[0.12em] text-world">{TRAIT_LABEL[c.check.stat]} · CD {c.check.dc}</span>}
               </button>
@@ -129,7 +147,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
 
       {panel === 'menu' && (
         <Modal title="Más" onClose={() => setPanel(null)}>
-          {menu.map(([label, fn]) => <button key={label} className="card mb-2 block w-full text-left" onClick={fn}>{label}</button>)}
+          {menu.map(([label, fn]) => <button key={label} disabled={busy && fn === handoff} className="card mb-2 block w-full text-left disabled:opacity-50" onClick={fn}>{label}</button>)}
         </Modal>
       )}
       {panel === 'sheet' && (
@@ -154,7 +172,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
                 setRolling(false);
                 if (!o) return;
                 useProfile.getState().recordRoll(o.degree);
-                step(backend.resolveCheck({ die: o.kept, total: o.total }));
+                step(() => backend.resolveCheck({ die: o.kept, total: o.total }));
               }}
             />
           </ErrorBoundary>

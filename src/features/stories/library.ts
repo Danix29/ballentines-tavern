@@ -5,11 +5,33 @@ import { log } from '@/core/logger';
 export const REMOTE_BASE = 'https://raw.githubusercontent.com/Danix29/ballentines-tavern/main/public/stories/';
 export const LOCAL_BASE = './stories/';
 
-async function fetchText(url: string): Promise<string> {
+const TOO_BIG = 'El archivo supera el límite de 512 KB.';
+
+/** Descarga con tope estricto: corta el flujo en cuanto supera el límite, haya o no `content-length`. */
+export async function fetchText(url: string): Promise<string> {
   const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`No se pudo descargar (${res.status}).`);
-  if (Number(res.headers.get('content-length') ?? 0) > MAX_CARTRIDGE_BYTES) throw new Error('El archivo supera el límite de 512 KB.');
-  return res.text();
+  if (Number(res.headers.get('content-length') ?? 0) > MAX_CARTRIDGE_BYTES) throw new Error(TOO_BIG);
+  if (!res.body) {
+    const text = await res.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_CARTRIDGE_BYTES) throw new Error(TOO_BIG);
+    return text;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > MAX_CARTRIDGE_BYTES) {
+      await reader.cancel();
+      throw new Error(TOO_BIG);
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 export function parseCatalog(raw: string): StoryCatalogEntry[] {

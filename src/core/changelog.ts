@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.1',
+    notes: [
+      'En las historias, un doble toque ya no avanza dos pasos ni crea dos campañas.',
+      'Al volver de Ajustes regresas a la historia que estabas jugando.',
+      'Descargas y copias de historias con comprobaciones más estrictas.',
+    ],
+  },
+  {
     version: '0.4.0',
     notes: [
       'Nueva pestaña Historias: libro-juego sin conexión con tiradas en 3D y dos historias incluidas.',

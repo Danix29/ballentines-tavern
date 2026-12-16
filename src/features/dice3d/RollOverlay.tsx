@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEGREE_LABEL, combineAdvantage, type Degree, type RollOutcome } from '@/core/rules/d20';
+import { DEGREE_LABEL, combineAdvantage, dcLabel, type Degree, type RollOutcome } from '@/core/rules/d20';
 import { getEngine } from '@/core/rules/engine';
 import type { Advantage, Difficulty } from '@/core/schemas/state';
 import { useSettings } from '@/store/settings';
@@ -132,7 +132,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
         {outcome && (
           <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-2xl border border-line bg-surface/90 p-4 text-center" aria-live="polite">
             <p className="display text-5xl tabular-nums">{outcome.total}</p>
-            <p className="text-lg font-semibold text-world">{plan.dc === undefined ? DEGREE_LABEL[outcome.degree as Degree] : outcome.total >= plan.dc ? `Superada (CD ${plan.dc})` : `No superada (CD ${plan.dc})`}</p>
+            <p className="text-lg font-semibold text-world">{plan.dc === undefined ? DEGREE_LABEL[outcome.degree as Degree] : dcLabel(outcome.degree, outcome.total, plan.dc)}</p>
             <p className="text-xs text-mute">{engine.formula(plan.modifier, outcome.advantage)} → [{outcome.dice.join(', ')}] {plan.modifier >= 0 ? '+' : ''}{plan.modifier}</p>
           </div>
         )}
