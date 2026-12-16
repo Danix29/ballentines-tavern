@@ -48,6 +48,8 @@ export function armBudget(ac: AbortController, ms: number = TURN_BUDGET_MS): () 
   return () => clearTimeout(t);
 }
 
+export const isWhisperRunning = (): boolean => whisperRunning;
+
 /** Cancela la espera/reintentos del Director en curso. */
 export function cancelTurn(): void {
   userCancelled = true;
@@ -103,16 +105,16 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
       failed_nokeys: 'No hay ninguna API Key de Gemini configurada.',
       failed_error: 'El turno ha fallado. Puedes reintentarlo.',
     };
-    if (!otherActive()) store.setBusy(false, msg[outcome] ?? null);
+    store.setBusy(otherActive(), msg[outcome] ?? null);
     return outcome;
   } catch (e) {
     if (e instanceof AbortedError) {
       // Cancelación del jugador: silencio. Expiración del presupuesto de 80 s: mensaje claro.
-      if (!otherActive()) store.setBusy(false, userCancelled ? null : 'El Director ha tardado demasiado en responder. Puedes reintentarlo.');
+      store.setBusy(otherActive(), userCancelled ? null : 'El Director ha tardado demasiado en responder. Puedes reintentarlo.');
       return 'failed_error';
     }
     log.error('turn', 'Turno fallido', (e as Error).message);
-    if (!otherActive()) store.setBusy(false, friendlyMessage(e));
+    store.setBusy(otherActive(), friendlyMessage(e));
     return 'failed_error';
   } finally {
     disarm();

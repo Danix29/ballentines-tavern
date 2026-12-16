@@ -32,7 +32,7 @@ import { useToast } from '@/services/notify';
 import { startRoomMatch } from './flows';
 import { PANEL_TABS, PanelBody, SidePanel } from './panels';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
-import { cancelTurn, collectPendingInput, directorDeps, triggerDirector } from './turnService';
+import { cancelTurn, collectPendingInput, directorDeps, isWhisperRunning, triggerDirector } from './turnService';
 import { useAutoDirector } from './useAutoDirector';
 import { writeJournal } from './journal';
 import type { TurnInput } from './director';
@@ -202,6 +202,11 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
 
   /** Mesa (OOC): en solitario siempre consulta al Director (fastModel); en línea, o susurro privado con IA, o chat de grupo sin IA. */
   const sendOOC = async (text: string) => {
+    if ((!remote || whisperPrivate) && isWhisperRunning()) {
+      toast('El Director está respondiendo a tu susurro anterior.');
+      setOocPrefill(makePrefill(text));
+      return;
+    }
     try {
       if (!remote || whisperPrivate) {
         const sent = await post(text, 'ooc', 'private');

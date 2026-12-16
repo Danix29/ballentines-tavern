@@ -69,7 +69,7 @@ describe('cableado de la auditoría 0.2.3 y activos', () => {
     expect(fs.existsSync('public/icon-512.png')).toBe(true);
   });
   it('0.3.0 en package.json y changelog', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('0.3.0');
-    expect(CHANGELOG[0]?.version).toBe('0.3.0');
+    expect(JSON.parse(read('package.json')).version).toMatch(/^0\.3\./);
+    expect(CHANGELOG.some((c) => c.version === '0.3.0')).toBe(true);
   });
 });
