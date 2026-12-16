@@ -82,7 +82,7 @@ export class DiceBoard {
   private settleResolve: (() => void) | null = null;
   private fx: ResultFx;
   private focusing = false;
-  private focusAnim: { t0: number; dur: number; resolve: () => void; frames: { from: THREE.Vector3; to: THREE.Vector3; qFrom: THREE.Quaternion; qTo: THREE.Quaternion; s0: number; s1: number; o: number }[] } | null = null;
+  private focusAnim: { t0: number; dur: number; resolve: () => void; frames: { from: THREE.Vector3; to: THREE.Vector3; qFrom: THREE.Quaternion; qTo: THREE.Quaternion; s0: number; s1: number; o: number; mats: THREE.Material[] }[] } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, private opts: BoardOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
@@ -349,10 +349,18 @@ export class DiceBoard {
       const [gx, gy] = grid[i] as [number, number];
       const to = camPos.clone().addScaledVector(fwd, 7 + look.back).addScaledVector(right, gx).addScaledVector(up, gy - 0.1);
       const qTo = faceUpright(face.normal, face.verts[0]!.clone().sub(face.center), fwd.clone().negate(), up);
-      return { from: d.mesh.position.clone(), to, qFrom: d.mesh.quaternion.clone(), qTo, s0: d.mesh.scale.x, s1: look.scale, o: look.opacity };
+      // Materiales a atenuar (solo el dado descartado): se recogen y se marcan como transparentes una única vez.
+      const mats: THREE.Material[] = [];
+      if (look.opacity < 1) {
+        d.mesh.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) for (const mt of Array.isArray(m.material) ? m.material : [m.material]) { mt.transparent = true; mats.push(mt); }
+        });
+      }
+      return { from: d.mesh.position.clone(), to, qFrom: d.mesh.quaternion.clone(), qTo, s0: d.mesh.scale.x, s1: look.scale, o: look.opacity, mats };
     });
     return new Promise<void>((resolve) => {
-      this.focusAnim = { t0: performance.now(), dur: 650, resolve: () => { resolve(); if (effect) this.playEffect(effect); }, frames };
+      this.focusAnim = { t0: performance.now(), dur: 650, resolve: () => { resolve(); if (!this.disposed && effect) this.playEffect(effect, winners[0]); }, frames };
     });
   }
 
@@ -366,14 +374,7 @@ export class DiceBoard {
       d.mesh.position.lerpVectors(f.from, f.to, k);
       d.mesh.quaternion.slerpQuaternions(f.qFrom, f.qTo, k);
       d.mesh.scale.setScalar(f.s0 + (f.s1 - f.s0) * k);
-      d.mesh.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
-          mt.transparent = true;
-          mt.opacity = 1 + (f.o - 1) * k;
-        }
-      });
+      for (const mt of f.mats) mt.opacity = 1 + (f.o - 1) * k;
     });
     if (k >= 1) {
       this.focusAnim = null;
@@ -382,8 +383,11 @@ export class DiceBoard {
   }
 
   /** Efectos del 20 natural y del 1 natural (háptica y UI incluidas). */
-  playEffect(kind: 'crit' | 'fumble'): void {
-    const anchor = this.dice[0]?.mesh.position.clone() ?? new THREE.Vector3();
+  playEffect(kind: 'crit' | 'fumble', winnerGroup?: number): void {
+    if (this.disposed) return;
+    // El aro y las brasas salen del dado ganador, no del primero de la lista.
+    const winner = (winnerGroup !== undefined ? this.dice.find((d) => d.group === winnerGroup) : undefined) ?? this.dice[0];
+    const anchor = winner?.mesh.position.clone() ?? new THREE.Vector3();
     this.fx.start(kind, anchor, performance.now());
     this.opts.onHaptic?.(kind);
     this.opts.onEffect?.(kind);

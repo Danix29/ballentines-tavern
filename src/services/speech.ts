@@ -16,6 +16,8 @@ let webRec: WebRec | null = null;
 /** Dicta una frase y devuelve el texto (cadena vacía si se cancela). */
 export async function listenOnce(lang = 'es-ES'): Promise<string> {
   if (Capacitor.isNativePlatform()) {
+    const { available } = await SpeechRecognition.available();
+    if (!available) throw new Error('El dictado por voz no está disponible en este dispositivo.');
     const perm = await SpeechRecognition.requestPermissions();
     if (perm.speechRecognition !== 'granted') throw new Error('Permiso de micrófono denegado.');
     const r = await SpeechRecognition.start({ language: lang, maxResults: 1, prompt: 'Habla ahora', partialResults: false, popup: true });
@@ -37,4 +39,7 @@ export async function listenOnce(lang = 'es-ES'): Promise<string> {
     }
   });
 }
-export const stopListening = (): void => void webRec?.stop();
+export const stopListening = (): void => {
+  webRec?.stop();
+  if (Capacitor.isNativePlatform()) void SpeechRecognition.stop().catch(() => undefined);
+};

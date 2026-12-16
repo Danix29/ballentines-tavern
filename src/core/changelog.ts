@@ -5,6 +5,16 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.1',
+    notes: [
+      'Primera actualización OTA real: la app arranca más rápido (bundle principal ~84 kB, el resto en chunks).',
+      'Copias cifradas más robustas: se validan los parámetros del archivo antes de descifrar.',
+      'Dados 3D: toque para saltar el acercamiento, efectos anclados al dado ganador y menos trabajo por fotograma.',
+      'El audio ambiental se pausa en segundo plano; el dictado comprueba que esté disponible.',
+      'Cancelar o salir de la partida corta de verdad las esperas y los reintentos del Director.',
+    ],
+  },
+  {
     version: '0.2.0',
     notes: [
       'Actualizaciones OTA corregidas en Android (CapacitorHttp, sin errores de red por CORS).',

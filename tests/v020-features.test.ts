@@ -135,7 +135,7 @@ describe('cámara y orientación del resultado de los dados', () => {
 
 describe('copia de seguridad cifrada (AES-GCM)', () => {
   it('ida y vuelta, contraseña incorrecta y manipulación', async () => {
-    const env = await encryptText('{"secreto":"ñandú"}', 'contraseña-larga', 1000);
+    const env = await encryptText('{"secreto":"ñandú"}', 'contraseña-larga', 100_000);
     expect(isEncryptedEnvelope(env)).toBe(true);
     expect(env).not.toContain('ñandú');
     expect(await decryptText(env, 'contraseña-larga')).toBe('{"secreto":"ñandú"}');
@@ -146,8 +146,8 @@ describe('copia de seguridad cifrada (AES-GCM)', () => {
     await expect(encryptText('x', '123')).rejects.toThrow('al menos 6');
   });
   it('cada cifrado usa sal e IV distintos', async () => {
-    const a = JSON.parse(await encryptText('x', 'abcdef', 1000)) as { salt: string; iv: string };
-    const b = JSON.parse(await encryptText('x', 'abcdef', 1000)) as { salt: string; iv: string };
+    const a = JSON.parse(await encryptText('x', 'abcdef', 100_000)) as { salt: string; iv: string };
+    const b = JSON.parse(await encryptText('x', 'abcdef', 100_000)) as { salt: string; iv: string };
     expect(a.salt).not.toBe(b.salt);
     expect(a.iv).not.toBe(b.iv);
   });

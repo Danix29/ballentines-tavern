@@ -28,6 +28,17 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx cap sync android
+      - name: Firma de depuración estable (opcional)
+        # Con el secreto ANDROID_DEBUG_KEYSTORE_B64 todos los APK comparten firma y Android permite actualizar encima sin desinstalar.
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_B64" ]; then
+            mkdir -p ~/.android && printf '%s' "$ANDROID_DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Usando la firma de depuración estable"
+          else
+            echo "Sin secreto: firma de depuración efímera del runner"
+          fi
       - name: Compilar APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon

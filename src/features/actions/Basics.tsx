@@ -86,6 +86,8 @@ export function SplitModal({ ctx }: P) {
   const chars = ctx.snap.characters;
   const cur = ctx.snap.config.split;
   const [groups, setGroups] = useState(cur.length ? cur : [{ id: 'A', name: 'Grupo A', location: '', characterIds: chars.slice(0, Math.ceil(chars.length / 2)).map((c) => c.id) }, { id: 'B', name: 'Grupo B', location: '', characterIds: chars.slice(Math.ceil(chars.length / 2)).map((c) => c.id) }]);
+  // Dividir y reunir escriben rooms.config, que solo puede modificar el anfitrión (RLS rooms_upd).
+  const canEdit = !ctx.remote || ctx.snap.room?.hostId === ctx.me.id;
   const move = (id: string, to: string) => setGroups(groups.map((g) => ({ ...g, characterIds: g.id === to ? [...new Set([...g.characterIds, id])] : g.characterIds.filter((x) => x !== id) })));
   return (
     <Modal title="Dividir al grupo" onClose={ctx.close}>
@@ -97,8 +99,8 @@ export function SplitModal({ ctx }: P) {
         </div>
       ))}
       <div className="flex gap-2">
-        <button className="btn-primary flex-1" onClick={() => { ctx.patchConfig({ split: groups }); void ctx.post(`El grupo se divide: ${groups.map((g) => `${g.name}${g.location ? ` (${g.location})` : ''}`).join(' y ')}.`, undefined, 'ic', 'system').then(() => { ctx.trigger(); ctx.close(); }); }}>Dividir</button>
-        {cur.length > 0 && <button className="btn flex-1" onClick={() => { ctx.patchConfig({ split: [] }); void ctx.post('El grupo se reúne de nuevo.', undefined, 'ic', 'system').then(() => { ctx.trigger(); ctx.close(); }); }}>Reunir</button>}
+        <button className="btn-primary flex-1" disabled={!canEdit} onClick={() => { ctx.patchConfig({ split: groups }); void ctx.post(`El grupo se divide: ${groups.map((g) => `${g.name}${g.location ? ` (${g.location})` : ''}`).join(' y ')}.`, undefined, 'ic', 'system').then(() => { ctx.trigger(); ctx.close(); }); }}>Dividir</button>
+        {cur.length > 0 && <button className="btn flex-1" disabled={!canEdit} onClick={() => { ctx.patchConfig({ split: [] }); void ctx.post('El grupo se reúne de nuevo.', undefined, 'ic', 'system').then(() => { ctx.trigger(); ctx.close(); }); }}>Reunir</button>}
       </div>
     </Modal>
   );

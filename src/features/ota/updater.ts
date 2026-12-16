@@ -18,16 +18,18 @@ export type OtaState =
   | { phase: 'ready'; manifest: VersionManifest; bundleId: string }
   | { phase: 'error'; message: string };
 
-let inflight: Promise<OtaState> | null = null;
+const inflight = new Map<string, Promise<OtaState>>();
 let cached: { key: string; at: number; state: OtaState } | null = null;
 const CACHE_MS = 20_000;
 
 /** Comprueba actualizaciones. Deduplica llamadas concurrentes (montaje doble, reanudar la app) y cachea 20 s. */
-export function checkForUpdate(channel: 'stable' | 'beta', current: string = __APP_VERSION__, get: HttpGet = isNative() ? nativeGet : webGet): Promise<OtaState> {
+export function checkForUpdate(channel: 'stable' | 'beta', current: string = __APP_VERSION__, get: HttpGet = isNative() ? nativeGet : webGet, force = false): Promise<OtaState> {
   if (!otaConfigured()) return Promise.resolve({ phase: 'error', message: 'El repositorio de actualizaciones no está configurado.' });
   const key = `${channel}:${current}`;
-  if (cached && cached.key === key && Date.now() - cached.at < CACHE_MS && cached.state.phase !== 'error') return Promise.resolve(cached.state);
-  inflight ??= (async (): Promise<OtaState> => {
+  if (!force && cached && cached.key === key && Date.now() - cached.at < CACHE_MS && cached.state.phase !== 'error') return Promise.resolve(cached.state);
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = (async (): Promise<OtaState> => {
     try {
       const manifest = await loadManifest(OTA_REPO, channel, get);
       const state: OtaState = isUpdateAvailable(current, manifest) ? { phase: 'available', manifest } : { phase: 'uptodate', version: current };
@@ -37,14 +39,15 @@ export function checkForUpdate(channel: 'stable' | 'beta', current: string = __A
       return { phase: 'error', message: e instanceof NetworkUnavailableError ? e.message : 'Las actualizaciones no están disponibles ahora mismo.' };
     }
   })().finally(() => {
-    inflight = null;
+    inflight.delete(key);
   });
-  return inflight;
+  inflight.set(key, p);
+  return p;
 }
 
 export const resetOtaCache = (): void => {
   cached = null;
-  inflight = null;
+  inflight.clear();
 };
 
 /** Descarga el bundle (verifica SHA-256) y lo deja preparado; applyUpdate lo activa. */

@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import type { CampaignConfig, Character } from '@/core/schemas/state';
 import type { PlayMode } from '@/features/creator/CampaignCreator';
 import { Shell, type Tab } from '@/features/home/Shell';
-import { WorldsTab, type WorldPick } from '@/features/home/WorldsTab';
+import type { WorldPick } from '@/features/home/WorldsTab';
 import { NicknameGate } from '@/features/home/NicknameGate';
 import { Toast } from '@/ui/Toast';
 import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
@@ -31,6 +31,7 @@ const SessionScreen = lazy(() => import('@/features/session/SessionScreen').then
 const CampaignCreator = lazy(() => import('@/features/creator/CampaignCreator').then((m) => ({ default: m.CampaignCreator })));
 const CharacterCreator = lazy(() => import('@/features/creator/CharacterCreator').then((m) => ({ default: m.CharacterCreator })));
 const WorldCreator = lazy(() => import('@/features/creator/WorldCreator').then((m) => ({ default: m.WorldCreator })));
+const WorldsTab = lazy(() => import('@/features/home/WorldsTab').then((m) => ({ default: m.WorldsTab })));
 const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
 
 type View =
