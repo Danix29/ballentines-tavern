@@ -78,7 +78,9 @@ export const useSession = create<SessionState>((set, get) => ({
         case 'drop': snap.messages = snap.messages.filter((m) => m.id !== e.id); break;
         case 'resync': {
           // Conserva los mensajes optimistas aún sin confirmar y la presencia actual.
-          const pending = s.snap.messages.filter((m) => m.id.startsWith('pending:'));
+          // Formato `pending:<uuid>` (remoteBackend): se descarta el provisional cuyo uuid ya llegó confirmado.
+          const confirmed = new Set(e.row.messages.map((m) => m.id));
+          const pending = s.snap.messages.filter((m) => m.id.startsWith('pending:') && !confirmed.has(m.id.slice('pending:'.length)));
           return { snap: { ...e.row, online: s.snap.online, messages: [...e.row.messages, ...pending].sort((a, b) => a.createdAt - b.createdAt) } };
         }
         case 'rolls': snap.rolls = upsert(snap.rolls, e.row); break;

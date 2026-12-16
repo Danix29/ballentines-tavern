@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { log } from '@/core/logger';
 
-/** Lectura en voz alta con speechSynthesis del WebView (el APK no incluye un plugin nativo de TTS). */
+/** Lectura en voz alta: `@capacitor-community/text-to-speech` en nativo y, sin plugin (web o APK antiguo), `speechSynthesis` del WebView. */
 export const useTts = create<{ speakingId: string | null }>(() => ({ speakingId: null }));
 
 export const NO_VOICE_MESSAGE = 'Este dispositivo no tiene voz instalada para leer en voz alta. Instala una voz en castellano en los ajustes de Android (Texto a voz).';

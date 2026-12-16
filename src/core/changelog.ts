@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.1',
+    notes: [
+      'Al reconectar ya no se duplican los mensajes pendientes que el servidor había confirmado.',
+      'Un error en el turno o en un susurro ya no se oculta mientras el otro sigue en curso.',
+      'No se puede lanzar un segundo susurro mientras el Director responde al anterior.',
+      'En Esperar a todos solo queda el botón de resolver de la ronda.',
+    ],
+  },
+  {
     version: '0.3.0',
     notes: [
       'Nuevo icono: d20 con la llama de la chimenea sobre negro (adaptativo, monocromo y web).',
