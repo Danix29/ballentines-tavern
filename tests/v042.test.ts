@@ -110,9 +110,10 @@ describe('cascada: caché, Gemini, voz del dispositivo', () => {
     vi.stubGlobal('Audio', class {
       onended: (() => void) | null = null;
       onerror: (() => void) | null = null;
-      constructor(readonly src: string) {}
+      src = '';
       play() {
-        played.push(this.src);
+        if (!this.src.startsWith('data:')) played.push(this.src);
+        else return Promise.resolve();
         setTimeout(() => this.onended?.(), 0);
         return Promise.resolve();
       }

@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6.0',
+    notes: [
+      'Ahora también en iPhone, Windows y Mac: instálala desde el navegador y juega sin conexión.',
+      'Nuevo selector de temas con vista previa de cada uno.',
+      'Ajustes más claros, claves de Gemini plegables y apodo en Cuenta.',
+      'Comparte la app con un enlace o un código QR.',
+    ],
+  },
+  {
     version: '0.5.0',
     notes: [
       'Dos historias nuevas: La séptima campanada y El jardín de la Ítaca.',

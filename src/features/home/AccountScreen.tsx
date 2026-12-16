@@ -3,12 +3,12 @@ import { CHANGELOG } from '@/core/changelog';
 import { rankFor } from '@/core/rank';
 import { THEMES } from '@/features/themes/themes';
 import { DiagnosticsPanel } from '@/features/diagnostics/DiagnosticsPanel';
-import { OtaPanel } from '@/features/ota/OtaPanel';
+import { AppUpdates } from '@/features/settings/AppUpdates';
+import { ShareSection } from '@/features/settings/ShareSection';
+import { ThemePicker } from '@/features/themes/ThemePicker';
 import { AccountSection } from '@/features/settings/AccountSection';
 import { currentMe, type Me } from '@/services/supabase/auth';
 import { supabaseConfigured } from '@/services/supabase/client';
-import { exportBackup } from '@/services/storage/backup';
-import { saveAndShare } from '@/services/storage/files';
 import { useProfile } from '@/store/profile';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
@@ -42,7 +42,6 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
   const [me, setMe] = useState<Me | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [taps, setTaps] = useState(0);
-  const [msg, setMsg] = useState('');
   const rank = rankFor(profile.xp);
   useEffect(() => {
     if (supabaseConfigured) void currentMe(s.nickname).then(setMe).catch(() => setMe(null));
@@ -63,7 +62,7 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
       </header>
       <main className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-10">
         <section>
-          <h1 className="display text-5xl leading-none">{s.nickname || 'Viajero'}</h1>
+          <button type="button" className="text-left" onClick={() => setSheet('cuenta')} aria-label="Editar apodo y cuenta"><h1 className="display text-5xl leading-none">{s.nickname || 'Viajero'}</h1></button>
           <p className="mt-2 text-sm text-mute">{me?.email ?? 'Invitado · Vincular cuenta'}</p>
         </section>
 
@@ -85,7 +84,7 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
         <section className="card !p-0">
           <Row label="Tema visual" value={themeName} onClick={() => setSheet('tema')} />
           <Row label="Configuración" onClick={onConfig} />
-          <Row label="Cuenta" onClick={() => setSheet('cuenta')} />
+          <Row label="Cuenta y apodo" onClick={() => setSheet('cuenta')} />
           <Row label="Acerca de" onClick={() => setSheet('acerca')} />
         </section>
         <button className="w-full py-2 text-center text-[11px] uppercase tracking-[0.16em] text-mute" onClick={tapVersion}>Versión {__APP_VERSION__}{taps > 0 ? ` · ${5 - taps}` : ''}</button>
@@ -96,25 +95,22 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
           {CHANGELOG.map((c) => (
             <div key={c.version} className="mb-4"><p className="label">Versión {c.version}</p><ul className="narr list-disc pl-5">{c.notes.map((n) => <li key={n}>{n}</li>)}</ul></div>
           ))}
-          <OtaPanel />
+          <AppUpdates />
         </Modal>
       )}
       {sheet === 'diagnostico' && <DiagnosticsPanel onClose={() => setSheet(null)} />}
       {sheet === 'compartir' && (
         <Modal title="Compartir" onClose={() => setSheet(null)}>
           {room && <p className="narr mb-4">Invita a tu mesa con el código <span className="display text-2xl tracking-widest">{room.code}</span>.</p>}
-          <button className="btn-primary w-full" onClick={() => void exportBackup().then((j) => saveAndShare(`tavern-backup-${new Date().toISOString().slice(0, 10)}.json`, j)).then(() => setMsg('Copia lista para compartir.')).catch((e: Error) => setMsg(e.message))}>Exportar copia de seguridad</button>
-          {msg && <p className="mt-3 text-sm text-mute">{msg}</p>}
+          <ShareSection />
         </Modal>
       )}
       {sheet === 'tema' && (
         <Modal title="Tema visual" onClose={() => setSheet(null)}>
-          <div className="grid grid-cols-2 gap-2">
-            {[...THEMES, { id: 'custom' as const, name: 'Personalizado' }].map((t) => <button key={t.id} className={`chip py-3 text-left ${s.theme === t.id ? 'chip-on' : ''}`} onClick={() => s.set({ theme: t.id })}>{t.name}</button>)}
-          </div>
+          <ThemePicker />
         </Modal>
       )}
-      {sheet === 'cuenta' && <Modal title="Cuenta" onClose={() => setSheet(null)}><AccountSection /></Modal>}
+      {sheet === 'cuenta' && <Modal title="Cuenta y apodo" onClose={() => setSheet(null)}><AccountSection /></Modal>}
       {sheet === 'acerca' && (
         <Modal title="Acerca de" onClose={() => setSheet(null)}>
           <p className="narr"><span className="mb-2 flex items-center gap-2 text-world"><IconInfo size={18} /></span>Ballentine&apos;s Tavern es un juego de rol narrativo en castellano para jugar entre amigos. El Director es una IA que funciona con tu propia clave de Gemini, guardada solo en este dispositivo.</p>

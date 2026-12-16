@@ -34,6 +34,7 @@ export async function speakMessage(id: string, text: string, onProblem: (msg: st
   const ctx = { isStale, onPlaying: () => !isStale() && useTts.setState({ phase: 'playing' }) };
   const done = () => !isStale() && idle();
   useTts.setState({ speakingId: id, phase: 'loading' });
+  PROVIDERS.forEach((p) => p.isAvailable() && p.prime?.());
   for (const provider of PROVIDERS.filter((p) => p.isAvailable())) {
     try {
       await provider.speak(req, ctx);

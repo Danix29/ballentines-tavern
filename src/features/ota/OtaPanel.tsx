@@ -30,19 +30,15 @@ export function OtaPanel({ auto }: { auto?: boolean }) {
 
   return (
     <div className="card">
-      <h3 className="mb-2 font-semibold">Actualizaciones (OTA)</h3>
-      <p className="mb-2 text-xs text-mute">Versión {__APP_VERSION__} · Canal</p>
-      <div className="mb-2 flex gap-2">
-        {(['stable', 'beta'] as const).map((c) => <button key={c} className={`chip ${otaChannel === c ? 'chip-on' : ''}`} onClick={() => set({ otaChannel: c })}>{c}</button>)}
-      </div>
+      <h3 className="mb-1 font-semibold">Actualizaciones</h3>
+      <p className="mb-2 text-xs text-mute">Versión actual {__APP_VERSION__}</p>
       <Toggle label="Buscar al arrancar" value={otaAuto} onChange={(v) => set({ otaAuto: v })} />
-      {!isNative() && <p className="text-xs text-mute">Instalar solo funciona en el APK; en navegador solo se comprueba.</p>}
-      {state.phase === 'idle' && <button className="btn mt-2" onClick={() => void check(true)}>Buscar actualizaciones</button>}
+      {state.phase === 'idle' && <button className="btn mt-2" onClick={() => void check(true)}>Buscar actualización</button>}
       {state.phase === 'checking' && <p className="mt-2 animate-pulse text-sm">Comprobando…</p>}
       {state.phase === 'uptodate' && <p className="mt-2 text-sm text-good">Estás al día ({state.version}). <button className="underline" onClick={() => void check(true)}>Volver a comprobar</button></p>}
       {state.phase === 'available' && (
         <div className="mt-2">
-          <p className="text-sm">Nueva versión <b>{state.manifest.version}</b> ({state.manifest.channel})</p>
+          <p className="text-sm">Nueva versión <b>{state.manifest.version}</b></p>
           <div className="mt-2 flex gap-2">
             <button className="btn-primary" disabled={!isNative()} onClick={() => void install(state.manifest)}>Descargar</button>
             <button className="btn" onClick={() => setNotes(true)}>Novedades</button>
