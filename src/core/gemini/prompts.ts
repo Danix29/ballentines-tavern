@@ -24,12 +24,17 @@ export function toneText(config: CampaignConfig): string {
     .join(', ') || 'equilibrado';
 }
 
+function storyBlock({ storyModule: m }: CampaignConfig): string {
+  if (!m) return '';
+  return `\nHISTORIA BASE "${m.title}" de ${m.credits.author} (${m.credits.license}, ${m.credits.sourceName}). Respeta su trama y secretos, pero deja libertad total al jugador.\n${m.brief}\nARRANQUE:\n${m.outline}\n${m.state}\n`;
+}
+
 export function buildSystemPrompt(config: CampaignConfig): string {
   return `Eres el DIRECTOR de "${config.title}", una partida de rol narrativo en CASTELLANO en la taberna Ballentine's.
 Prioriza psicología de personajes, relaciones, dilemas morales, secretos, relojes de tensión y consecuencias sobre el combate.
 Tono: ${toneText(config)}. Longitud de la narración: ${LENGTH_GUIDE[config.length]}.
 Premisa: ${config.premise || 'libre'}. Conflicto central: ${config.conflict || 'por descubrir'}. Facciones: ${config.factions.join('; ') || 'por definir'}.
-
+${storyBlock(config)}
 ${getEngine(config.ruleSystem).promptRules}
 - Pide tirada (rollRequest) SOLO cuando el resultado sea incierto y dramático. Nunca tires por el jugador ni inventes el resultado: espera el resultado que te envíen.
 - Si recibes un resultado de tirada, narra sus consecuencias según el grado.

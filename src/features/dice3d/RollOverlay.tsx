@@ -20,6 +20,8 @@ export interface RollPlan {
   difficulty: Difficulty;
   reason?: string;
   system?: string;
+  /** Clase de dificultad fija (libro-juego): sustituye el grado genérico por superada/no superada. */
+  dc?: number;
 }
 
 const rand = (sides: number) => 1 + Math.floor(Math.random() * sides);
@@ -130,7 +132,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
         {outcome && (
           <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-2xl border border-line bg-surface/90 p-4 text-center" aria-live="polite">
             <p className="display text-5xl tabular-nums">{outcome.total}</p>
-            <p className="text-lg font-semibold text-world">{DEGREE_LABEL[outcome.degree as Degree]}</p>
+            <p className="text-lg font-semibold text-world">{plan.dc === undefined ? DEGREE_LABEL[outcome.degree as Degree] : outcome.total >= plan.dc ? `Superada (CD ${plan.dc})` : `No superada (CD ${plan.dc})`}</p>
             <p className="text-xs text-mute">{engine.formula(plan.modifier, outcome.advantage)} → [{outcome.dice.join(', ')}] {plan.modifier >= 0 ? '+' : ''}{plan.modifier}</p>
           </div>
         )}

@@ -10,7 +10,7 @@ const Backup = z.object({
   data: z.record(z.string(), z.array(z.unknown())),
 });
 
-const TABLES = ['campaigns', 'characters', 'messages', 'clocks', 'entities', 'rolls', 'myCharacters', 'journal', 'boards', 'maps', 'hof'] as const;
+const TABLES = ['campaigns', 'characters', 'messages', 'clocks', 'entities', 'rolls', 'myCharacters', 'journal', 'boards', 'maps', 'hof', 'stories', 'storyRuns'] as const;
 
 /** Copia completa; con contraseña se cifra con AES-GCM (Web Crypto). */
 export async function exportBackup(password?: string): Promise<string> {
@@ -32,6 +32,18 @@ export async function importBackup(text: string, password?: string): Promise<num
     json = await decryptText(text, password);
   }
   const parsed = Backup.parse(JSON.parse(json));
+  if (parsed.data.stories?.length) {
+    // Las historias restauradas pasan la misma validación que las importadas (URLs https, grafo coherente).
+    const { parseAndValidateCartridge } = await import('@/core/schemas/story');
+    parsed.data.stories = parsed.data.stories.filter((row) => {
+      try {
+        parseAndValidateCartridge(JSON.stringify((row as { cartridge?: unknown }).cartridge));
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  }
   let n = 0;
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
     for (const t of TABLES) {

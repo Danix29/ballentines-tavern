@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.0',
+    notes: [
+      'Nueva pestaña Historias: libro-juego sin conexión con tiradas en 3D y dos historias incluidas.',
+      'Continúa cualquier historia con el Director IA, desde el menú o al llegar a un final.',
+      'Importa historias .btstory.json o descárgalas de la biblioteca, siempre con sus créditos.',
+      'Errores de retratos y portadas más claros.',
+    ],
+  },
+  {
     version: '0.3.2',
     notes: [
       'Ilustraciones reales para mundos y rostros.',

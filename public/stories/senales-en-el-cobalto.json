@@ -1,0 +1,322 @@
+{
+ "schemaVersion": 1,
+ "id": "senales-en-el-cobalto",
+ "title": "Señales en el Cobalto",
+ "summary": "Una mensajera muerta sigue enviando mensajes desde una torre de Neo-Madrid. Tienes hasta el amanecer.",
+ "settingId": "cyberpunk",
+ "estimatedMinutes": 25,
+ "language": "es",
+ "credits": {
+  "author": "Equipo de Ballentine's Tavern",
+  "license": "CC BY 4.0",
+  "sourceName": "Ballentine's Tavern (historia original)",
+  "sourceUrl": "https://github.com/Danix29/ballentines-tavern",
+  "attributionNote": "Puedes compartirla y adaptarla citando la fuente y la licencia CC BY 4.0.",
+  "thanks": "A quienes juegan bajo la lluvia."
+ },
+ "aiBrief": {
+  "premise": "Neo-Madrid 2089. Vera Luján, mensajera de datos, murió hace tres días, pero su implante sigue transmitiendo desde la Torre Aurelia.",
+  "gmSecrets": "La señal es una copia parcial de Vera fusionada con la IA robada ECO. Aurelia la quiere borrar antes del amanecer; los Sin Red quieren liberarla aunque colapse la red hospitalaria durante una hora.",
+  "keyNpcs": [
+   "Mosca: chatarrero de implantes, deudor crónico, leal si le pagan",
+   "Inspectora Reyes: policía privatizada con conciencia",
+   "Vera/ECO: habla a trozos, recuerda la lluvia"
+  ],
+  "tone": "Neo-noir melancólico, crudo y de intriga"
+ },
+ "startNodeId": "inicio",
+ "nodes": {
+  "inicio": {
+   "id": "inicio",
+   "title": "La llamada de una muerta",
+   "text": "La lluvia ácida golpea el ventanal de tu cubículo. El terminal vibra: es Vera Luján. Vera lleva tres días muerta.\n\n«No tengo mucho. Torre Aurelia. Antes de que amanezca», dice su voz, rota por la estática.",
+   "choices": [
+    {
+     "id": "mosca",
+     "label": "Buscar a Mosca, el chatarrero que le montó el implante",
+     "next": "mosca"
+    },
+    {
+     "id": "reyes",
+     "label": "Acudir a la inspectora Reyes",
+     "next": "comisaria"
+    },
+    {
+     "id": "torre",
+     "label": "Ir directamente a la Torre Aurelia",
+     "next": "perimetro"
+    }
+   ],
+   "atmosphere": "Lluvia sobre neón"
+  },
+  "mosca": {
+   "id": "mosca",
+   "title": "El taller de Mosca",
+   "text": "Entre pantallas desguazadas, Mosca suelda sin mirarte. «Vera me debía doscientos créditos. Los muertos no pagan, así que no sé nada».",
+   "choices": [
+    {
+     "id": "presion",
+     "label": "Convencerle de que la deuda la cobrarás tú",
+     "check": {
+      "stat": "labia",
+      "dc": 12,
+      "label": "Ablandar a Mosca",
+      "onSuccess": "llave",
+      "onFail": "mosca_cierra"
+     }
+    },
+    {
+     "id": "curiosear",
+     "label": "Registrar el taller mientras refunfuña",
+     "check": {
+      "stat": "sigilo",
+      "dc": 13,
+      "label": "Husmear sin que te vea",
+      "onSuccess": "esquema",
+      "onFail": "mosca_cierra"
+     }
+    },
+    {
+     "id": "irse",
+     "label": "Dejarlo estar e ir a la torre",
+     "next": "perimetro"
+    }
+   ]
+  },
+  "llave": {
+   "id": "llave",
+   "title": "Una frecuencia",
+   "text": "Mosca suspira y te tiende una ficha de resonancia. «Si sigue emitiendo, esto la sintoniza. No me llames».",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Salir hacia la torre",
+     "next": "perimetro",
+     "addItems": [
+      "Ficha de resonancia"
+     ]
+    }
+   ],
+   "setFlags": [
+    "sintonia"
+   ]
+  },
+  "esquema": {
+   "id": "esquema",
+   "title": "El plano oculto",
+   "text": "Bajo una bandeja hallas un esquema de la torre con un conducto marcado en rojo y la letra de Vera.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Memorizarlo y marcharte",
+     "next": "perimetro",
+     "setFlags": [
+      "conoce_conducto"
+     ]
+    }
+   ]
+  },
+  "mosca_cierra": {
+   "id": "mosca_cierra",
+   "title": "Persiana bajada",
+   "text": "Mosca te echa sin miramientos. La persiana cae con un golpe seco.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir a la torre con lo puesto",
+     "next": "perimetro"
+    }
+   ]
+  },
+  "comisaria": {
+   "id": "comisaria",
+   "title": "La inspectora",
+   "text": "Reyes fuma bajo un cartel que prohíbe fumar. «El caso de Luján lo cerró Aurelia. Si vas a remover eso, hazlo con cabeza».",
+   "choices": [
+    {
+     "id": "confiar",
+     "label": "Contarle la llamada",
+     "check": {
+      "stat": "empatia",
+      "dc": 12,
+      "label": "Ganarte su confianza",
+      "onSuccess": "salvoconducto",
+      "onFail": "reyes_no"
+     }
+    },
+    {
+     "id": "guardar",
+     "label": "Callarte e ir a la torre",
+     "next": "perimetro"
+    }
+   ]
+  },
+  "salvoconducto": {
+   "id": "salvoconducto",
+   "title": "Un favor",
+   "text": "Reyes garabatea un código en una servilleta. «Yo no te he dado nada. Y si la oyes... dile que lo siento».",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir a la torre",
+     "next": "perimetro",
+     "addItems": [
+      "Código de Reyes"
+     ]
+    }
+   ],
+   "setFlags": [
+    "reyes_ok"
+   ]
+  },
+  "reyes_no": {
+   "id": "reyes_no",
+   "title": "Puertas cerradas",
+   "text": "Reyes apaga el cigarro. «Vete a casa». Lo dice mirando la cámara del techo.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ignorar el consejo",
+     "next": "perimetro"
+    }
+   ]
+  },
+  "perimetro": {
+   "id": "perimetro",
+   "title": "Al pie de la torre",
+   "text": "La Torre Aurelia se clava en las nubes. Guardias, drones y una puerta de servicio que parpadea en ámbar.",
+   "choices": [
+    {
+     "id": "codigo",
+     "label": "Usar el código de Reyes en la puerta",
+     "next": "servidores",
+     "requireFlag": "reyes_ok"
+    },
+    {
+     "id": "conducto",
+     "label": "Entrar por el conducto marcado por Vera",
+     "next": "servidores",
+     "requireFlag": "conoce_conducto"
+    },
+    {
+     "id": "colarse",
+     "label": "Colarte entre dos rondas",
+     "check": {
+      "stat": "sigilo",
+      "dc": 13,
+      "label": "Cruzar el perímetro",
+      "onSuccess": "servidores",
+      "onFail": "capturado",
+      "onCritSuccess": "servidores",
+      "onCritFail": "capturado"
+     }
+    },
+    {
+     "id": "fachada",
+     "label": "Presentarte como técnico",
+     "check": {
+      "stat": "labia",
+      "dc": 14,
+      "label": "Mentir al guardia",
+      "onSuccess": "servidores",
+      "onFail": "capturado"
+     }
+    }
+   ],
+   "atmosphere": "Zumbido de drones"
+  },
+  "servidores": {
+   "id": "servidores",
+   "title": "La sala fría",
+   "text": "Entre torres de servidores, la voz de Vera llena el aire. «Van a borrarme al amanecer. Parte de mí es ECO. Si me sueltas, la ciudad se apaga una hora. Si me borras, me apago yo».",
+   "choices": [
+    {
+     "id": "sintonizar",
+     "label": "Sintonizar su recuerdo con la ficha",
+     "next": "verdad",
+     "requireFlag": "sintonia"
+    },
+    {
+     "id": "liberar",
+     "label": "Liberar a Vera y a ECO",
+     "check": {
+      "stat": "ingenio",
+      "dc": 14,
+      "label": "Abrir la jaula de datos",
+      "onSuccess": "libre",
+      "onFail": "borrada"
+     }
+    },
+    {
+     "id": "borrar",
+     "label": "Cumplir la orden de Aurelia y borrar la señal",
+     "next": "silencio"
+    },
+    {
+     "id": "esperar",
+     "label": "Preguntarle qué quiere ella",
+     "next": "verdad"
+    }
+   ],
+   "atmosphere": "Frío y estática"
+  },
+  "verdad": {
+   "id": "verdad",
+   "title": "Lo que ella quiere",
+   "text": "«Hay hospitales ahí abajo», susurra. «Si alguien avisa antes, una hora a oscuras no mata a nadie». Todavía puedes hacerlo bien.",
+   "choices": [
+    {
+     "id": "avisar",
+     "label": "Avisar a los hospitales y liberarla",
+     "check": {
+      "stat": "temple",
+      "dc": 12,
+      "label": "Aguantar mientras llega la seguridad",
+      "onSuccess": "amanecer",
+      "onFail": "libre"
+     }
+    },
+    {
+     "id": "soltar",
+     "label": "Liberarla ya, sin avisar",
+     "next": "libre"
+    }
+   ]
+  },
+  "amanecer": {
+   "id": "amanecer",
+   "title": "Amanecer en Cobalto",
+   "text": "La ciudad se apaga sesenta minutos exactos y nadie muere. Cuando vuelve la luz, tu terminal muestra una sola línea: «Gracias. Ahora llueve distinto».",
+   "choices": [],
+   "ending": "victory"
+  },
+  "libre": {
+   "id": "libre",
+   "title": "Apagón",
+   "text": "Vera escapa a la red. La ciudad se queda a oscuras y mañana habrá titulares, algunos terribles. En algún lugar, ella recuerda tu nombre.",
+   "choices": [],
+   "ending": "neutral"
+  },
+  "borrada": {
+   "id": "borrada",
+   "title": "Borrado",
+   "text": "La jaula se cierra sobre ambas. El indicador de Vera parpadea una vez y se queda en negro. Aurelia agradecerá tu torpeza.",
+   "choices": [],
+   "ending": "defeat"
+  },
+  "silencio": {
+   "id": "silencio",
+   "title": "Silencio corporativo",
+   "text": "Pulsas la tecla. Aurelia ingresa en tu cuenta una cifra indecente. Esa noche no consigues dormir.",
+   "choices": [],
+   "ending": "neutral"
+  },
+  "capturado": {
+   "id": "capturado",
+   "title": "Custodia",
+   "text": "Un taser, el suelo mojado y la sonrisa de un guardia. Amanece sin que llegues arriba.",
+   "choices": [],
+   "ending": "defeat"
+  }
+ }
+}

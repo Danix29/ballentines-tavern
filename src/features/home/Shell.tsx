@@ -3,7 +3,7 @@ import { Embers } from '@/ui/Embers';
 import { IconFlame, IconMenu } from '@/ui/icons';
 import { useProfile } from '@/store/profile';
 
-export const TABS = ['Jugar', 'Mundos', 'Dados', 'Mesas', 'Acertijos', 'Crónicas'] as const;
+export const TABS = ['Jugar', 'Historias', 'Mundos', 'Dados', 'Mesas', 'Acertijos', 'Crónicas'] as const;
 export type Tab = (typeof TABS)[number];
 
 /** Cabecera fija (Destino · logotipo · cuenta) y barra de pestañas tipo píldora. */

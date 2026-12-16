@@ -1,3 +1,4 @@
+import { friendlyMessage } from '@/core/gemini/errors';
 import { useEffect, useState } from 'react';
 import type { Character } from '@/core/schemas/state';
 import { cachedImage, generateImage, portraitPrompt, requireImages } from './portrait';
@@ -19,7 +20,7 @@ export function PortraitButton({ character, onOpenSettings, settingName }: { cha
     try {
       setSrc(await generateImage(key, portraitPrompt(character, settingName), { force: true, maxSide: 512, quality: 0.8 }));
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(friendlyMessage(e));
     } finally {
       setBusy(false);
     }
@@ -27,7 +28,7 @@ export function PortraitButton({ character, onOpenSettings, settingName }: { cha
   const arch = ARCHETYPES.find((a) => `arq:${a.id}` === character.portraitKey)?.id ?? 'default';
   return (
     <div className="shrink-0 text-center">
-      {src ? <img src={src} alt={`Retrato de ${character.name}`} className="h-20 w-20 rounded-xl object-cover" /> : <div className="h-20 w-20 overflow-hidden rounded-xl border border-line"><Portrait id={arch} /></div>}
+      {src ? <img src={src} alt={`Retrato de ${character.name}`} className="h-20 w-20 rounded-xl object-cover object-top" /> : <div className="h-20 w-20 overflow-hidden rounded-xl border border-line"><Portrait id={arch} /></div>}
       <button className="mt-1 min-h-[36px] text-[10px] text-accent underline" disabled={busy} onClick={() => void gen()}>{busy ? 'Generando…' : src ? 'Regenerar' : 'Generar retrato'}</button>
       {err && <p className="max-w-20 text-[9px] text-danger">{err}</p>}
     </div>

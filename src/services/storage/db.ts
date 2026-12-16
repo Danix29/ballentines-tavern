@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { CampaignConfig, Character, Clock, Message, RollRecord, WorldEntity } from '@/core/schemas/state';
+import type { StoryRow, StoryRun } from '@/core/schemas/story';
 
 export interface CampaignRow {
   id: string;
@@ -41,6 +42,8 @@ class TavernDB extends Dexie {
   maps!: EntityTable<MapRow, 'campaignId'>;
   hof!: EntityTable<HofRow, 'id'>;
   outbox!: EntityTable<OutboxRow, 'id'>;
+  stories!: EntityTable<StoryRow, 'id'>;
+  storyRuns!: EntityTable<StoryRun, 'id'>;
 
   constructor() {
     super('ballentines-tavern');
@@ -60,6 +63,11 @@ class TavernDB extends Dexie {
       maps: 'campaignId',
       hof: 'id, campaignId',
       outbox: 'id, campaignId, createdAt',
+    });
+    // v3: Historias (solo añade tablas).
+    this.version(3).stores({
+      stories: '&id, source, downloadedAt',
+      storyRuns: '&id, storyId, updatedAt',
     });
   }
 }

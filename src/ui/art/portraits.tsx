@@ -10,5 +10,5 @@ export type ArchetypeId = (typeof ARCHETYPES)[number]['id'] | 'tabernero';
 export const avatarArtUrl = (id?: string): string => `./art/avatars/${['errante', 'erudito', 'guardian', 'sombra', 'tabernero'].includes(id ?? '') ? id : 'default'}.webp`;
 
 export function Portrait({ id, className = '' }: { id: ArchetypeId | 'default'; className?: string }) {
-  return <img src={avatarArtUrl(id)} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} onError={(e) => { if (!e.currentTarget.src.endsWith('/default.webp')) e.currentTarget.src = './art/avatars/default.webp'; }} />;
+  return <img src={avatarArtUrl(id)} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover object-top ${className}`} onError={(e) => { if (!e.currentTarget.src.endsWith('/default.webp')) e.currentTarget.src = './art/avatars/default.webp'; }} />;
 }

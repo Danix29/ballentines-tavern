@@ -1,0 +1,346 @@
+{
+ "schemaVersion": 1,
+ "id": "la-ultima-ronda",
+ "title": "La última ronda",
+ "summary": "Un parroquiano aparece muerto en la bodega de la taberna la noche de la tregua. La campana de medianoche no espera.",
+ "settingId": "taberna-medieval",
+ "estimatedMinutes": 25,
+ "language": "es",
+ "credits": {
+  "author": "Equipo de Ballentine's Tavern",
+  "license": "CC BY 4.0",
+  "sourceName": "Ballentine's Tavern (historia original)",
+  "sourceUrl": "https://github.com/Danix29/ballentines-tavern",
+  "attributionNote": "Puedes compartirla y adaptarla citando la fuente y la licencia CC BY 4.0.",
+  "thanks": "A quienes siempre piden una ronda más."
+ },
+ "aiBrief": {
+  "premise": "La taberna Ballentine's es terreno neutral. Esta noche Aldo, catador de la Casa Valdor, aparece muerto en la bodega y las tres casas quieren sangre antes de medianoche.",
+  "gmSecrets": "Aldo fue envenenado por error: el vino iba destinado al capitán de la Guardia. La responsable es Brígida, mercader, que quiere romper la tregua para vender armas. El tabernero lo sospecha y calla porque Brígida tiene sus deudas.",
+  "keyNpcs": [
+   "Ferrán, el tabernero: afable y endeudado",
+   "Brígida, del Gremio de Mercaderes: impecable y fría",
+   "Capitán Ordaz, de la Guardia: impaciente y honrado"
+  ],
+  "tone": "Intriga gótica con humor de taberna"
+ },
+ "startNodeId": "inicio",
+ "nodes": {
+  "inicio": {
+   "id": "inicio",
+   "title": "Un grito en la bodega",
+   "text": "El laúd se calla a media nota. Ferrán sube pálido: Aldo yace abajo, con una copa en la mano. El capitán Ordaz cierra la puerta. «Nadie sale. A medianoche quiero un nombre».",
+   "choices": [
+    {
+     "id": "bodega",
+     "label": "Bajar a la bodega",
+     "next": "bodega"
+    },
+    {
+     "id": "sala",
+     "label": "Observar a la sala",
+     "next": "sala"
+    },
+    {
+     "id": "tabernero",
+     "label": "Hablar con Ferrán",
+     "next": "ferran"
+    }
+   ],
+   "atmosphere": "Velas y lluvia en los cristales"
+  },
+  "bodega": {
+   "id": "bodega",
+   "title": "Entre barricas",
+   "text": "Huele a roble y a algo amargo. La copa de Aldo tiene un poso verdoso.",
+   "choices": [
+    {
+     "id": "examinar",
+     "label": "Examinar la copa y el cuerpo",
+     "check": {
+      "stat": "ingenio",
+      "dc": 12,
+      "label": "Reconocer el veneno",
+      "onSuccess": "veneno",
+      "onFail": "nada"
+     }
+    },
+    {
+     "id": "subir",
+     "label": "Volver arriba",
+     "next": "sala"
+    }
+   ]
+  },
+  "veneno": {
+   "id": "veneno",
+   "title": "Acónito",
+   "text": "El poso es acónito. No mata a quien lo sirve: mata a quien bebe. Guardas la copa envuelta en un paño.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Subir a la sala",
+     "next": "sala",
+     "setFlags": [
+      "sabe_veneno"
+     ],
+     "addItems": [
+      "Copa envenenada"
+     ]
+    }
+   ]
+  },
+  "nada": {
+   "id": "nada",
+   "title": "Demasiada penumbra",
+   "text": "La vela se apaga y solo sacas las manos pegajosas de vino.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Subir a la sala",
+     "next": "sala"
+    }
+   ]
+  },
+  "ferran": {
+   "id": "ferran",
+   "title": "El tabernero",
+   "text": "Ferrán seca una jarra que ya está seca. «Yo solo sirvo. No me metas en líos entre casas».",
+   "choices": [
+    {
+     "id": "consolar",
+     "label": "Hablarle de sus deudas con delicadeza",
+     "check": {
+      "stat": "empatia",
+      "dc": 13,
+      "label": "Que Ferrán confíe en ti",
+      "onSuccess": "confesion",
+      "onFail": "cerrado"
+     }
+    },
+    {
+     "id": "apretar",
+     "label": "Amenazar con contárselo al capitán",
+     "check": {
+      "stat": "temple",
+      "dc": 14,
+      "label": "Imponerte",
+      "onSuccess": "confesion",
+      "onFail": "cerrado",
+      "onCritFail": "pelea"
+     }
+    },
+    {
+     "id": "volver",
+     "label": "Dejarlo y mirar la sala",
+     "next": "sala"
+    }
+   ]
+  },
+  "confesion": {
+   "id": "confesion",
+   "title": "Lo que calla",
+   "text": "«Esa copa la preparé yo... pero el vino me lo trajo la señora Brígida. Para el capitán, dijo. Un obsequio».",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir a la sala",
+     "next": "sala",
+     "setFlags": [
+      "testigo"
+     ]
+    }
+   ]
+  },
+  "cerrado": {
+   "id": "cerrado",
+   "title": "Boca sellada",
+   "text": "Ferrán niega con la cabeza y desaparece en la cocina.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir a la sala",
+     "next": "sala"
+    }
+   ]
+  },
+  "pelea": {
+   "id": "pelea",
+   "title": "Jarras volando",
+   "text": "Alguien cree que agredes al tabernero. Media taberna se lanza sobre ti y el capitán pierde la paciencia.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Levantarte entre astillas",
+     "next": "juicio",
+     "setFlags": [
+      "mala_fama"
+     ]
+    }
+   ]
+  },
+  "sala": {
+   "id": "sala",
+   "title": "La sala en vilo",
+   "text": "Brígida juega con su anillo junto al fuego. Los hombres de Valdor afilan la mirada. Ordaz mira el reloj de arena.",
+   "choices": [
+    {
+     "id": "bolso",
+     "label": "Registrar la capa de Brígida",
+     "check": {
+      "stat": "sigilo",
+      "dc": 13,
+      "label": "Meter la mano sin que lo note",
+      "onSuccess": "frasco",
+      "onFail": "pillado"
+     },
+     "forbidFlag": "registrada",
+     "setFlags": [
+      "registrada"
+     ]
+    },
+    {
+     "id": "charlar",
+     "label": "Invitar a Brígida a una copa y tirarle de la lengua",
+     "check": {
+      "stat": "labia",
+      "dc": 13,
+      "label": "Que se le escape algo",
+      "onSuccess": "desliz",
+      "onFail": "juicio"
+     }
+    },
+    {
+     "id": "bodega2",
+     "label": "Volver a la bodega",
+     "next": "bodega",
+     "forbidFlag": "sabe_veneno"
+    },
+    {
+     "id": "barra",
+     "label": "Interrogar a Ferrán",
+     "next": "ferran",
+     "forbidFlag": "testigo"
+    },
+    {
+     "id": "juicio",
+     "label": "Presentar tus conclusiones al capitán",
+     "next": "juicio"
+    }
+   ]
+  },
+  "frasco": {
+   "id": "frasco",
+   "title": "El frasquito",
+   "text": "En el forro de la capa, un frasco vacío que huele amargo. Vuelves a tu sitio con el corazón desbocado.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Seguir investigando",
+     "next": "sala",
+     "setFlags": [
+      "tiene_frasco"
+     ],
+     "addItems": [
+      "Frasco vacío"
+     ]
+    }
+   ]
+  },
+  "pillado": {
+   "id": "pillado",
+   "title": "Mano ajena",
+   "text": "Brígida te sujeta la muñeca. «¿Buscabas algo?». La sala entera te mira.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Disculparte como puedas",
+     "next": "sala",
+     "setFlags": [
+      "mala_fama"
+     ]
+    }
+   ]
+  },
+  "desliz": {
+   "id": "desliz",
+   "title": "Un desliz",
+   "text": "«Pobre Aldo, ni siquiera era para él», murmura Brígida. Nadie había dicho que la copa fuera para otro.",
+   "choices": [
+    {
+     "id": "seguir",
+     "label": "Ir al capitán",
+     "next": "juicio",
+     "setFlags": [
+      "desliz"
+     ]
+    }
+   ]
+  },
+  "juicio": {
+   "id": "juicio",
+   "title": "Ante el capitán",
+   "text": "Ordaz apoya la mano en la empuñadura. «Un nombre. Y algo que lo sostenga».",
+   "choices": [
+    {
+     "id": "frasco",
+     "label": "Acusar a Brígida mostrando el frasco",
+     "next": "justicia",
+     "requireFlag": "tiene_frasco"
+    },
+    {
+     "id": "testigo",
+     "label": "Acusar a Brígida con la palabra de Ferrán",
+     "check": {
+      "stat": "labia",
+      "dc": 12,
+      "label": "Convencer al capitán",
+      "onSuccess": "justicia",
+      "onFail": "duda"
+     },
+     "requireFlag": "testigo"
+    },
+    {
+     "id": "farol",
+     "label": "Acusar a Brígida de farol",
+     "check": {
+      "stat": "temple",
+      "dc": 15,
+      "label": "Sostenerle la mirada",
+      "onSuccess": "justicia",
+      "onFail": "duda",
+      "onCritSuccess": "justicia",
+      "onCritFail": "guerra"
+     }
+    },
+    {
+     "id": "valdor",
+     "label": "Decir que fue una riña de la Casa Valdor",
+     "next": "guerra"
+    }
+   ],
+   "atmosphere": "Arena cayendo"
+  },
+  "duda": {
+   "id": "duda",
+   "title": "Sin pruebas suficientes",
+   "text": "Ordaz frunce el ceño. No hay culpable esta noche, pero tampoco sangre. La tregua aguanta de milagro.",
+   "choices": [],
+   "ending": "neutral"
+  },
+  "justicia": {
+   "id": "justicia",
+   "title": "La tregua se salva",
+   "text": "Brígida intenta sonreír y no puede. La Guardia se la lleva y Ferrán te sirve la mejor botella de la casa. Invita él, por una vez.",
+   "choices": [],
+   "ending": "victory"
+  },
+  "guerra": {
+   "id": "guerra",
+   "title": "Sangre en las jarras",
+   "text": "Antes de la última campanada los aceros ya están fuera. La taberna deja de ser terreno neutral.",
+   "choices": [],
+   "ending": "defeat"
+  }
+ }
+}
