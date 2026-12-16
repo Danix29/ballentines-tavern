@@ -25,6 +25,13 @@ export interface RollOutcome {
 }
 
 /** Elige el dado conservado según ventaja/desventaja. */
+/** Etiqueta de una tirada contra CD fija: el crítico y la pifia naturales se anuncian antes que superada/no superada. */
+export function dcLabel(degree: Degree | undefined, total: number, dc: number): string {
+  if (degree === 'critico') return `Crítico natural (CD ${dc})`;
+  if (degree === 'pifia') return `Pifia natural (CD ${dc})`;
+  return total >= dc ? `Superada (CD ${dc})` : `No superada (CD ${dc})`;
+}
+
 export function keepDie(dice: readonly number[], advantage: Advantage): number {
   if (dice.length === 0) throw new Error('Se necesita al menos un dado');
   if (advantage === 'advantage') return Math.max(...dice);

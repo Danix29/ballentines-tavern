@@ -37,8 +37,9 @@ export async function importBackup(text: string, password?: string): Promise<num
     const { parseAndValidateCartridge } = await import('@/core/schemas/story');
     parsed.data.stories = parsed.data.stories.filter((row) => {
       try {
-        parseAndValidateCartridge(JSON.stringify((row as { cartridge?: unknown }).cartridge));
-        return true;
+        const { id, source, cartridge } = row as { id?: unknown; source?: unknown; cartridge?: unknown };
+        const parsedCart = parseAndValidateCartridge(JSON.stringify(cartridge));
+        return id === parsedCart.id && ['bundled', 'imported', 'catalog'].includes(source as string);
       } catch {
         return false;
       }

@@ -130,6 +130,7 @@ export class OfflineStoryBackend implements SessionBackend {
   }
   /** Cancelar la tirada vuelve a mostrar las decisiones. */
   cancelCheck(): Promise<StoryRun> {
+    if (!this.run.pendingCheck) return Promise.resolve(this.run);
     return this.commit({ ...this.run, pendingCheck: undefined, history: this.run.history.slice(0, -1) });
   }
 
