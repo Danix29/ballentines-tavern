@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { SETTINGS } from '@/core/templates';
 import type { Character } from '@/core/schemas/state';
-import { applyWorldAccent } from '@/core/world';
+import { DEFAULT_ACCENT, applyWorldAccent } from '@/core/world';
+import { glowBackground } from '@/core/glow';
 import { db, type CampaignRow } from '@/services/storage/db';
 import { IconArchive, IconArrow, IconPlus } from '@/ui/icons';
 import { Eyebrow } from '@/ui/kit';
@@ -47,7 +48,10 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
     <div className="mx-auto max-w-md md:max-w-3xl">
       {active ? (
         <section className="pt-6 text-center">
-          <CharacterPortrait character={active.character} tint={tpl?.accent} />
+          <div className="relative">
+            <div className="pointer-events-none absolute -inset-x-4 -bottom-16 -top-2" style={{ background: glowBackground(tpl?.accent ?? DEFAULT_ACCENT, active.character) }} aria-hidden="true" />
+            <div className="relative"><CharacterPortrait character={active.character} tint={tpl?.accent} /></div>
+          </div>
           <h2 className="display mt-8 text-[34px] leading-tight">{active.row.config.title}</h2>
           <Eyebrow className="mt-2">Capítulo {active.row.config.chapter} · Turno {Math.max(1, active.turn)}</Eyebrow>
           <button className="btn-primary mt-6 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={() => onOpenLocal(active.row.id)}>

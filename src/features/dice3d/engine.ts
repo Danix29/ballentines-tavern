@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { combineD100, createDieShape, readTopFace, readTopValue, type DieShape, type DieType } from './geometry';
 import { ResultFx } from './effects';
+import { FOCUS_MS, MAX_ROLL_MS, SETTLE_MS, SIM_SPEED } from './timing';
 import { easeOutCubic, faceUpright, focusLook, gridLayout, type ResultKind } from './focus';
 import { DICE_SETS, TRAYS, type DiceSetId, type TrayId } from './sets';
 
@@ -22,8 +23,6 @@ interface Live { shape: DieShape; mesh: THREE.Group; body: CANNON.Body; group: n
 
 const HALF_W = 3.4;
 const HALF_D = 4.4;
-const SETTLE_MS = 450;
-const MAX_ROLL_MS = 7000;
 let webglProbe: boolean | null = null;
 /** WebGL puede no estar disponible (emuladores, WebView sin GPU): en ese caso se usa la tirada rápida 2D. */
 export function webglAvailable(): boolean {
@@ -297,7 +296,7 @@ export class DiceBoard {
     if (dt < this.frameMs - 1) return;
     this.last = t;
     this.acc = Math.min(dt / 1000, 0.05);
-    this.world.step(1 / 60, this.acc, 3);
+    this.world.step(1 / 60, this.acc * SIM_SPEED, 5);
     if (!this.focusing) {
       for (const d of this.dice) {
         d.mesh.position.set(d.body.position.x, d.body.position.y, d.body.position.z);
@@ -360,7 +359,7 @@ export class DiceBoard {
       return { from: d.mesh.position.clone(), to, qFrom: d.mesh.quaternion.clone(), qTo, s0: d.mesh.scale.x, s1: look.scale, o: look.opacity, mats };
     });
     return new Promise<void>((resolve) => {
-      this.focusAnim = { t0: performance.now(), dur: 650, resolve: () => { resolve(); if (!this.disposed && effect) this.playEffect(effect, winners[0]); }, frames };
+      this.focusAnim = { t0: performance.now(), dur: FOCUS_MS, resolve: () => { resolve(); if (!this.disposed && effect) this.playEffect(effect, winners[0]); }, frames };
     });
   }
 

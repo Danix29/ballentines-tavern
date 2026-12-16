@@ -34,11 +34,11 @@ body {
 .btn { @apply rounded-2xl border border-line bg-transparent px-4 py-2.5 text-sm font-medium text-fg transition active:scale-[0.98] disabled:opacity-40; }
 .btn-primary { @apply btn; background: rgb(var(--world) / 0.18); border-color: rgb(var(--world) / 0.45); }
 .btn-danger { @apply btn border-danger text-danger; }
-.card { @apply rounded-[20px] border border-line bg-raised p-4; }
+.card { @apply rounded-2xl border border-line bg-raised p-4; }
 .input { @apply w-full rounded-2xl border border-line bg-bg px-3.5 py-3 text-fg placeholder:text-mute outline-none transition; }
 .input:focus { border-color: rgb(var(--world) / 0.6); }
 .label { @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.16em] text-mute; }
-.chip { @apply rounded-full border border-line px-3.5 py-1.5 text-xs text-mute transition; }
+.chip { @apply rounded-xl border border-line px-3.5 py-1.5 text-xs text-mute transition; }
 .chip-on { @apply border-white/20 text-fg; background: #18181b; }
 html[data-theme='claro'] .chip-on, html[data-theme='pergamino'] .chip-on { background: rgb(var(--c-raised)); border-color: rgb(var(--c-fg) / 0.4); }
 .halo { background: radial-gradient(circle at 50% 50%, rgb(var(--world) / 0.38), rgb(var(--world) / 0.08) 45%, transparent 70%); }
@@ -49,13 +49,20 @@ html[data-theme='claro'] .chip-on, html[data-theme='pergamino'] .chip-on { backg
 @keyframes shake { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
 .shake { animation: shake 0.4s; }
 .glow-crit { box-shadow: 0 0 28px rgb(var(--world) / 0.7); }
-@keyframes ember { 0% { transform: translate3d(0, 0, 0); opacity: 0 } 15% { opacity: var(--o, 0.5) } 100% { transform: translate3d(var(--dx, 12px), -105vh, 0); opacity: 0 } }
-.ember { position: absolute; bottom: -8px; border-radius: 9999px; background: rgb(var(--world)); animation: ember var(--d, 26s) linear infinite; animation-delay: var(--dl, 0s); will-change: transform, opacity; }
 @keyframes eq { 0%,100% { transform: scaleY(0.25) } 50% { transform: scaleY(1) } }
 .eq-bar { transform-origin: bottom; animation: eq 1.1s ease-in-out infinite; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-@media (prefers-reduced-motion: reduce) { .pop, .shake, .ember, .eq-bar { animation: none; } .ember { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pop, .shake, .eq-bar { animation: none; } }
+/* Fondo ambiental: solo transform y opacity para no penalizar la GPU. */
+.bd { position: absolute; border-radius: 9999px; opacity: 0; animation-iteration-count: infinite; animation-timing-function: linear; }
+.bd-farolillos { background: rgb(255 184 92); box-shadow: 0 0 8px 2px rgb(255 160 60 / 0.55); animation-name: bd-lantern; animation-timing-function: ease-in-out; }
+.bd-bruma { background: rgb(var(--world)); animation-name: bd-lantern; }
+.bd-lluvia { top: -24px; width: 1px; height: 18px; background: linear-gradient(transparent, rgb(170 200 235 / 0.7)); animation-name: bd-rain; }
+.bd-nieve { top: -8px; background: rgb(235 242 255); animation-name: bd-snow; }
+@keyframes bd-lantern { 0%, 100% { opacity: 0; transform: translate3d(0, 0, 0); } 50% { opacity: var(--o, 0.4); transform: translate3d(var(--dx, 12px), -36px, 0); } }
+@keyframes bd-rain { 0% { opacity: var(--o, 0.3); transform: translate3d(0, 0, 0) rotate(8deg); } 100% { opacity: var(--o, 0.3); transform: translate3d(-16vh, 110vh, 0) rotate(8deg); } }
+@keyframes bd-snow { 0% { opacity: var(--o, 0.4); transform: translate3d(0, 0, 0); } 50% { transform: translate3d(var(--dx, 12px), 52vh, 0); } 100% { opacity: var(--o, 0.4); transform: translate3d(0, 105vh, 0); } }
 
 /* Efectos de crítico y pifia (también en el modo 2D de respaldo) */
 .fx-vignette-fumble { background: radial-gradient(ellipse at center, transparent 35%, rgba(120, 20, 20, 0.55) 80%, rgba(20, 6, 6, 0.9) 100%); animation: fx-fade-in 0.4s ease-out; }

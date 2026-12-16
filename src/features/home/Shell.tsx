@@ -1,24 +1,45 @@
-import type { ReactNode } from 'react';
-import { Embers } from '@/ui/Embers';
-import { IconFlame, IconMenu } from '@/ui/icons';
+import { useEffect, useRef, type ReactNode, type TouchEvent } from 'react';
+import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
+import { IconMenu } from '@/ui/icons';
 import { useProfile } from '@/store/profile';
+import { blocksSwipe, neighbourTab, swipeStep, type GestureNode } from '@/ui/swipeTabs';
 
 export const TABS = ['Jugar', 'Historias', 'Mundos', 'Dados', 'Mesas', 'Acertijos', 'Crónicas'] as const;
 export type Tab = (typeof TABS)[number];
 
-/** Cabecera fija (Destino · logotipo · cuenta) y barra de pestañas tipo píldora. */
+/** Cabecera fija (marca · nombre · cuenta), pestañas tipo píldora y cambio de pestaña deslizando. */
 export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t: Tab) => void; onAccount: () => void; children: ReactNode }) {
   const destiny = useProfile((s) => s.destiny);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [tab]);
+
+  const onTouchStart = (e: TouchEvent) => {
+    const t = e.touches[0];
+    const blocked = !t || e.touches.length > 1 || !!document.querySelector('[role="dialog"]') || blocksSwipe(e.target as unknown as GestureNode, (n) => getComputedStyle(n as unknown as Element).overflowX);
+    start.current = blocked ? null : { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    const from = start.current;
+    const t = e.changedTouches[0];
+    start.current = null;
+    if (!from || !t) return;
+    const next = neighbourTab(TABS, tab, swipeStep(t.clientX - from.x, t.clientY - from.y));
+    if (next !== tab) onTab(next);
+  };
+
   return (
-    <div className="relative flex h-full flex-col overflow-hidden">
-      <Embers />
+    <div className="relative flex h-full flex-col overflow-hidden" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <AmbientBackdrop />
       <header className="relative z-10 flex items-center justify-between px-4 pb-1 pt-3">
-        <div className="flex w-20 items-center gap-1.5 text-world" aria-label={`${destiny} puntos de Destino`}>
-          <IconFlame size={20} />
-          <span className="text-sm font-medium tabular-nums text-fg">{destiny}</span>
+        <div className="flex w-[72px] items-center gap-2">
+          <img src="./favicon.svg" alt="Ballentine's Tavern" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl" />
+          <span className="text-sm font-medium tabular-nums" title="Puntos de Destino" aria-label={`${destiny} puntos de Destino`}>{destiny}</span>
         </div>
-        <h1 className="display text-center text-[26px] leading-none">Ballentine&apos;s Tavern</h1>
-        <div className="flex w-20 justify-end">
+        <h1 className="display min-w-0 text-center text-[24px] leading-none sm:text-[26px]">Ballentine&apos;s Tavern</h1>
+        <div className="flex w-[72px] justify-end">
           <button className="flex h-10 w-10 items-center justify-center rounded-full text-mute active:text-fg" onClick={onAccount} aria-label="Cuenta y Taberna">
             <IconMenu size={22} />
           </button>
@@ -26,12 +47,12 @@ export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t
       </header>
       <nav className="no-scrollbar relative z-10 flex gap-2 overflow-x-auto px-4 py-3" aria-label="Secciones">
         {TABS.map((t) => (
-          <button key={t} className={`chip shrink-0 ${tab === t ? 'chip-on' : ''}`} aria-current={tab === t} onClick={() => onTab(t)}>
+          <button key={t} ref={tab === t ? activeRef : undefined} className={`chip shrink-0 ${tab === t ? 'chip-on' : ''}`} aria-current={tab === t} onClick={() => onTab(t)}>
             {t}
           </button>
         ))}
       </nav>
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-8">{children}</main>
+      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8">{children}</main>
     </div>
   );
 }

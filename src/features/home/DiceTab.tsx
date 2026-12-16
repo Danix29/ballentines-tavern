@@ -20,15 +20,15 @@ export function DiceTab({ onLauncher }: { onLauncher: () => void }) {
           const unlocked = isSetUnlocked(s.id, p);
           const equipped = p.equippedSet === s.id;
           return (
-            <div key={s.id} className={`rounded-[20px] border p-3 text-center ${equipped ? 'border-world/60' : 'border-line'}`} style={{ background: 'radial-gradient(circle at 50% 30%, rgba(255,255,255,0.05), transparent 65%), #09090b' }}>
+            <div key={s.id} className={`rounded-2xl border p-3 text-center ${equipped ? 'border-world/60' : 'border-line'}`} style={{ background: 'radial-gradient(circle at 50% 30%, rgba(255,255,255,0.05), transparent 65%), #09090b' }}>
               <div className={`flex justify-center py-2 ${unlocked ? '' : 'opacity-35'}`}><D20Preview id={s.id} /></div>
               <p className="display text-lg leading-tight">{s.name}</p>
               {unlocked ? (
-                <button className={`mt-2 w-full rounded-full border py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${equipped ? 'border-world/50 bg-world/15 text-fg' : 'border-line text-mute'}`} disabled={equipped} onClick={() => p.equip(s.id)}>
+                <button className={`mt-2 w-full rounded-xl border py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] ${equipped ? 'border-world/50 bg-world/15 text-fg' : 'border-line text-mute'}`} disabled={equipped} onClick={() => p.equip(s.id)}>
                   {equipped ? 'Equipado' : 'Equipar'}
                 </button>
               ) : (
-                <p className="mt-2 rounded-full border border-dashed border-line py-1.5 text-[11px] uppercase tracking-[0.12em] text-mute">{SET_RULES[s.id].need}</p>
+                <p className="mt-2 rounded-xl border border-dashed border-line py-1.5 text-[11px] uppercase tracking-[0.12em] text-mute">{SET_RULES[s.id].need}</p>
               )}
             </div>
           );

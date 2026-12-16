@@ -57,7 +57,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
   const tools = (m: Message) => {
     const marked = markedIds?.has(m.id) ?? false;
     const speaking = speakingId === m.id;
-    const btn = 'flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 text-[11px] uppercase tracking-[0.1em]';
+    const btn = 'flex min-h-[36px] items-center gap-1.5 rounded-xl px-2.5 text-[11px] uppercase tracking-[0.1em]';
     return (
       <span className="flex items-center gap-1 text-mute">
         {flag('tts') && onSpeak && <button type="button" className={`${btn} ${speaking ? 'text-world' : ''}`} aria-pressed={speaking} aria-label={speaking ? 'Detener lectura' : 'Narrar en voz alta'} onClick={(e) => { e.stopPropagation(); onSpeak(m); }}><IconSpeaker size={16} />{speaking ? (preparing ? 'Preparando…' : 'Detener') : 'Narrar'}</button>}
@@ -108,16 +108,16 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
         if (m.kind === 'roll') {
           const r = parseRoll(m.text);
           return (
-            <div key={m.id} className="rounded-[20px] border border-good/40 bg-good/5 p-3">
+            <div key={m.id} className="rounded-2xl border border-good/40 bg-good/5 p-3">
               <p className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-good"><IconD20 size={14} />{r.head}{r.degree && ` · ${r.degree}`}</p>
               <p className="mt-1 text-sm text-mute">{r.detail}</p>
             </div>
           );
         }
-        if (m.role === 'system') return <div key={m.id} className="rounded-[20px] border border-dashed border-line p-3 text-center text-xs italic text-mute">{m.text}</div>;
+        if (m.role === 'system') return <div key={m.id} className="rounded-2xl border border-dashed border-line p-3 text-center text-xs italic text-mute">{m.text}</div>;
         const narrator = m.role === 'narrator';
         return (
-          <div key={m.id} id={`msg-${m.id}`} className={`rounded-[20px] border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
+          <div key={m.id} id={`msg-${m.id}`} className={`rounded-2xl border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
             <p className="mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-mute">
               <span>{narrator ? 'Director' : m.authorName}{m.visibility === 'private' ? ' · privado' : ''}</span>
               {narrator ? tools(m) : null}

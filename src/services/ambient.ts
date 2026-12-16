@@ -1,5 +1,5 @@
-/** Paisajes sonoros sintetizados con Web Audio (sin archivos): lluvia, chimenea, bosque nocturno y tensión. */
-export const SCENES = ['Lluvia en la taberna', 'Chimenea', 'Bosque nocturno', 'Tensión'] as const;
+/** Paisajes sonoros sintetizados con Web Audio (sin archivos). El orden lo usa también core/backdrop. */
+export const SCENES = ['Lluvia en la taberna', 'Chimenea', 'Bosque nocturno', 'Tensión', 'Lluvia neón', 'Tormenta de nieve', 'Alta mar', 'Cripta y campanas', 'Deriva orbital', 'Yermo de sal'] as const;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -33,7 +33,63 @@ function loop(c: AudioContext, kind: 'white' | 'brown'): AudioBufferSourceNode {
 }
 const add = <T extends AudioNode>(n: T): T => (nodes.push(n), n);
 
+/** Ruido en bucle filtrado, con vaivén opcional de volumen (viento, oleaje). */
+function bed(c: AudioContext, out: GainNode, kind: 'white' | 'brown', type: BiquadFilterType, freq: number, gain: number, swell?: { rate: number; depth: number }, q = 0.7) {
+  const f = add(c.createBiquadFilter()); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = add(c.createGain()); g.gain.value = gain;
+  if (swell) {
+    const lfo = add(c.createOscillator()); lfo.frequency.value = swell.rate;
+    const depth = add(c.createGain()); depth.gain.value = swell.depth;
+    lfo.connect(depth).connect(g.gain); lfo.start();
+  }
+  loop(c, kind).connect(f); f.connect(g).connect(out);
+}
+
+/** Nota con caída suave (campanas, pitidos lejanos). */
+function chime(out: GainNode, freq: number, level: number, seconds: number, type: OscillatorType = 'sine') {
+  if (!ctx || ctx.state !== 'running') return;
+  const o = ctx.createOscillator(); const e = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  e.gain.setValueAtTime(level, ctx.currentTime); e.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + seconds);
+  o.connect(e).connect(out); o.start(); o.stop(ctx.currentTime + seconds + 0.05);
+}
+
+const every = (ms: number, fn: () => void) => void timers.push(setInterval(fn, ms));
+
+function drone(c: AudioContext, out: GainNode, freqs: number[], level: number) {
+  for (const freq of freqs) {
+    const o = add(c.createOscillator()); o.frequency.value = freq;
+    const g = add(c.createGain()); g.gain.value = level;
+    o.connect(g).connect(out); o.start();
+  }
+}
+
+function buildExtra(c: AudioContext, out: GainNode, scene: number) {
+  if (scene === 4) { // lluvia neón: lluvia fina + zumbido eléctrico
+    bed(c, out, 'white', 'highpass', 2200, 0.22);
+    drone(c, out, [50, 100.4], 0.035);
+    every(2600, () => Math.random() < 0.5 && chime(out, 900 + Math.random() * 900, 0.012, 0.18, 'square'));
+  } else if (scene === 5) { // tormenta de nieve: ventisca
+    bed(c, out, 'white', 'bandpass', 650, 0.3, { rate: 0.11, depth: 0.22 }, 1.4);
+    bed(c, out, 'brown', 'lowpass', 260, 0.7, { rate: 0.07, depth: 0.3 });
+  } else if (scene === 6) { // alta mar: oleaje
+    bed(c, out, 'brown', 'lowpass', 420, 0.75, { rate: 0.12, depth: 0.55 });
+    bed(c, out, 'white', 'bandpass', 1500, 0.07, { rate: 0.12, depth: 0.06 });
+  } else if (scene === 7) { // cripta: goteo, eco grave y campanas
+    drone(c, out, [65.4, 98], 0.05);
+    every(9000, () => { chime(out, 392, 0.09, 4); chime(out, 587.3, 0.04, 3); });
+    every(1900, () => Math.random() < 0.4 && chime(out, 1400 + Math.random() * 500, 0.02, 0.25));
+  } else if (scene === 8) { // deriva orbital: casco y pitidos
+    drone(c, out, [41.2, 61.9, 82.9], 0.07);
+    bed(c, out, 'brown', 'lowpass', 160, 0.5);
+    every(5200, () => chime(out, 1046.5, 0.025, 0.5));
+  } else { // yermo de sal: viento seco
+    bed(c, out, 'brown', 'bandpass', 500, 0.9, { rate: 0.09, depth: 0.5 }, 0.9);
+  }
+}
+
 function build(c: AudioContext, out: GainNode, scene: number) {
+  if (scene >= 4) return buildExtra(c, out, scene);
   if (scene === 0) { // lluvia
     const f = add(c.createBiquadFilter()); f.type = 'highpass'; f.frequency.value = 900;
     const g = add(c.createGain()); g.gain.value = 0.35;
