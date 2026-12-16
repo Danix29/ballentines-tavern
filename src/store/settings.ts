@@ -37,6 +37,8 @@ export interface Settings {
   ttsDeviceVoice: string;
   ttsRate: number;
   ttsPitch: number;
+  /** Catálogos comunitarios adicionales (solo https://). */
+  customCatalogUrls?: string[];
 }
 
 export const DEFAULT_STYLES = [
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsDeviceVoice: '',
   ttsRate: 0.95,
   ttsPitch: 0.95,
+  customCatalogUrls: [],
 };
 
 const KEY = 'bt.settings';

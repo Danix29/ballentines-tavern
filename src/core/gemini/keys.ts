@@ -12,6 +12,9 @@ export interface KV {
   setItem(k: string, v: string): void;
 }
 export type KeyUsage = 'text' | 'image';
+/** Cubo de cuota: el audio (TTS) agota su límite por separado y nunca pausa texto ni imágenes. */
+export type KeyScope = KeyUsage | 'tts';
+const slot = (id: string, scope: KeyScope): string => (scope === 'tts' ? `tts:${id}` : id);
 export type KeyStatus = 'activa' | 'pausa' | 'invalida' | 'desactivada';
 export interface KeyAssignment {
   /** Clave preferida para narración y texto (null = automática por prioridad). */
@@ -90,13 +93,14 @@ export class KeyRing {
   remove(id: string): void {
     this.save(this.list().filter((k) => k.id !== id));
     this.cooldown.delete(id);
+    this.cooldown.delete(slot(id, 'tts'));
     this.persistCooldowns();
     const a = this.getAssignment();
     this.kv.setItem(ASSIGN_KEY, JSON.stringify({ text: a.text === id ? null : a.text, image: a.image === id ? null : a.image }));
   }
 
-  markExhausted(id: string, ms = DEFAULT_COOLDOWN_MS): void {
-    this.cooldown.set(id, this.now() + ms);
+  markExhausted(id: string, ms = DEFAULT_COOLDOWN_MS, scope: KeyScope = 'text'): void {
+    this.cooldown.set(slot(id, scope), this.now() + ms);
     this.persistCooldowns();
   }
   clearCooldown(id: string): void {
@@ -136,8 +140,11 @@ export class KeyRing {
   }
 
   /** Claves utilizables ahora para un uso, en orden de intento: la preferida primero y el resto por prioridad. */
-  available(usage: KeyUsage = 'text'): StoredKey[] {
-    const usable = this.list().filter((k) => this.status(k.id) === 'activa');
+  available(usage: KeyScope = 'text'): StoredKey[] {
+    const usable =
+      usage === 'tts'
+        ? this.list().filter((k) => k.enabled !== false && !k.invalid && (this.cooldown.get(slot(k.id, 'tts')) ?? 0) <= this.now())
+        : this.list().filter((k) => this.status(k.id) === 'activa');
     const a = this.getAssignment();
     const preferred = usage === 'image' ? (a.image ?? a.text) : a.text;
     const first = usable.find((k) => k.id === preferred);

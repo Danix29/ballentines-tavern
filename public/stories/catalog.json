@@ -2,20 +2,46 @@
  "schemaVersion": 1,
  "entries": [
   {
-   "id": "senales-en-el-cobalto",
-   "title": "Señales en el Cobalto",
-   "summary": "Una mensajera muerta sigue enviando mensajes desde una torre de Neo-Madrid. Tienes hasta el amanecer.",
-   "settingId": "cyberpunk",
+   "id": "el-jardin-de-la-itaca",
+   "title": "El jardín de la Ítaca",
+   "summary": "La cosecha de la nave generacional se muere y el ordenador central jura que todo va bien.",
+   "settingId": "sci-fi",
    "estimatedMinutes": 25,
+   "tags": [
+    "aventura",
+    "exploración",
+    "misterio"
+   ],
    "credits": {
     "author": "Equipo de Ballentine's Tavern",
     "license": "CC BY 4.0",
     "sourceName": "Ballentine's Tavern (historia original)",
     "sourceUrl": "https://github.com/Danix29/ballentines-tavern",
     "attributionNote": "Puedes compartirla y adaptarla citando la fuente y la licencia CC BY 4.0.",
-    "thanks": "A quienes juegan bajo la lluvia."
+    "thanks": "A quienes cuidan algo que otros heredarán."
    },
-   "cartridgeUrl": "./stories/senales-en-el-cobalto.json"
+   "cartridgeUrl": "./stories/el-jardin-de-la-itaca.json"
+  },
+  {
+   "id": "la-septima-campanada",
+   "title": "La séptima campanada",
+   "summary": "Un relojero aparece muerto en su taller cerrado por dentro. Todos sus relojes se pararon a las siete.",
+   "settingId": "misterio-victoriano",
+   "estimatedMinutes": 25,
+   "tags": [
+    "terror",
+    "investigación",
+    "gótico"
+   ],
+   "credits": {
+    "author": "Equipo de Ballentine's Tavern",
+    "license": "CC BY 4.0",
+    "sourceName": "Ballentine's Tavern (historia original)",
+    "sourceUrl": "https://github.com/Danix29/ballentines-tavern",
+    "attributionNote": "Puedes compartirla y adaptarla citando la fuente y la licencia CC BY 4.0.",
+    "thanks": "A quienes dejan una luz encendida para leer."
+   },
+   "cartridgeUrl": "./stories/la-septima-campanada.json"
   },
   {
    "id": "la-ultima-ronda",
@@ -23,6 +49,11 @@
    "summary": "Un parroquiano aparece muerto en la bodega de la taberna la noche de la tregua. La campana de medianoche no espera.",
    "settingId": "taberna-medieval",
    "estimatedMinutes": 25,
+   "tags": [
+    "investigación",
+    "intriga",
+    "taberna"
+   ],
    "credits": {
     "author": "Equipo de Ballentine's Tavern",
     "license": "CC BY 4.0",
@@ -32,6 +63,65 @@
     "thanks": "A quienes siempre piden una ronda más."
    },
    "cartridgeUrl": "./stories/la-ultima-ronda.json"
+  },
+  {
+   "id": "senales-en-el-cobalto",
+   "title": "Señales en el Cobalto",
+   "summary": "Una mensajera muerta sigue enviando mensajes desde una torre de Neo-Madrid. Tienes hasta el amanecer.",
+   "settingId": "cyberpunk",
+   "estimatedMinutes": 25,
+   "tags": [
+    "neo-noir",
+    "intriga",
+    "tecnología"
+   ],
+   "credits": {
+    "author": "Equipo de Ballentine's Tavern",
+    "license": "CC BY 4.0",
+    "sourceName": "Ballentine's Tavern (historia original)",
+    "sourceUrl": "https://github.com/Danix29/ballentines-tavern",
+    "attributionNote": "Puedes compartirla y adaptarla citando la fuente y la licencia CC BY 4.0.",
+    "thanks": "A quienes juegan bajo la lluvia."
+   },
+   "cartridgeUrl": "./stories/senales-en-el-cobalto.json"
+  }
+ ],
+ "packs": [
+  {
+   "id": "pack-sci-fi",
+   "title": "Ciencia ficción",
+   "description": "1 historia de ciencia ficción.",
+   "settingId": "sci-fi",
+   "storyIds": [
+    "el-jardin-de-la-itaca"
+   ]
+  },
+  {
+   "id": "pack-misterio-victoriano",
+   "title": "Misterio victoriano",
+   "description": "1 historia de misterio victoriano.",
+   "settingId": "misterio-victoriano",
+   "storyIds": [
+    "la-septima-campanada"
+   ]
+  },
+  {
+   "id": "pack-taberna-medieval",
+   "title": "Taberna e intriga medieval",
+   "description": "1 historia de taberna e intriga medieval.",
+   "settingId": "taberna-medieval",
+   "storyIds": [
+    "la-ultima-ronda"
+   ]
+  },
+  {
+   "id": "pack-cyberpunk",
+   "title": "Cyberpunk",
+   "description": "1 historia de cyberpunk.",
+   "settingId": "cyberpunk",
+   "storyIds": [
+    "senales-en-el-cobalto"
+   ]
   }
  ]
 }

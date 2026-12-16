@@ -1,91 +1,134 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { StoryCatalogEntry, StoryRow } from '@/core/schemas/story';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { StoryCatalog, StoryCatalogEntry, StoryRow } from '@/core/schemas/story';
+import { SETTINGS } from '@/core/templates';
 import { db } from '@/services/storage/db';
+import { useSettings } from '@/store/settings';
 import { WorldArt } from '@/ui/art/worlds';
 import { Modal } from '@/ui/kit';
 import { CreditsCard } from './CreditsCard';
 import { ImportModal } from './ImportModal';
+import { PacksSection } from './PacksSection';
+import { SourcesModal } from './SourcesModal';
 import { StoryDetail } from './StoryDetail';
+import { NO_FILTERS, filterStories, paginate, type Filters, type StatusFilter, type StoryMeta } from './filter';
 import { deleteStory, downloadEntry, ensureBundled, loadLocalCatalog, refreshCatalog } from './library';
 
 const SOURCE_LABEL = { bundled: 'Integrada', imported: 'Importada', catalog: 'Descargada' } as const;
+const STATUS: [StatusFilter, string][] = [['todas', 'Todas'], ['descargadas', 'Descargadas'], ['pendientes', 'Por descargar']];
 
-function Card({ title, summary, settingId, tag, onOpen }: { title: string; summary: string; settingId: string; tag: string; onOpen: () => void }) {
+function Card({ item, tag, onOpen }: { item: StoryMeta; tag: string; onOpen: () => void }) {
   return (
     <button className="card mb-3 flex w-full gap-3 !p-3 text-left" onClick={onOpen}>
-      <WorldArt settingId={settingId} className="h-24 w-[72px] shrink-0 rounded-xl" />
+      <WorldArt settingId={item.settingId} className="h-24 w-[72px] shrink-0 rounded-xl" />
       <span className="min-w-0">
-        <span className="display block text-xl leading-tight">{title}</span>
-        <span className="line-clamp-2 text-xs text-mute">{summary}</span>
+        <span className="display block text-xl leading-tight">{item.title}</span>
+        <span className="line-clamp-2 text-xs text-mute">{item.summary}</span>
         <span className="mt-1 block text-[10px] uppercase tracking-[0.14em] text-world">{tag}</span>
       </span>
     </button>
   );
 }
 
-/** Pestaña Historias: mis historias (offline) y biblioteca descargable. */
+/** Pestaña Historias: mis historias (offline) y biblioteca descargable, con búsqueda, packs y fuentes. */
 export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; onAI: () => void }) {
   const [mode, setMode] = useState<'mine' | 'library'>('mine');
   const [rows, setRows] = useState<StoryRow[]>([]);
-  const [catalog, setCatalog] = useState<StoryCatalogEntry[]>([]);
+  const [catalog, setCatalog] = useState<StoryCatalog>({ entries: [], packs: [] });
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [pages, setPages] = useState(1);
   const [open, setOpen] = useState<StoryRow>();
   const [entry, setEntry] = useState<StoryCatalogEntry>();
-  const [importing, setImporting] = useState(false);
+  const [modal, setModal] = useState<'import' | 'sources' | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const reload = useCallback(() => db.stories.orderBy('downloadedAt').toArray().then(setRows), []);
+  const sources = useSettings((s) => s.customCatalogUrls);
+  const reload = useCallback(() => void db.stories.orderBy('downloadedAt').toArray().then(setRows), []);
 
-  useEffect(() => {
-    void ensureBundled().catch((e: Error) => setMsg(`No se pudieron preparar las historias base: ${e.message}`)).finally(() => void reload());
-    void loadLocalCatalog().then(setCatalog).catch(() => undefined);
-  }, [reload]);
-
-  const update = async () => {
+  const update = useCallback(async (announce: boolean) => {
     setBusy(true);
     try {
-      const r = await refreshCatalog();
-      setCatalog(r.entries);
-      setMsg(r.remote ? 'Biblioteca actualizada.' : 'Sin conexión con la biblioteca: se muestra la incluida en la app.');
+      const r = await refreshCatalog(useSettings.getState().customCatalogUrls ?? []);
+      setCatalog(r);
+      const failed = r.failedSources ? ` No respondieron ${r.failedSources} fuentes.` : '';
+      if (announce || failed) setMsg(`${r.remote ? 'Biblioteca actualizada.' : 'Sin conexión con la biblioteca principal: se muestra la incluida en la app.'}${failed}`);
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
       setBusy(false);
     }
+  }, []);
+
+  useEffect(() => {
+    void ensureBundled().catch((e: Error) => setMsg(`No se pudieron preparar las historias base: ${e.message}`)).finally(reload);
+  }, [reload]);
+  useEffect(() => {
+    // Con fuentes propias se consultan al entrar; si no, basta el catálogo incluido hasta pulsar «Actualizar».
+    if (sources?.length) void update(false);
+    else void loadLocalCatalog().then(setCatalog).catch(() => undefined);
+  }, [sources, update]);
+
+  const have = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
+  const tagsOf = useMemo(() => new Map(catalog.entries.map((e) => [e.id, e.tags ?? []])), [catalog]);
+  const mine = useMemo(() => rows.map((r) => ({ id: r.id, title: r.cartridge.title, summary: r.cartridge.summary, settingId: r.cartridge.settingId, author: r.cartridge.credits.author, tags: r.cartridge.tags ?? tagsOf.get(r.id) ?? [], row: r })), [rows, tagsOf]);
+  const library = useMemo(() => catalog.entries.map((e) => ({ id: e.id, title: e.title, summary: e.summary, settingId: e.settingId, author: e.credits.author, tags: e.tags ?? [], entry: e })), [catalog]);
+  const filteredMine = useMemo(() => filterStories(mine, { ...filters, status: 'todas' }, have), [mine, filters, have]);
+  const filteredLibrary = useMemo(() => filterStories(library, filters, have), [library, filters, have]);
+  const shownMine = paginate(filteredMine, pages);
+  const shownLibrary = paginate(filteredLibrary, pages);
+  const total = mode === 'mine' ? filteredMine.length : filteredLibrary.length;
+
+  const filter = (patch: Partial<Filters>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    setPages(1);
   };
   const download = (e: StoryCatalogEntry) => {
     setBusy(true);
     void downloadEntry(e)
-      .then(reload)
-      .then(() => { setEntry(undefined); setMsg(`"${e.title}" ya está en Mis historias.`); })
+      .then(() => { reload(); setEntry(undefined); setMsg(`"${e.title}" ya está en Mis historias.`); })
       .catch((err: Error) => setMsg(err.message))
       .finally(() => setBusy(false));
   };
-  const remove = (row: StoryRow) => void deleteStory(row).then(reload).then(() => setOpen(undefined)).catch((e: Error) => setMsg(e.message));
-  const have = new Set(rows.map((r) => r.id));
+  const remove = (row: StoryRow) => void deleteStory(row).then(() => { reload(); setOpen(undefined); }).catch((e: Error) => setMsg(e.message));
 
   return (
     <div className="mx-auto max-w-md">
-      <div className="mb-4 grid grid-cols-2 rounded-full border border-line p-1" role="tablist">
+      <div className="mb-3 grid grid-cols-2 rounded-full border border-line p-1" role="tablist">
         {(['mine', 'library'] as const).map((m) => (
-          <button key={m} role="tab" aria-selected={mode === m} className={`rounded-full py-2 text-[11px] font-medium uppercase tracking-[0.14em] ${mode === m ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => setMode(m)}>
+          <button key={m} role="tab" aria-selected={mode === m} className={`rounded-full py-2 text-[11px] font-medium uppercase tracking-[0.14em] ${mode === m ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => { setMode(m); setPages(1); }}>
             {m === 'mine' ? 'Mis historias (offline)' : 'Biblioteca'}
           </button>
         ))}
       </div>
+      <input className="input mb-2" type="search" value={filters.query} onChange={(e) => filter({ query: e.target.value })} placeholder="Buscar por título, autor o etiqueta" aria-label="Buscar historias" />
+      <div className="no-scrollbar -mx-4 mb-2 flex gap-2 overflow-x-auto px-4">
+        <button className={`chip shrink-0 ${filters.settingId === '' ? 'chip-on' : ''}`} onClick={() => filter({ settingId: '' })}>Todos los mundos</button>
+        {SETTINGS.map((s) => <button key={s.id} className={`chip shrink-0 ${filters.settingId === s.id ? 'chip-on' : ''}`} onClick={() => filter({ settingId: s.id })}>{s.name}</button>)}
+      </div>
+      {mode === 'library' && (
+        <div className="mb-3 flex gap-2">
+          {STATUS.map(([id, label]) => <button key={id} className={`chip flex-1 py-2 text-center ${filters.status === id ? 'chip-on' : ''}`} onClick={() => filter({ status: id })}>{label}</button>)}
+        </div>
+      )}
       {msg && <p className="mb-3 text-center text-xs text-mute">{msg}</p>}
+
       {mode === 'mine' ? (
-        <>
-          {rows.map((r) => <Card key={r.id} title={r.cartridge.title} summary={r.cartridge.summary} settingId={r.cartridge.settingId} tag={SOURCE_LABEL[r.source]} onOpen={() => setOpen(r)} />)}
-          <button className="btn w-full" onClick={() => setImporting(true)}>Importar historia</button>
-        </>
+        shownMine.visible.map((i) => <Card key={i.id} item={i} tag={SOURCE_LABEL[i.row.source]} onOpen={() => setOpen(i.row)} />)
       ) : (
         <>
-          <button className="btn mb-3 w-full" disabled={busy} onClick={() => void update()}>{busy ? 'Un momento…' : 'Actualizar biblioteca'}</button>
-          {catalog.map((e) => (
-            <Card key={e.id} title={e.title} summary={e.summary} settingId={e.settingId} tag={have.has(e.id) ? 'Disponible sin conexión' : e.externalOnly ? 'En la web del autor' : 'Descargar'} onOpen={() => { const row = rows.find((r) => r.id === e.id); if (row) setOpen(row); else setEntry(e); }} />
+          <div className="mb-3 flex gap-2">
+            <button className="btn flex-1" disabled={busy} onClick={() => void update(true)}>{busy ? 'Un momento…' : 'Actualizar biblioteca'}</button>
+            <button className="btn" onClick={() => setModal('sources')}>Fuentes</button>
+          </div>
+          <PacksSection packs={catalog.packs} entries={catalog.entries} have={have} onChange={reload} />
+          {shownLibrary.visible.map((i) => (
+            <Card key={i.id} item={i} tag={have.has(i.id) ? 'Disponible sin conexión' : i.entry.externalOnly ? 'En la web del autor' : 'Descargar'} onOpen={() => { const row = rows.find((r) => r.id === i.id); if (row) setOpen(row); else setEntry(i.entry); }} />
           ))}
         </>
       )}
+      {total === 0 && <p className="mb-3 text-center text-sm text-mute">Ninguna historia coincide con la búsqueda.</p>}
+      {(mode === 'mine' ? shownMine.hasMore : shownLibrary.hasMore) && <button className="btn mb-3 w-full" onClick={() => setPages((p) => p + 1)}>Mostrar más ({total - pages * 20} restantes)</button>}
+      {mode === 'mine' && <button className="btn w-full" onClick={() => setModal('import')}>Importar historia</button>}
+
       {open && <StoryDetail cart={open.cartridge} onClose={() => setOpen(undefined)} onPlay={onPlay} onAI={onAI} onDelete={open.source === 'bundled' ? undefined : () => remove(open)} />}
       {entry && (
         <Modal title={entry.title} onClose={() => setEntry(undefined)}>
@@ -96,7 +139,8 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
           {msg && <p className="mt-2 text-xs text-danger">{msg}</p>}
         </Modal>
       )}
-      {importing && <ImportModal onClose={() => setImporting(false)} onSaved={() => void reload()} />}
+      {modal === 'import' && <ImportModal onClose={() => setModal(null)} onSaved={reload} />}
+      {modal === 'sources' && <SourcesModal onClose={() => setModal(null)} />}
     </div>
   );
 }

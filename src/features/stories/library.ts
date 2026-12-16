@@ -1,54 +1,99 @@
-import { MAX_CARTRIDGE_BYTES, StoryCatalogSchema, parseAndValidateCartridge, type StoryCartridge, type StoryCatalogEntry, type StoryRow, type StorySource } from '@/core/schemas/story';
+import {
+  MAX_CARTRIDGE_BYTES, MAX_CATALOG_BYTES, SafeHttpsUrl, StoryCatalogSchema, parseAndValidateCartridge,
+  type StoryCartridge, type StoryCatalog, type StoryCatalogEntry, type StoryPack, type StoryRow, type StorySource,
+} from '@/core/schemas/story';
 import { db } from '@/services/storage/db';
 import { log } from '@/core/logger';
 
 export const REMOTE_BASE = 'https://raw.githubusercontent.com/Danix29/ballentines-tavern/main/public/stories/';
 export const LOCAL_BASE = './stories/';
+export const PACK_CONCURRENCY = 3;
 
-const TOO_BIG = 'El archivo supera el límite de 512 KB.';
+const tooBig = (max: number) => `El archivo supera el límite de ${max >= 1024 * 1024 ? `${max / 1024 / 1024} MB` : `${max / 1024} KB`}.`;
 
 /** Descarga con tope estricto: corta el flujo en cuanto supera el límite, haya o no `content-length`. */
-export async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`No se pudo descargar (${res.status}).`);
-  if (Number(res.headers.get('content-length') ?? 0) > MAX_CARTRIDGE_BYTES) throw new Error(TOO_BIG);
-  if (!res.body) {
-    const text = await res.text();
-    if (new TextEncoder().encode(text).byteLength > MAX_CARTRIDGE_BYTES) throw new Error(TOO_BIG);
-    return text;
-  }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let totalBytes = 0;
-  let text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    totalBytes += value.byteLength;
-    if (totalBytes > MAX_CARTRIDGE_BYTES) {
-      await reader.cancel();
-      throw new Error(TOO_BIG);
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-  return text + decoder.decode();
-}
-
-export function parseCatalog(raw: string): StoryCatalogEntry[] {
-  if (new TextEncoder().encode(raw).length > MAX_CARTRIDGE_BYTES) throw new Error('El catálogo supera el límite de 512 KB.');
-  return StoryCatalogSchema.parse(JSON.parse(raw)).entries;
-}
-
-export const loadLocalCatalog = async (): Promise<StoryCatalogEntry[]> => parseCatalog(await fetchText(`${LOCAL_BASE}catalog.json`));
-
-/** Catálogo remoto con respaldo al incluido en la app. */
-export async function refreshCatalog(): Promise<{ entries: StoryCatalogEntry[]; remote: boolean }> {
+export async function fetchText(url: string, max: number = MAX_CARTRIDGE_BYTES, signal?: AbortSignal): Promise<string> {
+  const own = new AbortController();
+  const abort = () => own.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort);
+  const timeout = setTimeout(abort, 15_000);
   try {
-    return { entries: parseCatalog(await fetchText(`${REMOTE_BASE}catalog.json`)), remote: true };
+    const res = await fetch(url, { signal: own.signal });
+    if (!res.ok) throw new Error(`No se pudo descargar (${res.status}).`);
+    if (Number(res.headers.get('content-length') ?? 0) > max) throw new Error(tooBig(max));
+    if (!res.body) {
+      const text = await res.text();
+      if (new TextEncoder().encode(text).byteLength > max) throw new Error(tooBig(max));
+      return text;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let totalBytes = 0;
+    let text = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > max) {
+        await reader.cancel();
+        throw new Error(tooBig(max));
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
+export function parseFullCatalog(raw: string): StoryCatalog {
+  if (new TextEncoder().encode(raw).length > MAX_CATALOG_BYTES) throw new Error('El catálogo supera el límite de 2 MB.');
+  const c = StoryCatalogSchema.parse(JSON.parse(raw));
+  return { entries: c.entries, packs: c.packs ?? [] };
+}
+export const parseCatalog = (raw: string): StoryCatalogEntry[] => parseFullCatalog(raw).entries;
+
+/** Une catálogos en orden de preferencia: ante ids repetidos gana el primero. */
+export function mergeCatalogs(catalogs: StoryCatalog[]): StoryCatalog {
+  const entries = new Map<string, StoryCatalogEntry>();
+  const packs = new Map<string, StoryPack>();
+  for (const c of catalogs) {
+    for (const e of c.entries) if (!entries.has(e.id)) entries.set(e.id, e);
+    for (const p of c.packs) if (!packs.has(p.id)) packs.set(p.id, p);
+  }
+  return { entries: [...entries.values()], packs: [...packs.values()] };
+}
+
+/** En un catálogo externo, las rutas `./stories/x.json` son relativas a ese catálogo, no a la app. */
+const rebase = (c: StoryCatalog, catalogUrl: string): StoryCatalog => ({
+  ...c,
+  entries: c.entries.map((e) => (e.cartridgeUrl?.startsWith(LOCAL_BASE) ? { ...e, cartridgeUrl: new URL(e.cartridgeUrl.slice(LOCAL_BASE.length), catalogUrl).href } : e)),
+});
+
+export const loadLocalCatalog = async (): Promise<StoryCatalog> => parseFullCatalog(await fetchText(`${LOCAL_BASE}catalog.json`, MAX_CATALOG_BYTES));
+
+export interface Refreshed extends StoryCatalog { remote: boolean; failedSources: number }
+
+/** Catálogo principal (con respaldo al incluido en la app) más las fuentes comunitarias que respondan. */
+export async function refreshCatalog(customUrls: string[] = []): Promise<Refreshed> {
+  let remote = true;
+  let main: StoryCatalog;
+  try {
+    main = parseFullCatalog(await fetchText(`${REMOTE_BASE}catalog.json`, MAX_CATALOG_BYTES));
   } catch (e) {
     log.warn('stories', 'Catálogo remoto no disponible', (e as Error).message);
-    return { entries: await loadLocalCatalog(), remote: false };
+    remote = false;
+    main = { entries: [], packs: [] };
   }
+  // El incluido en la app siempre se suma: si el remoto va por detrás, no desaparecen historias.
+  const bundled = await loadLocalCatalog().catch(() => ({ entries: [], packs: [] }) as StoryCatalog);
+  const extra = await Promise.allSettled(
+    customUrls.filter((u) => SafeHttpsUrl.safeParse(u).success).map(async (u) => rebase(parseFullCatalog(await fetchText(u, MAX_CATALOG_BYTES)), u)),
+  );
+  const ok = extra.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  return { ...mergeCatalogs([main, bundled, ...ok]), remote, failedSources: extra.length - ok.length };
 }
 
 export async function saveStory(cartridge: StoryCartridge, source: StorySource): Promise<void> {
@@ -59,7 +104,7 @@ export async function saveStory(cartridge: StoryCartridge, source: StorySource):
 
 /** Deja las historias base en Dexie para jugarlas sin conexión (se actualizan con cada versión de la app). */
 export async function ensureBundled(): Promise<void> {
-  for (const entry of await loadLocalCatalog()) {
+  for (const entry of (await loadLocalCatalog()).entries) {
     if (!entry.cartridgeUrl?.startsWith(LOCAL_BASE)) continue;
     const cartridge = parseAndValidateCartridge(await fetchText(entry.cartridgeUrl));
     const downloadedAt = (await db.stories.get(cartridge.id))?.downloadedAt ?? Date.now();
@@ -67,18 +112,53 @@ export async function ensureBundled(): Promise<void> {
   }
 }
 
-export async function downloadEntry(entry: StoryCatalogEntry): Promise<void> {
+export async function downloadEntry(entry: StoryCatalogEntry, signal?: AbortSignal): Promise<void> {
   const url = entry.cartridgeUrl;
   if (!url || entry.externalOnly) throw new Error('Esta historia solo se obtiene desde la web de su autor.');
   let raw: string;
   if (url.startsWith(LOCAL_BASE)) {
     // Ruta relativa: primero la copia incluida en la app y, si es nueva, la del repositorio.
-    const local = await fetchText(url).catch(() => '');
-    raw = local.trimStart().startsWith('{') ? local : await fetchText(REMOTE_BASE + url.slice(LOCAL_BASE.length));
-  } else raw = await fetchText(url);
+    const local = await fetchText(url, MAX_CARTRIDGE_BYTES, signal).catch(() => '');
+    raw = local.trimStart().startsWith('{') ? local : await fetchText(REMOTE_BASE + url.slice(LOCAL_BASE.length), MAX_CARTRIDGE_BYTES, signal);
+  } else raw = await fetchText(url, MAX_CARTRIDGE_BYTES, signal);
   const cartridge = parseAndValidateCartridge(raw);
   if (cartridge.id !== entry.id) throw new Error('El archivo descargado no corresponde a esta historia.');
+  signal?.throwIfAborted();
   await saveStory(cartridge, 'catalog');
+}
+
+export interface PackProgress { done: number; total: number; saved: number; skipped: number; failed: number }
+
+/** Descarga un pack con concurrencia limitada; omite lo que ya está y un fallo no detiene al resto. */
+export async function downloadPack(pack: StoryPack, entries: StoryCatalogEntry[], opts: { signal?: AbortSignal; onProgress?: (p: PackProgress) => void } = {}): Promise<PackProgress> {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const ids = [...new Set(pack.storyIds)];
+  const have = new Set((await db.stories.bulkGet(ids)).flatMap((r) => (r ? [r.id] : [])));
+  const progress: PackProgress = { done: have.size, total: ids.length, saved: 0, skipped: have.size, failed: 0 };
+  const report = () => opts.onProgress?.({ ...progress });
+  report();
+  const queue = ids.filter((id) => !have.has(id));
+  const worker = async () => {
+    for (let id = queue.shift(); id !== undefined && !opts.signal?.aborted; id = queue.shift()) {
+      const entry = byId.get(id);
+      try {
+        if (entry?.externalOnly) progress.skipped++;
+        else {
+          if (!entry) throw new Error('No está en el catálogo');
+          await downloadEntry(entry, opts.signal);
+          progress.saved++;
+        }
+      } catch (e) {
+        if (opts.signal?.aborted) return;
+        progress.failed++;
+        log.warn('stories', `No se pudo descargar "${id}"`, (e as Error).message);
+      }
+      progress.done++;
+      report();
+    }
+  };
+  await Promise.all(Array.from({ length: PACK_CONCURRENCY }, worker));
+  return progress;
 }
 
 export async function deleteStory(row: StoryRow): Promise<void> {
@@ -92,7 +172,7 @@ export async function deleteStory(row: StoryRow): Promise<void> {
 export const CONVERTER_PROMPT = `Convierte la aventura que pego al final en un archivo .btstory.json para Ballentine's Tavern. Solo si su licencia permite adaptarla. Responde ÚNICAMENTE con el JSON, sin comentarios ni bloques de código.
 
 Esquema exacto:
-{"schemaVersion":1,"id":"minusculas-y-guiones","title":"","summary":"","settingId":"fantasia-oscura|taberna-medieval|cyberpunk|misterio-victoriano|sci-fi|apocaliptico","estimatedMinutes":20,"language":"es",
+{"schemaVersion":1,"id":"minusculas-y-guiones","title":"","summary":"","settingId":"fantasia-oscura|taberna-medieval|cyberpunk|misterio-victoriano|sci-fi|apocaliptico","tags":["terror","investigación"],"estimatedMinutes":20,"language":"es",
 "credits":{"author":"autor original","license":"licencia exacta","sourceName":"dónde se publicó","sourceUrl":"https://...","attributionNote":"","thanks":""},
 "aiBrief":{"premise":"","gmSecrets":"","keyNpcs":[""],"tone":""},
 "startNodeId":"inicio",
