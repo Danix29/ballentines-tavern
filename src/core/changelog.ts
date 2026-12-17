@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.0',
+    notes: [
+      'Voz sin conexión: descárgala en Ajustes y el narrador funciona en modo avión.',
+      'Dos voces en castellano, una ligera y otra de más calidad.',
+      'Si la voz de Gemini no está disponible, se usa la descargada antes que la del sistema.',
+    ],
+  },
+  {
     version: '0.8.1',
     notes: [
       'El mando ignora mensajes mal formados de la sala.',

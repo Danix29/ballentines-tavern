@@ -3,6 +3,7 @@ import { listSpanishVoices, speakMessage, stopSpeaking, useTts } from '@/service
 import { clearTtsCache, ttsCacheBytes } from '@/services/tts/cache';
 import { useToast } from '@/services/notify';
 import { useSettings } from '@/store/settings';
+import { OfflineVoice } from './OfflineVoice';
 import { Field, Toggle } from '@/ui/kit';
 
 const GEMINI_VOICES = [
@@ -35,7 +36,8 @@ export function NarratorVoice() {
       <div className="mb-3 flex flex-wrap gap-2">
         {GEMINI_VOICES.map((v) => <button key={v.id} className={`chip ${s.ttsGeminiVoice === v.id ? 'chip-on' : ''}`} onClick={() => s.set({ ttsGeminiVoice: v.id })}>{v.id} · {v.hint}</button>)}
       </div>
-      <Field label="Voz del dispositivo (sin conexión)">
+      <OfflineVoice />
+      <Field label="Voz del sistema">
         <select className="input" value={s.ttsDeviceVoice} onChange={(e) => s.set({ ttsDeviceVoice: e.target.value })}>
           <option value="">Predeterminada en castellano</option>
           {voices.map((v) => <option key={v.uri} value={v.uri}>{v.name}</option>)}

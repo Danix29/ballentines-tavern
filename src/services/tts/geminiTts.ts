@@ -4,7 +4,8 @@ import { keyRing } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
 import { cacheKey, getCached, putCached } from './cache';
 import { toAudioBlob } from './wav';
-import type { TtsContext, TtsProvider, TtsRequest } from './types';
+import { playBlob, stopPlayer, unlockAudio } from './player';
+import type { TtsProvider, TtsRequest } from './types';
 
 const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 const TIMEOUT_MS = 30_000;
@@ -80,38 +81,6 @@ export async function synthesize(req: TtsRequest, voiceName: string, signal: Abo
 }
 
 let controller: AbortController | null = null;
-let release: (() => void) | null = null;
-
-/** WAV mudo mínimo: reproducirlo dentro del gesto deja el elemento autorizado para el audio que llega tras la red. */
-const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==';
-let player: HTMLAudioElement | null = null;
-const element = (): HTMLAudioElement => (player instanceof Audio ? player : (player = new Audio()));
-
-function unlockAudio(): void {
-  const audio = element();
-  audio.src = SILENCE;
-  void audio.play()?.catch(() => undefined);
-}
-
-function play(blob: Blob, ctx: TtsContext): Promise<void> {
-  const url = URL.createObjectURL(blob);
-  const audio = element();
-  audio.src = url;
-  return new Promise<void>((resolve, reject) => {
-    const finish = (error?: Error) => {
-      release = null;
-      audio.onended = audio.onerror = null;
-      audio.pause();
-      URL.revokeObjectURL(url);
-      if (error) reject(error);
-      else resolve();
-    };
-    release = () => finish();
-    audio.onended = () => finish();
-    audio.onerror = () => finish(new Error('No se pudo reproducir el audio'));
-    audio.play().then(ctx.onPlaying).catch((e: Error) => release && finish(e));
-  });
-}
 
 /** Capa 1: caché local y, si hace falta, Gemini TTS. Lanza para que la cascada pase a la voz del dispositivo. */
 export const geminiProvider: TtsProvider = {
@@ -138,11 +107,11 @@ export const geminiProvider: TtsProvider = {
       await putCached(key, blob).catch((e: Error) => log.warn('tts', 'No se pudo guardar el audio en caché', e.message));
       if (ctx.isStale()) return;
     }
-    await play(blob, ctx);
+    await playBlob(blob, ctx.onPlaying);
   },
   stop() {
     controller?.abort();
     controller = null;
-    release?.();
+    stopPlayer();
   },
 };
