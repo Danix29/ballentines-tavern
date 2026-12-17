@@ -8,6 +8,7 @@ import { log } from '@/core/logger';
 import { useSettings } from '@/store/settings';
 import { useProfile } from '@/store/profile';
 import type { DiceSetId, TrayId } from './sets';
+import type { TrayItem } from './tray';
 
 interface Props {
   onBoard: (b: DiceBoard | null) => void;
@@ -18,10 +19,13 @@ interface Props {
   onEffect?: (k: 'crit' | 'fumble') => void;
   setId?: DiceSetId;
   trayId?: TrayId;
+  /** Dados de la bandejita inferior; si se pasa, el tablero la dibuja en el mismo lienzo. */
+  shelf?: TrayItem[];
+  onPickShelf?: (item: TrayItem) => void;
 }
 
 /** Canvas WebGL con ciclo de vida completo: crea el tablero al montar y lo libera al desmontar. */
-export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp, trayId: trayProp }: Props) {
+export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp, trayId: trayProp, shelf, onPickShelf }: Props) {
   const equipped = useProfile((s) => s.equippedSet);
   const equippedTray = useProfile((s) => s.tray);
   const setId = setProp ?? equipped;
@@ -33,6 +37,9 @@ export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp,
   const effectRef = useRef(onEffect);
   effectRef.current = onEffect;
   const powerSave = useSettings((s) => s.powerSave);
+  const shelfRef = useRef(shelf);
+  shelfRef.current = shelf;
+  const shelfKey = shelf?.map((i) => `${i.die}x${i.count}`).join() ?? '';
 
   useEffect(() => {
     const host = ref.current;
@@ -48,6 +55,7 @@ export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp,
       saver: useSettings.getState().powerSave,
       set: setId,
       tray: trayId,
+      shelf: !!shelfRef.current,
       onHaptic: (k) => {
         void haptic(k);
         if (k !== 'bounce') beep(k);
@@ -82,6 +90,11 @@ export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setId, trayId, powerSave]);
 
+  // Tras crear el tablero y cada vez que cambia la selección.
+  useEffect(() => {
+    boardRef.current?.setShelf(shelfRef.current ?? []);
+  }, [shelfKey, setId, trayId, powerSave]);
+
   const start = useRef<{ y: number; t: number } | null>(null);
   return (
     <div
@@ -92,6 +105,9 @@ export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp,
         const s = start.current;
         start.current = null;
         if (!s) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        const picked = boardRef.current?.pickShelf(e.clientX - box.left, e.clientY - box.top);
+        if (picked !== undefined) return void (picked && onPickShelf?.(picked)); // toque en la bandejita: no lanza
         if (boardRef.current?.isFocusing()) return boardRef.current.skip();
         const speed = Math.abs(e.clientY - s.y) / Math.max(60, performance.now() - s.t);
         throwRef.current(Math.min(1, 0.35 + speed * 0.9));

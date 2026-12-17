@@ -46,6 +46,9 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - `features/dice3d/framing.ts` y `stats.ts` (puros): encuadre multi-dado y resumen estadístico.
 - `materials.ts` / `trayRecipes.ts`: una receta por set y por mesa; `paint.ts` cachea lienzos y `resources.ts` libera las texturas GPU de cada tablero.
 
+## Mapa añadido en 0.9.5
+- `dice3d/tray.ts` (puro) y `shelf.ts`: bandejita 3D dibujada por `DiceBoard` con viewport/scissor. Un solo `WebGLRenderer`.
+
 ## Mapa añadido en 0.9.3
 - `core/tone.ts` (perfil de 5 ejes, preguntas, prompt) y `core/factions.ts`: puros. `features/creator/` monta Nueva campaña en tarjetas.
 - `ui/AutoTextarea.tsx` es el único `<textarea>` de la app (hay test); `ui/Disclosure.tsx` para apartados plegables.

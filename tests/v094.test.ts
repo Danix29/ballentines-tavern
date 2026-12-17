@@ -85,5 +85,5 @@ describe('0.9.4 · licencia y versión', () => {
     expect(read('README.md')).toContain('THIRD_PARTY_LICENSES.md');
     expect((JSON.parse(read('package.json')) as { license: string }).license).toBe('GPL-3.0-only');
   });
-  it('0.9.4', () => expect(CHANGELOG[0]!.version).toBe('0.9.4'));
+  it('0.9.4', () => expect(CHANGELOG.some((c) => c.version === '0.9.4')).toBe(true));
 });

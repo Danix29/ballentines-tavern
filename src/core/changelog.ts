@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.5',
+    notes: [
+      'Historias se abre en la Biblioteca, con los packs y el botón Fuentes arriba.',
+      'Si el Catálogo oficial no carga, se avisa y puedes reintentar.',
+      'Mesa de dados más simple: toca los dados, míralos en la bandejita 3D, quítalos con un toque y lanza.',
+    ],
+  },
+  {
     version: '0.9.4',
     notes: [
       'La biblioteca incluye el Catálogo oficial: doce historias y tres packs sin pegar ninguna dirección.',

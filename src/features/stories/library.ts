@@ -75,7 +75,7 @@ const rebase = (c: StoryCatalog, catalogUrl: string): StoryCatalog => ({
 
 export const loadLocalCatalog = async (): Promise<StoryCatalog> => parseFullCatalog(await fetchText(`${LOCAL_BASE}catalog.json`, MAX_CATALOG_BYTES));
 
-export interface Refreshed extends StoryCatalog { remote: boolean; failedSources: number }
+export interface Refreshed extends StoryCatalog { remote: boolean; failedSources: number; /** Fuentes caídas y sin copia guardada. */ missing: string[] }
 
 const EMPTY: StoryCatalog = { entries: [], packs: [] };
 const CACHE_PREFIX = 'bt.catalog:';
@@ -98,6 +98,8 @@ async function fetchSource(url: string): Promise<StoryCatalog> {
   if (raw.length <= MAX_CACHED_CHARS) kv.setItem(CACHE_PREFIX + url, raw);
   return catalog;
 }
+
+export const hasCachedSource = (url: string): boolean => cachedSource(url) !== undefined;
 
 /** Lo que se puede mostrar al instante, sin red: lo incluido en la app y las copias guardadas. */
 export async function offlineCatalog(sources: string[] = []): Promise<StoryCatalog> {
@@ -122,7 +124,8 @@ export async function refreshCatalog(sources: string[] = []): Promise<Refreshed>
   // El incluido en la app siempre se suma: si el remoto va por detrás, no desaparecen historias.
   const bundled = await loadLocalCatalog().catch(() => EMPTY);
   const found = extra.flatMap((r, i) => (r.status === 'fulfilled' ? [r.value] : (cachedSource(urls[i]!) ?? [])));
-  return { ...mergeCatalogs([main, bundled, ...found]), remote, failedSources: extra.filter((r) => r.status === 'rejected').length };
+  const missing = urls.filter((u, i) => extra[i]!.status === 'rejected' && !hasCachedSource(u));
+  return { ...mergeCatalogs([main, bundled, ...found]), remote, failedSources: extra.filter((r) => r.status === 'rejected').length, missing };
 }
 
 export async function saveStory(cartridge: StoryCartridge, source: StorySource): Promise<void> {

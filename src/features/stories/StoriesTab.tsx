@@ -11,8 +11,9 @@ import { PacksSection } from './PacksSection';
 import { SourcesModal } from './SourcesModal';
 import { StoryDetail } from './StoryDetail';
 import { NO_FILTERS, filterStories, paginate, type Filters, type StatusFilter, type StoryMeta } from './filter';
-import { deleteStory, downloadEntry, ensureBundled, offlineCatalog, refreshCatalog } from './library';
-import { activeSources } from './sources';
+import { deleteStory, downloadEntry, ensureBundled, hasCachedSource, offlineCatalog, refreshCatalog } from './library';
+import { CatalogStatus, type CatalogState } from './CatalogStatus';
+import { OFFICIAL_SOURCE, activeSources } from './sources';
 
 const SOURCE_LABEL = { bundled: 'Integrada', imported: 'Importada', catalog: 'Descargada' } as const;
 const STATUS: [StatusFilter, string][] = [['todas', 'Todas'], ['descargadas', 'Descargadas'], ['pendientes', 'Por descargar']];
@@ -32,7 +33,8 @@ function Card({ item, tag, onOpen }: { item: StoryMeta; tag: string; onOpen: () 
 
 /** Pestaña Historias: mis historias (offline) y biblioteca descargable, con búsqueda, packs y fuentes. */
 export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; onAI: () => void }) {
-  const [mode, setMode] = useState<'mine' | 'library'>('mine');
+  const [mode, setMode] = useState<'mine' | 'library'>('library');
+  const [status, setStatus] = useState<CatalogState>('ready');
   const [rows, setRows] = useState<StoryRow[]>([]);
   const [catalog, setCatalog] = useState<StoryCatalog>({ entries: [], packs: [] });
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -53,9 +55,12 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
     if (announce) setBusy(true);
     try {
       const { customCatalogUrls, officialCatalogOff } = useSettings.getState();
-      const r = await refreshCatalog(activeSources(customCatalogUrls, officialCatalogOff));
+      const urls = activeSources(customCatalogUrls, officialCatalogOff);
+      if (urls.includes(OFFICIAL_SOURCE.url) && !hasCachedSource(OFFICIAL_SOURCE.url)) setStatus('loading');
+      const r = await refreshCatalog(urls);
       if (turn !== latest.current) return;
       setCatalog(r);
+      setStatus(r.missing.includes(OFFICIAL_SOURCE.url) ? 'failed' : 'ready');
       const failed = r.failedSources ? ` No respondieron ${r.failedSources} fuentes.` : '';
       if (announce) setMsg(`${r.remote ? 'Biblioteca actualizada.' : 'Sin conexión: se muestra lo que ya tienes guardado.'}${failed}`);
     } catch (e) {
@@ -72,6 +77,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
     let alive = true;
     const turns = latest;
     const urls = activeSources(sources, officialOff);
+    setStatus('ready');
     // Primero lo guardado (instantáneo y sin red) y después, si hay fuentes, la consulta en segundo plano.
     void offlineCatalog(urls)
       .then((c) => { if (alive) setCatalog(c); })
@@ -82,6 +88,13 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
       turns.current++; // descarta la consulta en vuelo
     };
   }, [sources, officialOff, update]);
+
+  // Al recuperar la red se vuelve a intentar sin que el usuario haga nada.
+  useEffect(() => {
+    const retry = () => void update(false);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [update]);
 
   const have = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
   const tagsOf = useMemo(() => new Map(catalog.entries.map((e) => [e.id, e.tags ?? []])), [catalog]);
@@ -108,6 +121,12 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
 
   return (
     <div className="mx-auto max-w-md">
+      <div className="mb-3 flex gap-2">
+        <button className="btn flex-1" disabled={busy} onClick={() => void update(true)}>{busy ? 'Un momento…' : 'Actualizar biblioteca'}</button>
+        <button className="btn-primary" onClick={() => setModal('sources')}>Fuentes</button>
+      </div>
+      <CatalogStatus state={status} onRetry={() => void update(true)} />
+      <PacksSection packs={catalog.packs} entries={catalog.entries} have={have} onChange={reload} />
       <div className="mb-3 grid grid-cols-2 rounded-2xl border border-line p-1" role="tablist">
         {(['mine', 'library'] as const).map((m) => (
           <button key={m} role="tab" aria-selected={mode === m} className={`rounded-xl py-2 text-[11px] font-medium uppercase tracking-[0.14em] ${mode === m ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => { setMode(m); setPages(1); }}>
@@ -131,11 +150,6 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
         shownMine.visible.map((i) => <Card key={i.id} item={i} tag={SOURCE_LABEL[i.row.source]} onOpen={() => setOpen(i.row)} />)
       ) : (
         <>
-          <div className="mb-3 flex gap-2">
-            <button className="btn flex-1" disabled={busy} onClick={() => void update(true)}>{busy ? 'Un momento…' : 'Actualizar biblioteca'}</button>
-            <button className="btn" onClick={() => setModal('sources')}>Fuentes</button>
-          </div>
-          <PacksSection packs={catalog.packs} entries={catalog.entries} have={have} onChange={reload} />
           {shownLibrary.visible.map((i) => (
             <Card key={i.id} item={i} tag={have.has(i.id) ? 'Disponible sin conexión' : i.entry.externalOnly ? 'En la web del autor' : 'Descargar'} onOpen={() => { const row = rows.find((r) => r.id === i.id); if (row) setOpen(row); else setEntry(i.entry); }} />
           ))}
