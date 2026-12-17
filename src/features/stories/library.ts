@@ -3,6 +3,7 @@ import {
   type StoryCartridge, type StoryCatalog, type StoryCatalogEntry, type StoryPack, type StoryRow, type StorySource,
 } from '@/core/schemas/story';
 import { db } from '@/services/storage/db';
+import { kv } from '@/services/storage/prefs';
 import { log } from '@/core/logger';
 
 export const REMOTE_BASE = 'https://raw.githubusercontent.com/Danix29/ballentines-tavern/main/public/stories/';
@@ -76,24 +77,52 @@ export const loadLocalCatalog = async (): Promise<StoryCatalog> => parseFullCata
 
 export interface Refreshed extends StoryCatalog { remote: boolean; failedSources: number }
 
-/** Catálogo principal (con respaldo al incluido en la app) más las fuentes comunitarias que respondan. */
-export async function refreshCatalog(customUrls: string[] = []): Promise<Refreshed> {
-  let remote = true;
-  let main: StoryCatalog;
+const EMPTY: StoryCatalog = { entries: [], packs: [] };
+const CACHE_PREFIX = 'bt.catalog:';
+const MAX_CACHED_CHARS = 512 * 1024;
+const safe = (urls: string[]) => urls.filter((u) => SafeHttpsUrl.safeParse(u).success);
+
+/** Última copia válida de una fuente, para verla sin conexión. */
+function cachedSource(url: string): StoryCatalog | undefined {
   try {
-    main = parseFullCatalog(await fetchText(`${REMOTE_BASE}catalog.json`, MAX_CATALOG_BYTES));
-  } catch (e) {
-    log.warn('stories', 'Catálogo remoto no disponible', (e as Error).message);
-    remote = false;
-    main = { entries: [], packs: [] };
+    const raw = kv.getItem(CACHE_PREFIX + url);
+    return raw ? rebase(parseFullCatalog(raw), url) : undefined;
+  } catch {
+    return undefined;
   }
+}
+
+async function fetchSource(url: string): Promise<StoryCatalog> {
+  const raw = await fetchText(url, MAX_CATALOG_BYTES);
+  const catalog = rebase(parseFullCatalog(raw), url);
+  if (raw.length <= MAX_CACHED_CHARS) kv.setItem(CACHE_PREFIX + url, raw);
+  return catalog;
+}
+
+/** Lo que se puede mostrar al instante, sin red: lo incluido en la app y las copias guardadas. */
+export async function offlineCatalog(sources: string[] = []): Promise<StoryCatalog> {
+  const bundled = await loadLocalCatalog().catch(() => EMPTY);
+  return mergeCatalogs([bundled, ...safe(sources).flatMap((u) => cachedSource(u) ?? [])]);
+}
+
+/** Catálogo principal (con respaldo al incluido en la app) más las fuentes; una caída usa su última copia. */
+export async function refreshCatalog(sources: string[] = []): Promise<Refreshed> {
+  const urls = safe(sources);
+  let remote = true;
+  const [main, extra] = await Promise.all([
+    fetchText(`${REMOTE_BASE}catalog.json`, MAX_CATALOG_BYTES)
+      .then(parseFullCatalog)
+      .catch((e: Error) => {
+        log.warn('stories', 'Catálogo remoto no disponible', e.message);
+        remote = false;
+        return EMPTY;
+      }),
+    Promise.allSettled(urls.map(fetchSource)),
+  ]);
   // El incluido en la app siempre se suma: si el remoto va por detrás, no desaparecen historias.
-  const bundled = await loadLocalCatalog().catch(() => ({ entries: [], packs: [] }) as StoryCatalog);
-  const extra = await Promise.allSettled(
-    customUrls.filter((u) => SafeHttpsUrl.safeParse(u).success).map(async (u) => rebase(parseFullCatalog(await fetchText(u, MAX_CATALOG_BYTES)), u)),
-  );
-  const ok = extra.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-  return { ...mergeCatalogs([main, bundled, ...ok]), remote, failedSources: extra.length - ok.length };
+  const bundled = await loadLocalCatalog().catch(() => EMPTY);
+  const found = extra.flatMap((r, i) => (r.status === 'fulfilled' ? [r.value] : (cachedSource(urls[i]!) ?? [])));
+  return { ...mergeCatalogs([main, bundled, ...found]), remote, failedSources: extra.filter((r) => r.status === 'rejected').length };
 }
 
 export async function saveStory(cartridge: StoryCartridge, source: StorySource): Promise<void> {

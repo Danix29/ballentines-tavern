@@ -136,5 +136,5 @@ describe('0.9.3 · Ajustes y compartir', () => {
     expect(account).toContain('Compartir la app</button>');
     expect(account).toContain('<ShareSection />');
   });
-  it('0.9.3', () => expect(CHANGELOG[0]!.version).toBe('0.9.3'));
+  it('0.9.3', () => expect(CHANGELOG.some((c) => c.version === '0.9.3')).toBe(true));
 });

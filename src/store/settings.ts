@@ -42,6 +42,8 @@ export interface Settings {
   ttsPiperVoice?: string;
   /** Catálogos comunitarios adicionales (solo https://). */
   customCatalogUrls?: string[];
+  /** El usuario ha desactivado el catálogo oficial (sin valor = activo, también al actualizar). */
+  officialCatalogOff?: boolean;
   /** Efecto visual de fondo; sin valor = automático (apagado si el sistema pide menos movimiento). */
   backdrop?: BackdropPref;
 }
@@ -86,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsPitch: 0.95,
   ttsPiperVoice: '',
   customCatalogUrls: [],
+  officialCatalogOff: false,
 };
 
 const KEY = 'bt.settings';

@@ -87,6 +87,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <Group title="Aplicación">
           <Disclosure title={isNative() ? 'Actualizaciones' : 'Instalación'} summary={`Versión ${__APP_VERSION__} instalada`}>
             <ErrorBoundary label="actualizaciones" compact><AppUpdates bare /></ErrorBoundary>
+            <p className="mt-3 text-xs text-mute">Software libre (GPL-3.0). Voces de Piper y espeak-ng; historias originales CC BY 4.0. <a className="underline underline-offset-4" href="https://github.com/Danix29/ballentines-tavern/blob/main/THIRD_PARTY_LICENSES.md" target="_blank" rel="noopener noreferrer">Licencias y créditos</a></p>
           </Disclosure>
           <Disclosure title="Almacenamiento y ayuda" summary={`Imágenes guardadas: ${cacheKb} KB`}>
             <button className="btn w-full" onClick={() => void clearImageCache().then(() => setCacheKb(0))}>Borrar imágenes guardadas ({cacheKb} KB)</button>

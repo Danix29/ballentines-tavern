@@ -65,7 +65,8 @@ export function buildCatalog(results, baseUrl) {
     cartridgeUrl: base + basename(file),
   }));
   const groups = Map.groupBy(entries, (e) => e.settingId);
-  const packs = [...groups].flatMap(([settingId, list]) => {
+  // Solo packs de verdad: un mundo con una única historia no genera pack.
+  const packs = [...groups].filter(([, list]) => list.length > 1).flatMap(([settingId, list]) => {
     const name = world(settingId)?.name ?? settingId;
     const chunks = Array.from({ length: Math.ceil(list.length / 100) }, (_, i) => list.slice(i * 100, i * 100 + 100));
     return chunks.map((chunk, i) => ({

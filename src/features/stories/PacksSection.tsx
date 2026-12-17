@@ -26,18 +26,19 @@ export function PacksSection({ packs, entries, have, onChange }: { packs: StoryP
     }
   };
 
-  if (packs.length === 0) return null;
+  const shown = packs.filter((p) => p.storyIds.length > 1); // un pack de una sola historia no aporta nada
+  if (shown.length === 0) return null;
   return (
     <section className="mb-4">
       <p className="label">Packs offline</p>
       <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4">
-        {packs.map((pack) => {
+        {shown.map((pack) => {
           const owned = pack.storyIds.filter((id) => have.has(id)).length;
           const running = active?.id === pack.id ? active.progress : undefined;
           return (
             <div key={pack.id} className="card w-56 shrink-0 !p-3">
               <p className="display truncate text-lg leading-tight">{pack.title}</p>
-              <p className="mb-2 text-xs text-mute">{pack.storyIds.length} {pack.storyIds.length === 1 ? 'historia' : 'historias'} · {owned} offline</p>
+              <p className="mb-2 text-xs text-mute">{pack.storyIds.length} historias · {owned} offline</p>
               {running ? (
                 <>
                   <progress className="h-1.5 w-full" max={running.total} value={running.done} />
