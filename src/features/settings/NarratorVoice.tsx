@@ -29,8 +29,7 @@ export function NarratorVoice() {
   }, []);
 
   return (
-    <div className="card">
-      <h3 className="mb-2 font-semibold">Narrador (voz)</h3>
+    <div>
       <Toggle label="Voz expresiva IA (Gemini)" hint="Usa tu clave y guarda el audio en el dispositivo; sin red o sin cuota lee la voz del sistema." value={s.ttsAi ?? true} onChange={(v) => s.set({ ttsAi: v })} />
       <span className="label">Voz de Gemini</span>
       <div className="mb-3 flex flex-wrap gap-2">

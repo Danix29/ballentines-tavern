@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { listenOnce, speechSupported, stopListening } from '@/services/speech';
+import { AutoTextarea } from '@/ui/AutoTextarea';
 import { IconMic, IconSend, IconStop } from '@/ui/icons';
 
 export interface Prefill { text: string; nonce: number }
@@ -34,14 +35,15 @@ export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, p
   return (
     <div className={`flex items-end gap-2 border-t border-line p-2 ${reversed ? 'flex-row-reverse' : ''}`}>
       {extraLeft}
-      <textarea
+      <AutoTextarea
         ref={box}
-        className="input max-h-32 min-h-11 flex-1 resize-none"
+        className="min-h-11 flex-1"
         rows={1}
+        maxHeight={128}
         value={shown}
         disabled={disabled}
         placeholder={placeholder}
-        onChange={(e) => { setText(e.target.value); onTyping?.(); }}
+        onChange={(v) => { setText(v); onTyping?.(); }}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
       />
       {speechSupported() && <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line text-mute" onClick={dictate} aria-label="Dictar por voz">{listening ? <IconStop size={18} /> : <IconMic size={18} />}</button>}

@@ -1,3 +1,4 @@
+import { AutoTextarea } from '@/ui/AutoTextarea';
 import { useEffect, useRef, useState } from 'react';
 import { friendlyMessage } from '@/core/gemini/errors';
 import { supabaseConfigured } from '@/services/supabase/client';
@@ -80,7 +81,7 @@ export default function ControllerView({ code, onExit }: { code: string; onExit:
                   <div className="mb-3 flex flex-wrap gap-2">{state.characters.map((c) => <button key={c} className={`chip ${(who || state.characters[0]) === c ? 'chip-on' : ''}`} onClick={() => setWho(c)}>{c}</button>)}</div>
                 )}
                 <div className="mb-3 flex flex-wrap gap-2">{state.options.map((o) => <button key={o} className="chip !text-sm" disabled={busy} onClick={() => void send(o)}>{o}</button>)}</div>
-                <textarea className="input mb-2 min-h-24" value={text} onChange={(e) => setText(e.target.value)} placeholder="¿Qué haces?" aria-label="Tu acción" />
+                <AutoTextarea className="mb-2 min-h-24" rows={3} maxHeight={200} value={text} onChange={setText} placeholder="¿Qué haces?" aria-label="Tu acción" />
                 <button className="btn-primary w-full py-4" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'Enviando…' : 'Enviar decisión'}</button>
               </>
             )

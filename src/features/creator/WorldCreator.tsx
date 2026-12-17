@@ -1,3 +1,4 @@
+import { AutoTextarea } from '@/ui/AutoTextarea';
 import { useRef, useState } from 'react';
 import { CoverGenerator } from '@/features/media/CoverGenerator';
 import { TONES, type Tone } from '@/core/schemas/state';
@@ -59,7 +60,7 @@ export function WorldCreator({ onDone, onCancel, onOpenSettings }: { onDone: () 
           <input type="range" min={0} max={10} value={tech} onChange={(e) => setTech(Number(e.target.value))} className="w-full accent-[rgb(var(--world))]" aria-label="Nivel de tecnología" />
         </>
       )}
-      {step === 2 && <Field label="¿Qué amenaza o enfrenta a este mundo?"><textarea className="input min-h-28" value={conflict} onChange={(e) => setConflict(e.target.value)} placeholder="El conflicto que ningún bando puede ignorar…" /></Field>}
+      {step === 2 && <Field label="¿Qué amenaza o enfrenta a este mundo?"><AutoTextarea className="min-h-28" value={conflict} onChange={setConflict} placeholder="El conflicto que ningún bando puede ignorar…" /></Field>}
       {step === 3 && factions.map((f, i) => <Field key={i} label={`Facción ${i + 1}`}><input className="input" value={f} onChange={(e) => setFactions(factions.map((x, k) => (k === i ? e.target.value : x)))} /></Field>)}
       {step === 4 && TONES.map((k) => (
         <div key={k} className="mb-1 flex items-center gap-2">

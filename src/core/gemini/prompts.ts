@@ -2,6 +2,7 @@ import type { CampaignConfig } from '../schemas/state';
 import { TONES } from '../schemas/state';
 import type { PromptSections } from '../memory/memory';
 import { getEngine } from '../rules/engine';
+import { toneInstructions } from '../tone';
 
 const LENGTH_GUIDE = {
   breve: '1 párrafo corto (60-110 palabras)',
@@ -30,9 +31,10 @@ function storyBlock({ storyModule: m }: CampaignConfig): string {
 }
 
 export function buildSystemPrompt(config: CampaignConfig): string {
+  const style = toneInstructions(config.toneProfile);
   return `Eres el DIRECTOR de "${config.title}", una partida de rol narrativo en CASTELLANO en la taberna Ballentine's.
 Prioriza psicología de personajes, relaciones, dilemas morales, secretos, relojes de tensión y consecuencias sobre el combate.
-Tono: ${toneText(config)}. Longitud de la narración: ${LENGTH_GUIDE[config.length]}.
+Tono: ${toneText(config)}. Longitud de la narración: ${LENGTH_GUIDE[config.length]}.${style ? `\nAjustes de tono de esta mesa (prevalecen sobre el ambiente):\n${style}` : ''}
 Premisa: ${config.premise || 'libre'}. Conflicto central: ${config.conflict || 'por descubrir'}. Facciones: ${config.factions.join('; ') || 'por definir'}.
 ${storyBlock(config)}
 ${getEngine(config.ruleSystem).promptRules}

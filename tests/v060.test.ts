@@ -101,7 +101,7 @@ describe('compartir y ajustes', () => {
     const visible = text(renderToStaticMarkup(createElement(SettingsScreen, { onBack: () => undefined })) + renderToStaticMarkup(createElement(OtaPanel)));
     expect(visible).not.toMatch(/\b(OTA|stable|beta)\b/i);
     expect(visible).not.toMatch(/Apodo|Tema visual|AMOLED/);
-    for (const block of ['Claves de Gemini', 'Compartir', 'Copia de seguridad', 'Aplicación']) expect(visible).toContain(block);
+    for (const block of ['Claves de Gemini', 'Copia de seguridad', 'Aplicación']) expect(visible).toContain(block);
   });
   it('el apodo vive en Cuenta y Personalizado ocupa todo el ancho', () => {
     expect(read('src/features/settings/AccountSection.tsx')).toContain('Apodo');

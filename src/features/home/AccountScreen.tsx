@@ -29,7 +29,7 @@ function Row({ label, value, onClick }: { label: string; value?: string; onClick
 }
 function Tile({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
-    <button className="card flex aspect-square flex-col items-center justify-center gap-3 !p-2 text-mute active:text-fg" onClick={onClick}>
+    <button className="card flex aspect-[3/2] flex-col items-center justify-center gap-3 !p-2 text-mute active:text-fg" onClick={onClick}>
       {icon}<span className="text-[11px] uppercase tracking-[0.14em]">{label}</span>
     </button>
   );
@@ -73,10 +73,11 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
           <Segments value={rank.rank} total={10} />
         </section>
 
-        <section className="grid grid-cols-3 gap-3">
+        <button className="btn-primary flex w-full items-center justify-center gap-2 py-3.5" onClick={() => setSheet('compartir')}><IconShare size={20} />Compartir la app</button>
+
+        <section className="grid grid-cols-2 gap-3">
           <Tile icon={<IconSparkle size={26} />} label="Novedades" onClick={() => setSheet('novedades')} />
           <Tile icon={<IconBug size={26} />} label="Diagnóstico" onClick={() => setSheet('diagnostico')} />
-          <Tile icon={<IconShare size={26} />} label="Compartir" onClick={() => setSheet('compartir')} />
         </section>
 
         <AmbientPlayer />
@@ -100,7 +101,7 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
       )}
       {sheet === 'diagnostico' && <DiagnosticsPanel onClose={() => setSheet(null)} />}
       {sheet === 'compartir' && (
-        <Modal title="Compartir" onClose={() => setSheet(null)}>
+        <Modal title="Compartir la app" onClose={() => setSheet(null)}>
           {room && <p className="narr mb-4">Invita a tu mesa con el código <span className="display text-2xl tracking-widest">{room.code}</span>.</p>}
           <ShareSection />
         </Modal>

@@ -1,3 +1,4 @@
+import { AutoTextarea } from '@/ui/AutoTextarea';
 import { useState } from 'react';
 import { MAX_CARTRIDGE_BYTES, parseAndValidateCartridge, type StoryCartridge } from '@/core/schemas/story';
 import { pickTextFile } from '@/services/storage/files';
@@ -34,7 +35,7 @@ export function ImportModal({ onClose, onSaved }: { onClose: () => void; onSaved
       ) : (
         <>
           <button className="btn mb-3 w-full" onClick={pick}>Elegir archivo .btstory.json</button>
-          <textarea className="input mb-2 min-h-32" value={text} onChange={(e) => setText(e.target.value)} placeholder="O pega aquí el JSON de la historia…" aria-label="JSON de la historia" />
+          <AutoTextarea className="mb-2 min-h-32" maxHeight={320} value={text} onChange={setText} placeholder="O pega aquí el JSON de la historia…" aria-label="JSON de la historia" />
           <button className="btn-primary w-full" disabled={!text.trim()} onClick={() => check(text)}>Revisar</button>
           <button className="btn mt-3 w-full !py-2 text-xs" onClick={() => void navigator.clipboard.writeText(CONVERTER_PROMPT).then(() => setMsg('Prompt copiado. Pégalo en tu asistente junto a la aventura.')).catch(() => setMsg('No se pudo copiar el prompt.'))}>Copiar prompt conversor</button>
         </>

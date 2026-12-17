@@ -1,4 +1,5 @@
 import type { CampaignConfig } from './schemas/state';
+import { NEUTRAL_PROFILE } from './tone';
 
 /** Modelos por defecto orientados al nivel gratuito. Editables en Ajustes (hay campo personalizado). */
 export const DEFAULT_NARRATION_MODEL = 'gemini-4-hydrogen';
@@ -31,9 +32,9 @@ const DEFAULT_WORLD_START = { day: 1, hour: 18, weather: 'despejado' };
 
 /** Campos añadidos en versiones posteriores: las campañas guardadas antes no los tienen. Idempotente. */
 export function normalizeConfig(cfg: CampaignConfig): { value: CampaignConfig; changed: boolean } {
-  const missing = cfg.started === undefined || cfg.split === undefined || cfg.worldStart === undefined || cfg.narratorStyle === undefined || cfg.ruleSystem === undefined;
+  const missing = cfg.started === undefined || cfg.split === undefined || cfg.worldStart === undefined || cfg.narratorStyle === undefined || cfg.ruleSystem === undefined || cfg.toneProfile === undefined;
   if (!missing) return { value: cfg, changed: false };
-  return { value: { ...cfg, started: cfg.started ?? true, split: cfg.split ?? [], worldStart: cfg.worldStart ?? DEFAULT_WORLD_START, narratorStyle: cfg.narratorStyle ?? '', ruleSystem: cfg.ruleSystem ?? 'd20-ligero' }, changed: true };
+  return { value: { ...cfg, started: cfg.started ?? true, split: cfg.split ?? [], worldStart: cfg.worldStart ?? DEFAULT_WORLD_START, narratorStyle: cfg.narratorStyle ?? '', ruleSystem: cfg.ruleSystem ?? 'd20-ligero', toneProfile: cfg.toneProfile ?? NEUTRAL_PROFILE }, changed: true };
 }
 
 /** Migración completa de una configuración guardada: modelos heredados + campos nuevos con valores por defecto. */

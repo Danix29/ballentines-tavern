@@ -3,17 +3,17 @@ import { isNative } from '@/features/ota/updater';
 import { isIosSafari, promptInstall, usePwa } from '@/services/pwa';
 
 /** En el APK: actualizaciones. En web/PWA: instalación y versión en uso. */
-export function AppUpdates() {
-  if (isNative()) return <OtaPanel />;
-  return <WebApp />;
+export function AppUpdates({ bare }: { bare?: boolean }) {
+  if (isNative()) return <OtaPanel bare={bare} />;
+  return <WebApp bare={bare} />;
 }
 
-function WebApp() {
+function WebApp({ bare }: { bare?: boolean }) {
   const { prompt, installed, updateReady } = usePwa();
   const ios = typeof navigator !== 'undefined' && isIosSafari();
   return (
-    <div className="card">
-      <h3 className="mb-1 font-semibold">Instalación</h3>
+    <div className={bare ? '' : 'card'}>
+      {!bare && <h3 className="mb-1 font-semibold">Instalación</h3>}
       <p className="mb-2 text-xs text-mute">Versión actual {__APP_VERSION__}</p>
       {updateReady && <button className="btn-primary mb-2 w-full" onClick={updateReady}>Actualizar ahora</button>}
       {installed ? (

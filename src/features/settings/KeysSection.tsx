@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { geminiGenerate } from '@/core/gemini/client';
-import { KeyRing, keySummary, type KeyStatus } from '@/core/gemini/keys';
+import { KeyRing, type KeyStatus } from '@/core/gemini/keys';
 import { testKey } from '@/core/gemini/keytest';
 import { keyRing, useRuntime } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
@@ -22,7 +22,6 @@ export function KeysSection() {
   const [results, setResults] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
 
   const keys = keyRing.list();
   const assign = keyRing.getAssignment();
@@ -64,13 +63,7 @@ export function KeysSection() {
   );
 
   return (
-    <div className="card">
-      <button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="font-semibold">Claves de Gemini</span>
-        <span className="flex items-center gap-2 text-sm text-mute">{keySummary(keyRing)}{open ? <IconUp size={14} /> : <IconDown size={14} />}</span>
-      </button>
-      {open && (
-      <div className="mt-3">
+    <div>
       <p className="mb-3 text-xs text-mute">Se guardan solo en este dispositivo. El orden es la prioridad. Consíguelas gratis en aistudio.google.com.</p>
 
       {keys.length === 0 && <p className="narr narr-i text-mute">Aún no hay ninguna clave.</p>}
@@ -120,8 +113,6 @@ export function KeysSection() {
         </div>
         {err && <p className="text-xs text-danger">{err}</p>}
       </div>
-      </div>
-      )}
     </div>
   );
 }
