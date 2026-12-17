@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { combineD100, createDieShape, readTopValue, type DieShape, type DieType } from './geometry';
+import { createDieShape, readTopValue, type DieShape, type DieType } from './geometry';
 import { buildDie } from './dieMesh';
 import { frameDice, overview, type Frame, type FrameMode, type Vec3 } from './framing';
 import { ResourceBin } from './resources';
@@ -11,23 +11,14 @@ import { easeOutCubic, type ResultKind } from './focus';
 import { applyMoves, planDice, type CamState, type DieMove } from './focusAnim';
 import { buildLights } from './lights';
 import { createWorld, throwBody } from './physics';
-import type { DiceSetId, TrayId } from './sets';
+import { DiceShelf, drawFrame } from './shelf';
+import { collectResults, expandDice, type RollDie } from './rollMap';
+import { SHELF_PX, type TrayItem } from './tray';
+export { webglAvailable } from './webgl';
 
-export type RollDie = DieType | 'd100';
-export type HapticKind = 'bounce' | 'crit' | 'fumble';
-export interface BoardOptions {
-  fpsCap: number;
-  set: DiceSetId;
-  tray: TrayId;
-  /** Modo ahorro: sin sombras ni barniz y texturas a media resolución. */
-  saver?: boolean;
-  onHaptic?: (k: HapticKind) => void;
-  onFps?: (fps: number) => void;
-  /** Color de acento (camaleónico) para el aro y las brasas del 20 natural. */
-  accent?: number;
-  /** Efecto especial que arranca: la UI añade viñeta y etiqueta. */
-  onEffect?: (k: 'crit' | 'fumble') => void;
-}
+import type { BoardOptions } from './boardOptions';
+export type { RollDie } from './rollMap';
+export type { BoardOptions, HapticKind } from './boardOptions';
 interface Live { shape: DieShape; mesh: THREE.Group; body: CANNON.Body; group: number; own: { dispose(): void }[] }
 type Insets = { top?: number; bottom?: number };
 const RADIUS = 0.9;
@@ -35,22 +26,6 @@ const vec = (v: Vec3) => new THREE.Vector3(...v);
 
 const HALF_W = 3.4;
 const HALF_D = 4.4;
-let webglProbe: boolean | null = null;
-/** WebGL puede no estar disponible (emuladores, WebView sin GPU): en ese caso se usa la tirada rápida 2D. */
-export function webglAvailable(): boolean {
-  if (webglProbe === null) {
-    try {
-      const c = document.createElement('canvas');
-      const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
-      webglProbe = !!gl;
-      gl?.getExtension('WEBGL_lose_context')?.loseContext(); // no dejar el contexto de prueba vivo
-    } catch {
-      webglProbe = false;
-    }
-  }
-  return webglProbe;
-}
-
 /** Tablero 3D: Three.js (render) + cannon-es (física). Debe llamarse a dispose() al desmontar. */
 export class DiceBoard {
   private renderer: THREE.WebGLRenderer;
@@ -75,6 +50,8 @@ export class DiceBoard {
   private framed: { positions: [number, number][]; insets: Insets } | null = null;
   private settleResolve: (() => void) | null = null;
   private fx: ResultFx;
+  private shelf: DiceShelf | null = null;
+  private still = false;
   private focusing = false;
   private focusAnim: { t0: number; dur: number; resolve: () => void; frames: DieMove[]; cam: { from: CamState; to: CamState } } | null = null;
 
@@ -90,6 +67,10 @@ export class DiceBoard {
 
     ({ world: this.world, dieMaterial: this.dieMaterial } = createWorld(HALF_W, HALF_D));
 
+    if (opts.shelf) {
+      this.shelf = new DiceShelf(opts.set, opts.tray, this.saver, this.bin, this.scene.environment);
+      this.still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    }
     this.fx = new ResultFx(this.scene, this.camera, opts.accent ?? 0xd9a441);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
@@ -97,10 +78,18 @@ export class DiceBoard {
     this.raf = requestAnimationFrame(this.loop);
   }
 
-  private resize() {
+  /** Tamaño de la mesa principal: el lienzo menos la franja de la bandejita. */
+  private view(): { w: number; h: number; shelf: number } {
     const w = this.canvas.clientWidth || 300;
-    const h = this.canvas.clientHeight || 400;
-    this.renderer.setSize(w, h, false);
+    const total = this.canvas.clientHeight || 400;
+    const shelf = this.shelf ? SHELF_PX : 0;
+    return { w, h: Math.max(1, total - shelf), shelf };
+  }
+
+  private resize() {
+    const { w, h, shelf } = this.view();
+    this.renderer.setSize(w, h + shelf, false);
+    this.shelf?.resize(w, shelf);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     // Al aparecer el resultado cambia la altura del lienzo: se conserva el encuadre.
@@ -118,12 +107,14 @@ export class DiceBoard {
   }
 
   private setOverview() {
-    const o = overview(this.canvas.clientWidth || 300, this.canvas.clientHeight || 400, this.camera.fov, HALF_W, HALF_D);
+    const { w, h } = this.view();
+    const o = overview(w, h, this.camera.fov, HALF_W, HALF_D);
     this.setCamera(vec(o.camera), vec(o.target));
   }
 
   private computeFrame(positions: [number, number][], insets: Insets): Frame {
-    return frameDice({ positions, radius: RADIUS, fov: this.camera.fov, width: this.canvas.clientWidth || 300, height: this.canvas.clientHeight || 400, insets, halfW: HALF_W, halfD: HALF_D });
+    const { w, h } = this.view();
+    return frameDice({ positions, radius: RADIUS, fov: this.camera.fov, width: w, height: h, insets, halfW: HALF_W, halfD: HALF_D });
   }
 
   private clearDice() {
@@ -161,12 +152,7 @@ export class DiceBoard {
     this.framed = null;
     this.setOverview();
     this.clearDice();
-    const expanded: { type: DieType; tens: boolean; owner: number }[] = [];
-    types.forEach((t, i) => {
-      if (t === 'd100') {
-        expanded.push({ type: 'd10', tens: true, owner: i }, { type: 'd10', tens: false, owner: i });
-      } else expanded.push({ type: t, tens: false, owner: i });
-    });
+    const expanded = expandDice(types);
     expanded.forEach((e, i) => {
       const live = this.spawn(e.type, i, expanded.length, Math.max(0, Math.min(1, power)), e.tens);
       live.group = e.owner;
@@ -179,12 +165,8 @@ export class DiceBoard {
     });
     if (this.disposed || this.dice.length === 0) return []; // cancelado a mitad de tirada
     const raw = this.dice.map((d) => readTopValue(d.shape, new THREE.Quaternion(d.body.quaternion.x, d.body.quaternion.y, d.body.quaternion.z, d.body.quaternion.w)));
-    const results: number[] = [];
-    types.forEach((t, i) => {
-      const mine = this.dice.map((d, k) => ({ d, v: raw[k] as number })).filter((x) => x.d.group === i);
-      results.push(t === 'd100' ? combineD100(mine[0]!.v, mine[1]!.v) : (mine[0]!.v as number));
-    });
-    return results; // crítico/pifia: háptica y sonido los gestiona RollOverlay según el grado
+    // Crítico y pifia: háptica y sonido los gestiona la interfaz según el grado.
+    return collectResults(types, this.dice.map((d) => d.group), raw);
   }
 
   private rollStart = 0;
@@ -219,7 +201,7 @@ export class DiceBoard {
     this.stepFocus(performance.now());
     this.fx.update(performance.now(), this.acc);
     this.checkSettled(performance.now());
-    this.renderer.render(this.scene, this.camera);
+    drawFrame(this.renderer, this.scene, this.camera, this.shelf, this.view(), t, this.still);
     this.fpsCount++;
     const now = performance.now();
     if (now - this.fpsT >= 1000) {
@@ -228,6 +210,17 @@ export class DiceBoard {
       this.fpsT = now;
     }
   };
+
+  setShelf(items: TrayItem[]): void {
+    this.shelf?.setItems(items);
+  }
+
+  /** `x`, `y` relativos al lienzo. `undefined` si el toque no cae en la franja de la bandejita. */
+  pickShelf(x: number, y: number): TrayItem | null | undefined {
+    if (!this.shelf) return undefined;
+    const { h } = this.view();
+    return y < h ? undefined : this.shelf.pick(x, y - h);
+  }
 
   isFocusing(): boolean {
     return this.focusing && this.focusAnim !== null;
@@ -293,6 +286,7 @@ export class DiceBoard {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.clearDice();
+    this.shelf?.dispose();
     this.bin.dispose();
     this.settleResolve?.();
     this.renderer.dispose();
