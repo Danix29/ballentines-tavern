@@ -40,8 +40,10 @@ async function load(voiceId: string): Promise<Loaded> {
   ort.env.wasm.proxy = false;
   ort.env.wasm.wasmPaths = { mjs: await local(ENGINE.ortLoader, 'text/javascript'), wasm: await local(ENGINE.ortWasm, 'application/wasm') };
   const config = JSON.parse(new TextDecoder().decode(await cached(voice.config))) as VoiceConfig;
+  // Un solo modelo en memoria: el anterior se libera antes de cargar el siguiente.
+  for (const prev of sessions.values()) await prev.session.release?.().catch(() => undefined);
+  sessions.clear();
   const session = await ort.InferenceSession.create(new Uint8Array(await cached(voice.model)), { executionProviders: ['wasm'] });
-  sessions.clear(); // un solo modelo en memoria
   const loaded = { config, session };
   sessions.set(voiceId, loaded);
   return loaded;

@@ -84,6 +84,9 @@ async function speak(req: TtsRequest, ctx: TtsContext): Promise<void> {
   }
 }
 
+/** Cierra el Worker aunque esté ocioso, para soltar el modelo de una voz borrada. */
+export const disposePiper = (): void => reset('Voz eliminada');
+
 export const piper: TtsProvider = {
   id: 'piper',
   isAvailable: () => !!useSettings.getState().ttsPiperVoice,
