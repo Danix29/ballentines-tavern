@@ -45,6 +45,7 @@ export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp,
     try {
       board = new DiceBoard(canvas, {
       fpsCap: useSettings.getState().powerSave ? 30 : 60,
+      saver: useSettings.getState().powerSave,
       set: setId,
       tray: trayId,
       onHaptic: (k) => {
@@ -79,11 +80,7 @@ export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp,
       useRuntime.getState().set({ fps3d: null });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setId, trayId]);
-
-  useEffect(() => {
-    boardRef.current?.setFpsCap(powerSave ? 30 : 60);
-  }, [powerSave]);
+  }, [setId, trayId, powerSave]);
 
   const start = useRef<{ y: number; t: number } | null>(null);
   return (

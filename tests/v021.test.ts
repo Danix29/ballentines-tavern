@@ -19,6 +19,12 @@ vi.mock('three', async (orig) => {
   }
   return { ...actual, WebGLRenderer: FakeRenderer };
 });
+// Luces y mesa necesitan un renderer y un lienzo reales; aquí solo se prueban foco y efectos.
+vi.mock('@/features/dice3d/lights', () => ({ buildLights: () => {} }));
+vi.mock('@/features/dice3d/table', async () => {
+  const { Group } = await import('three');
+  return { buildTable: () => new Group() };
+});
 
 const envelope = async (over: Record<string, unknown>) => JSON.stringify({ ...(JSON.parse(await encryptText('hola', 'secreto-largo', 100_000)) as object), ...over });
 
@@ -119,7 +125,7 @@ describe('dados: focus() y playEffect() con el tablero descartado', () => {
     const onEffect = vi.fn();
     const onHaptic = vi.fn();
     const board = new DiceBoard({ clientWidth: 300, clientHeight: 400 } as unknown as HTMLCanvasElement, { fpsCap: 60, set: 'obsidiana', tray: 'terciopelo', onEffect, onHaptic });
-    const mk = (group: number, x: number) => ({ shape: createDieShape('d20'), mesh: (() => { const g = new THREE.Group(); g.position.set(x, 0, 0); return g; })(), body: new CANNON.Body(), group });
+    const mk = (group: number, x: number) => ({ shape: createDieShape('d20'), mesh: (() => { const g = new THREE.Group(); g.position.set(x, 0, 0); return g; })(), body: new CANNON.Body(), group, own: [] });
     (board as unknown as { dice: unknown[] }).dice = [mk(0, -2), mk(1, 5)];
     return { board, onEffect, onHaptic };
   };
@@ -129,14 +135,14 @@ describe('dados: focus() y playEffect() con el tablero descartado', () => {
     const { board, onEffect, onHaptic } = await boardWith();
     const done = board.focus([0], 'crit');
     board.dispose();
-    await expect(done).resolves.toBeUndefined();
+    await expect(done).resolves.toBeTruthy();
     expect(onEffect).not.toHaveBeenCalled();
     expect(onHaptic).not.toHaveBeenCalled();
   });
   it('focus() y playEffect() sobre un tablero ya descartado no lanzan ni disparan nada', async () => {
     const { board, onEffect, onHaptic } = await boardWith();
     board.dispose();
-    await expect(board.focus([0], 'fumble')).resolves.toBeUndefined();
+    await expect(board.focus([0], 'fumble')).resolves.toBeTruthy();
     expect(() => board.playEffect('crit', 1)).not.toThrow();
     expect(onEffect).not.toHaveBeenCalled();
     expect(onHaptic).not.toHaveBeenCalled();
@@ -154,7 +160,7 @@ describe('dados: focus() y playEffect() con el tablero descartado', () => {
     const anchor = (board as unknown as { fx: { anchor: THREE.Vector3 } }).fx.anchor;
     const dice = (board as unknown as { dice: { mesh: THREE.Group }[] }).dice;
     expect(anchor.x).toBeCloseTo(dice[1]!.mesh.position.x, 5); // el dado ganador (grupo 1), no dice[0]
-    expect(anchor.x).toBeGreaterThan(dice[0]!.mesh.position.x);
+    expect(anchor.distanceTo(dice[0]!.mesh.position)).toBeGreaterThan(1); // en pantalla vertical se apilan
     board.dispose();
   });
   it('solo el dado descartado se vuelve transparente (los ganadores no recorren materiales)', async () => {

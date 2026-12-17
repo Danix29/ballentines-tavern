@@ -13,6 +13,9 @@ import { DiceStage } from './DiceStage';
 import { QUICK_ROLL_MS } from './timing';
 import { degreeKind } from './focus';
 import { FxOverlay } from './FxOverlay';
+import type { FrameMode } from './framing';
+import { rollStats, termsFromKept } from './stats';
+import { StatsPanel } from './StatsPanel';
 
 export interface RollPlan {
   label: string;
@@ -25,6 +28,8 @@ export interface RollPlan {
   dc?: number;
 }
 
+/** Alto que tapa la tarjeta de resultado. */
+const CARD_PX = 170;
 const rand = (sides: number) => 1 + Math.floor(Math.random() * sides);
 
 /** Tirada a pantalla completa (3D con físicas o Tirada Rápida 2D), con acercamiento al resultado y efectos de crítico/pifia. */
@@ -43,10 +48,14 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
   const [rolling, setRolling] = useState(false);
   const [tumble, setTumble] = useState<number[]>([]);
   const [fx, setFx] = useState<'crit' | 'fumble' | null>(null);
+  const [mode, setMode] = useState<FrameMode>('single');
   const board = useRef<DiceBoard | null>(null);
   const busy = useRef(false);
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    alive.current = true; // StrictMode monta, desmonta y vuelve a montar
+    return () => void (alive.current = false);
+  }, []);
 
   const finish = useCallback((o: RollOutcome, in3D: boolean) => {
     if (!alive.current) return;
@@ -84,7 +93,7 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
           return;
         }
         const o = engine.resolve(values, plan.modifier, adv, plan.difficulty);
-        await board.current.focus(engine.keptIndexes(values, adv), degreeKind(o.degree));
+        setMode(await board.current.focus(engine.keptIndexes(values, adv), degreeKind(o.degree), { top: 24, bottom: CARD_PX }));
         finish(o, true);
       } catch {
         busy.current = false;
@@ -130,11 +139,22 @@ export function RollOverlay({ plan, onClose }: { plan: RollPlan; onClose: (o: Ro
         )}
         <FxOverlay kind={fx} label={label} quick={quick} />
         {!outcome && !rolling && engine.usesDice && <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-xs text-mute">Toca, arrastra o agita el móvil para lanzar</p>}
-        {outcome && (
-          <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-2xl border border-line bg-surface/90 p-4 text-center" aria-live="polite">
-            <p className="display text-5xl tabular-nums">{outcome.total}</p>
-            <p className="text-lg font-semibold text-world">{plan.dc === undefined ? DEGREE_LABEL[outcome.degree as Degree] : dcLabel(outcome.degree, outcome.total, plan.dc)}</p>
-            <p className="text-xs text-mute">{engine.formula(plan.modifier, outcome.advantage)} → [{outcome.dice.join(', ')}] {plan.modifier >= 0 ? '+' : ''}{plan.modifier}</p>
+        {outcome && mode === 'stats' && (
+          <div className="absolute inset-x-3 bottom-3 top-3 flex flex-col justify-end">
+            <StatsPanel stats={rollStats(termsFromKept(engine.id === 'd20-ligero' ? 20 : 6, outcome.dice, kept), plan.modifier, outcome.total)} />
+          </div>
+        )}
+        {outcome && mode !== 'stats' && (
+          <div className="pointer-events-none absolute inset-x-4 bottom-3 rounded-2xl border border-line bg-surface/90 p-3 text-center" aria-live="polite">
+            <p className="display text-4xl tabular-nums">{outcome.total}</p>
+            <p className="text-base font-semibold text-world">{plan.dc === undefined ? DEGREE_LABEL[outcome.degree as Degree] : dcLabel(outcome.degree, outcome.total, plan.dc)}</p>
+            <p className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-xs text-mute">
+              <span>{engine.formula(plan.modifier, outcome.advantage)}</span>
+              {outcome.dice.map((v, i) => (
+                <span key={i} className={`rounded-md border px-2 py-0.5 font-semibold ${kept.includes(i) ? 'border-world text-ink' : 'border-line line-through opacity-60'}`}>{v}</span>
+              ))}
+              <span>{plan.modifier >= 0 ? '+' : ''}{plan.modifier}</span>
+            </p>
           </div>
         )}
       </div>

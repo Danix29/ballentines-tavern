@@ -42,6 +42,10 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - `src/features/actions/` — hoja "Más acciones" (modales perezosos). `features/session/panels.tsx` + `panels2.tsx` — panel de campaña.
 - `src/services/storage/crypto.ts` — copias cifradas AES-GCM; `services/notify.ts`, `services/speech.ts`.
 
+## Mapa de dados 3D (0.9.2)
+- `features/dice3d/framing.ts` y `stats.ts` (puros): encuadre multi-dado y resumen estadístico.
+- `materials.ts` / `trayRecipes.ts`: una receta por set y por mesa; `paint.ts` cachea lienzos y `resources.ts` libera las texturas GPU de cada tablero.
+
 ## Reglas añadidas
 - Todo campo nuevo de `CampaignConfig`/`Character` necesita valor por defecto y migración en `core/models.ts` (`normalizeConfig`): las campañas guardadas no lo traen.
 - Los `useEffect` nunca devuelven valores que no sean funciones (hay un test que lo vigila).
