@@ -23,3 +23,7 @@ Requiere Android Studio (JDK 21, Node 24+). Para el APK en la nube: workflow **A
 1. Sube la versión en `package.json` (p. ej. `0.1.1`) y haz commit.
 2. `git tag ota-v0.1.1 && git push origin ota-v0.1.1` → el workflow **OTA Release** publica `dist.zip` + `version.json`.
 3. En la app: Ajustes → *Actualizaciones* → Buscar → Descargar → Reiniciar y aplicar.
+
+## Licencia
+
+Código publicado bajo [GNU GPL v3.0](LICENSE) (`GPL-3.0-only`). Atribuciones de terceros en [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

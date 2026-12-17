@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.4',
+    notes: [
+      'La biblioteca incluye el Catálogo oficial: doce historias y tres packs sin pegar ninguna dirección.',
+      'Sin conexión, la biblioteca abre al instante con lo que ya tienes guardado.',
+      'La app es software libre (GPL-3.0), con los créditos de voces e historias.',
+    ],
+  },
+  {
     version: '0.9.3',
     notes: [
       'Nueva campaña en cuatro tarjetas, con facciones que puedes editar, quitar y añadir.',

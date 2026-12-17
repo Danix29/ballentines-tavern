@@ -8,9 +8,10 @@ import { db } from '@/services/storage/db';
 import { keyRing } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
 import { geminiImage } from '@/core/gemini/client';
+import type * as GeminiClient from '@/core/gemini/client';
 import { CHANGELOG } from '@/core/changelog';
 
-vi.mock('@/core/gemini/client', async (orig) => ({ ...(await orig<typeof import('@/core/gemini/client')>()), geminiImage: vi.fn(async () => ({ base64: 'AAAA', mime: 'image/png' })) }));
+vi.mock('@/core/gemini/client', async (orig) => ({ ...(await orig<typeof GeminiClient>()), geminiImage: vi.fn(async () => ({ base64: 'AAAA', mime: 'image/png' })) }));
 
 const files = [...[...WORLD_ART_IDS, 'default'].map((id) => `public/art/worlds/${id}.webp`), ...[...ARCHETYPES.map((a) => a.id), 'tabernero', 'default'].map((id) => `public/art/avatars/${id}.webp`)];
 

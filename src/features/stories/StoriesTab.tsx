@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StoryCatalog, StoryCatalogEntry, StoryRow } from '@/core/schemas/story';
 import { SETTINGS } from '@/core/templates';
 import { db } from '@/services/storage/db';
@@ -11,7 +11,8 @@ import { PacksSection } from './PacksSection';
 import { SourcesModal } from './SourcesModal';
 import { StoryDetail } from './StoryDetail';
 import { NO_FILTERS, filterStories, paginate, type Filters, type StatusFilter, type StoryMeta } from './filter';
-import { deleteStory, downloadEntry, ensureBundled, loadLocalCatalog, refreshCatalog } from './library';
+import { deleteStory, downloadEntry, ensureBundled, offlineCatalog, refreshCatalog } from './library';
+import { activeSources } from './sources';
 
 const SOURCE_LABEL = { bundled: 'Integrada', imported: 'Importada', catalog: 'Descargada' } as const;
 const STATUS: [StatusFilter, string][] = [['todas', 'Todas'], ['descargadas', 'Descargadas'], ['pendientes', 'Por descargar']];
@@ -42,19 +43,25 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const sources = useSettings((s) => s.customCatalogUrls);
+  const officialOff = useSettings((s) => s.officialCatalogOff);
+  const latest = useRef(0);
   const reload = useCallback(() => void db.stories.orderBy('downloadedAt').toArray().then(setRows), []);
 
+  /** `announce` solo en la actualización manual: al entrar se consulta en silencio y sin bloquear. */
   const update = useCallback(async (announce: boolean) => {
-    setBusy(true);
+    const turn = ++latest.current;
+    if (announce) setBusy(true);
     try {
-      const r = await refreshCatalog(useSettings.getState().customCatalogUrls ?? []);
+      const { customCatalogUrls, officialCatalogOff } = useSettings.getState();
+      const r = await refreshCatalog(activeSources(customCatalogUrls, officialCatalogOff));
+      if (turn !== latest.current) return;
       setCatalog(r);
       const failed = r.failedSources ? ` No respondieron ${r.failedSources} fuentes.` : '';
-      if (announce || failed) setMsg(`${r.remote ? 'Biblioteca actualizada.' : 'Sin conexión con la biblioteca principal: se muestra la incluida en la app.'}${failed}`);
+      if (announce) setMsg(`${r.remote ? 'Biblioteca actualizada.' : 'Sin conexión: se muestra lo que ya tienes guardado.'}${failed}`);
     } catch (e) {
-      setMsg((e as Error).message);
+      if (announce) setMsg((e as Error).message);
     } finally {
-      setBusy(false);
+      if (announce) setBusy(false);
     }
   }, []);
 
@@ -62,10 +69,19 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
     void ensureBundled().catch((e: Error) => setMsg(`No se pudieron preparar las historias base: ${e.message}`)).finally(reload);
   }, [reload]);
   useEffect(() => {
-    // Con fuentes propias se consultan al entrar; si no, basta el catálogo incluido hasta pulsar «Actualizar».
-    if (sources?.length) void update(false);
-    else void loadLocalCatalog().then(setCatalog).catch(() => undefined);
-  }, [sources, update]);
+    let alive = true;
+    const turns = latest;
+    const urls = activeSources(sources, officialOff);
+    // Primero lo guardado (instantáneo y sin red) y después, si hay fuentes, la consulta en segundo plano.
+    void offlineCatalog(urls)
+      .then((c) => { if (alive) setCatalog(c); })
+      .catch(() => undefined)
+      .finally(() => { if (alive && urls.length) void update(false); });
+    return () => {
+      alive = false;
+      turns.current++; // descarta la consulta en vuelo
+    };
+  }, [sources, officialOff, update]);
 
   const have = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
   const tagsOf = useMemo(() => new Map(catalog.entries.map((e) => [e.id, e.tags ?? []])), [catalog]);
@@ -140,7 +156,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
         </Modal>
       )}
       {modal === 'import' && <ImportModal onClose={() => setModal(null)} onSaved={reload} />}
-      {modal === 'sources' && <SourcesModal onClose={() => setModal(null)} />}
+      {modal === 'sources' && <SourcesModal busy={busy} status={msg} onRefresh={() => void update(true)} onClose={() => setModal(null)} />}
     </div>
   );
 }

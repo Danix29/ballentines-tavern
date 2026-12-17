@@ -86,42 +86,5 @@
    "cartridgeUrl": "./stories/senales-en-el-cobalto.json"
   }
  ],
- "packs": [
-  {
-   "id": "pack-sci-fi",
-   "title": "Ciencia ficción",
-   "description": "1 historia de ciencia ficción.",
-   "settingId": "sci-fi",
-   "storyIds": [
-    "el-jardin-de-la-itaca"
-   ]
-  },
-  {
-   "id": "pack-misterio-victoriano",
-   "title": "Misterio victoriano",
-   "description": "1 historia de misterio victoriano.",
-   "settingId": "misterio-victoriano",
-   "storyIds": [
-    "la-septima-campanada"
-   ]
-  },
-  {
-   "id": "pack-taberna-medieval",
-   "title": "Taberna e intriga medieval",
-   "description": "1 historia de taberna e intriga medieval.",
-   "settingId": "taberna-medieval",
-   "storyIds": [
-    "la-ultima-ronda"
-   ]
-  },
-  {
-   "id": "pack-cyberpunk",
-   "title": "Cyberpunk",
-   "description": "1 historia de cyberpunk.",
-   "settingId": "cyberpunk",
-   "storyIds": [
-    "senales-en-el-cobalto"
-   ]
-  }
- ]
+ "packs": []
 }

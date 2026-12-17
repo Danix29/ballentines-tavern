@@ -130,12 +130,12 @@ describe('filtrado y paginación con 300 entradas', () => {
 
 describe('historias incluidas y versión', () => {
   const files = fs.readdirSync('public/stories').filter((f) => f !== 'catalog.json');
-  it('son 4, el catálogo las indexa con tags y packs, y todo pesa menos de 120 KB', () => {
+  it('son 4, el catálogo las indexa con tags, y todo pesa menos de 120 KB', () => {
     const c = parseFullCatalog(read('public/stories/catalog.json'));
     expect(files).toHaveLength(4);
     expect(c.entries.map((e) => `${e.id}.json`).sort()).toEqual([...files].sort());
     expect(c.entries.every((e) => e.tags?.length)).toBe(true);
-    expect(new Set(c.packs.flatMap((p) => p.storyIds)).size).toBe(4);
+    expect(c.packs).toEqual([]); // 0.9.4: sin packs de una sola historia
     expect(fs.readdirSync('public/stories').reduce((n, f) => n + fs.statSync(`public/stories/${f}`).size, 0)).toBeLessThan(120 * 1024);
   });
   it.each(files)('%s: sin nodos inalcanzables ni callejones sin salida', (file) => {

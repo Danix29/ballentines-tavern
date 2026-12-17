@@ -67,3 +67,6 @@ keytool -genkeypair -keystore debug.keystore -storepass android -alias androidde
 ```
 
 Después copia su base64 al secreto del repositorio `ANDROID_DEBUG_KEYSTORE_B64` (Settings > Secrets and variables > Actions; en PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("debug.keystore"))`). **Nunca commitees el `.keystore`** (ya está en `.gitignore`). Los APK posteriores se podrán instalar encima del anterior.
+
+## Mapa añadido en 0.9.4
+- `features/stories/sources.ts`: fuente oficial precargada (`officialCatalogOff` la desactiva). `library.ts` guarda la última copia de cada fuente para abrir sin conexión.
