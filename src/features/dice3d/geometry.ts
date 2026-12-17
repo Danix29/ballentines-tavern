@@ -105,13 +105,23 @@ function assignValues(faces: Omit<Face, 'value'>[], sides: number): Face[] {
 
 function buildGeometry(faces: Face[]): THREE.BufferGeometry {
   const p: number[] = [];
-  for (const f of faces) {
+  const uv: number[] = [];
+  for (const [k, f] of faces.entries()) {
+    // UV planas por cara, giradas y desplazadas para que el patrón no se repita igual en todas.
+    const u = f.verts[0]!.clone().sub(f.center).normalize().applyAxisAngle(f.normal, k * 2.4);
+    const w = new THREE.Vector3().crossVectors(f.normal, u);
+    const off = ((k * 0.37) % 1) * 0.25 - 0.125;
     for (let i = 1; i < f.verts.length - 1; i++) {
-      for (const v of [f.verts[0]!, f.verts[i]!, f.verts[i + 1]!]) p.push(v.x, v.y, v.z);
+      for (const v of [f.verts[0]!, f.verts[i]!, f.verts[i + 1]!]) {
+        p.push(v.x, v.y, v.z);
+        const d = v.clone().sub(f.center);
+        uv.push(0.5 + off + (d.dot(u) / f.size) * 0.36, 0.5 - off + (d.dot(w) / f.size) * 0.36);
+      }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   return g;
 }
@@ -128,6 +138,12 @@ export function createDieShape(type: DieType, radius = 1): DieShape {
   }
   const faces = assignValues(raw, DIE_SIDES[type]);
   return { type, faces, geometry: buildGeometry(faces), radius };
+}
+
+/** Dirección "arriba" del numeral: hacia un vértice, salvo en el d6, que queda recto apuntando a una arista. */
+export function faceUpAxis(f: Face): THREE.Vector3 {
+  const tip = f.verts.length === 4 && Math.abs(f.verts[0]!.distanceTo(f.verts[1]!) - f.verts[1]!.distanceTo(f.verts[2]!)) < 1e-3 ? f.verts[0]!.clone().add(f.verts[1]!).multiplyScalar(0.5) : f.verts[0]!.clone();
+  return tip.sub(f.center).normalize();
 }
 
 /** Cara ganadora en el mundo (d4: la cara contra el suelo). */

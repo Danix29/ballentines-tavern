@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.2',
+    notes: [
+      'La cámara encuadra todos los dados a la vez; con más de seis aparece un resumen por tipo de dado.',
+      'Los seis sets tienen textura propia: obsidiana, ámbar, hueso, escarcha, espectro y bronce.',
+      'Mesas con marco en relieve, herrajes y sombras. El modo ahorro las simplifica.',
+    ],
+  },
+  {
     version: '0.9.1',
     notes: [
       'Cambiar o borrar una voz sin conexión libera la memoria que ocupaba.',
