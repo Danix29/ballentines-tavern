@@ -38,6 +38,8 @@ export interface Settings {
   ttsDeviceVoice: string;
   ttsRate: number;
   ttsPitch: number;
+  /** Voz sin conexión activa ('' = ninguna). */
+  ttsPiperVoice?: string;
   /** Catálogos comunitarios adicionales (solo https://). */
   customCatalogUrls?: string[];
   /** Efecto visual de fondo; sin valor = automático (apagado si el sistema pide menos movimiento). */
@@ -82,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsDeviceVoice: '',
   ttsRate: 0.95,
   ttsPitch: 0.95,
+  ttsPiperVoice: '',
   customCatalogUrls: [],
 };
 

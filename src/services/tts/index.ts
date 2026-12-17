@@ -1,17 +1,33 @@
 import { create } from 'zustand';
 import { log } from '@/core/logger';
 import { geminiProvider } from './geminiTts';
+import { unlockAudio } from './player';
+import { useSettings } from '@/store/settings';
 import { speakDevice, stopDevice } from './nativeTts';
 import type { TtsProvider, TtsRequest } from './types';
 
 export { NO_VOICE_MESSAGE, listSpanishVoices, ttsAvailable } from './nativeTts';
-export { chunkText, nativeChunks, splitSpeech } from './text';
+export { chunkText, nativeChunks, piperChunks, splitSpeech } from './text';
 
 export type TtsPhase = 'idle' | 'loading' | 'playing';
 export const useTts = create<{ speakingId: string | null; phase: TtsPhase }>(() => ({ speakingId: null, phase: 'idle' }));
 
-/** Capas con audio propio, en orden de preferencia (aquí entrará la voz offline). La del dispositivo es siempre el último recurso. */
-const PROVIDERS: TtsProvider[] = [geminiProvider];
+/** La voz sin conexión se carga solo al usarla: su código no entra en el arranque. */
+let loaded: TtsProvider | null = null;
+const offlineProvider: TtsProvider = {
+  id: 'piper',
+  isAvailable: () => !!useSettings.getState().ttsPiperVoice && typeof Audio !== 'undefined',
+  prime: unlockAudio,
+  async speak(req, ctx) {
+    loaded ??= (await import('./piperTts')).piper;
+    if (ctx.isStale()) return;
+    await loaded.speak(req, ctx);
+  },
+  stop: () => loaded?.stop(),
+};
+
+/** Capas con audio propio, en orden de preferencia. La del dispositivo es siempre el último recurso. */
+const PROVIDERS: TtsProvider[] = [geminiProvider, offlineProvider];
 let runId = 0;
 
 const idle = () => useTts.setState({ speakingId: null, phase: 'idle' });
@@ -41,7 +57,7 @@ export async function speakMessage(id: string, text: string, onProblem: (msg: st
       return done() as void;
     } catch (e) {
       if (isStale()) return;
-      log.warn('tts', `Capa ${provider.id} no disponible, se usa la voz del dispositivo`, (e as Error).message);
+      log.warn('tts', `Capa ${provider.id} no disponible, se prueba la siguiente voz`, (e as Error).message);
     }
   }
   if (isStale()) return;

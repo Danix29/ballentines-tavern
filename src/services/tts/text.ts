@@ -18,6 +18,21 @@ export function chunkText(text: string, max = WEB_CHUNK): string[] {
   return out;
 }
 
+/** Piper: frases agrupadas en bloques de unos 180-260 caracteres para empezar a sonar cuanto antes. */
+export function piperChunks(text: string, max = 240): string[] {
+  const out: string[] = [];
+  let buffer = '';
+  for (const piece of chunkText(text.replace(/[«»"]/g, '').replace(/\s+/g, ' ').trim(), max)) {
+    if (buffer && buffer.length + piece.length + 1 > max) {
+      out.push(buffer);
+      buffer = '';
+    }
+    buffer = buffer ? `${buffer} ${piece}` : piece;
+  }
+  if (buffer) out.push(buffer);
+  return out;
+}
+
 /** Web Speech: narrador y diálogos (otro tono) en tramos cortos para evitar cortes del navegador. */
 export function splitSpeech(text: string): { text: string; dialogue: boolean }[] {
   return text

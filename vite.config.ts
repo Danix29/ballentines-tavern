@@ -8,6 +8,7 @@ import { serviceWorkerManifest } from './scripts/sw-plugin';
 export default defineConfig({
   plugins: [react(), serviceWorkerManifest(pkg.version)],
   base: './',
+  worker: { format: 'es' },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
