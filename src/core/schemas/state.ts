@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NEUTRAL_PROFILE, ToneProfile } from '../tone';
 
 export const TRAITS = ['temple', 'ingenio', 'labia', 'sigilo', 'empatia'] as const;
 export const TraitKey = z.enum(TRAITS);
@@ -100,6 +101,8 @@ export const CampaignConfig = z.object({
   conflict: z.string().default(''),
   factions: z.array(z.string()).default([]),
   tone: Tone,
+  /** Perfil de tono (0.9.3); las campañas anteriores no lo traen y quedan en neutro. */
+  toneProfile: ToneProfile.default(NEUTRAL_PROFILE),
   length: z.enum(['breve', 'media', 'extensa']).default('media'),
   ruleSystem: z.enum(['d20-ligero', 'pbta-2d6', 'narrativo']).default('d20-ligero'),
   narrationModel: z.string(),

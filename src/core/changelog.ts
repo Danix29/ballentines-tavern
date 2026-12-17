@@ -5,6 +5,16 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.3',
+    notes: [
+      'Nueva campaña en cuatro tarjetas, con facciones que puedes editar, quitar y añadir.',
+      'El tono se elige ajustando cinco parámetros o respondiendo cinco preguntas.',
+      'Los apartados de Ajustes se pliegan y muestran un resumen.',
+      'Compartir la app tiene su propio botón en Cuenta.',
+      'Los cuadros de texto crecen con lo que escribes.',
+    ],
+  },
+  {
     version: '0.9.2',
     notes: [
       'La cámara encuadra todos los dados a la vez; con más de seis aparece un resumen por tipo de dado.',

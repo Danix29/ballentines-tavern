@@ -3,7 +3,7 @@ import { useSettings } from '@/store/settings';
 import { Modal, Toggle } from '@/ui/kit';
 import { applyUpdate, checkForUpdate, downloadUpdate, isNative, otaConfigured, type OtaState } from './updater';
 
-export function OtaPanel({ auto }: { auto?: boolean }) {
+export function OtaPanel({ auto, bare }: { auto?: boolean; bare?: boolean }) {
   const { otaChannel, otaAuto, set } = useSettings();
   const [state, setState] = useState<OtaState>({ phase: 'idle' });
   const [notes, setNotes] = useState(false);
@@ -29,8 +29,8 @@ export function OtaPanel({ auto }: { auto?: boolean }) {
   };
 
   return (
-    <div className="card">
-      <h3 className="mb-1 font-semibold">Actualizaciones</h3>
+    <div className={bare ? '' : 'card'}>
+      {!bare && <h3 className="mb-1 font-semibold">Actualizaciones</h3>}
       <p className="mb-2 text-xs text-mute">Versión actual {__APP_VERSION__}</p>
       <Toggle label="Buscar al arrancar" value={otaAuto} onChange={(v) => set({ otaAuto: v })} />
       {state.phase === 'idle' && <button className="btn mt-2" onClick={() => void check(true)}>Buscar actualización</button>}
