@@ -5,6 +5,12 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.1',
+    notes: [
+      'Cambiar o borrar una voz sin conexión libera la memoria que ocupaba.',
+    ],
+  },
+  {
     version: '0.9.0',
     notes: [
       'Voz sin conexión: descárgala en Ajustes y el narrador funciona en modo avión.',

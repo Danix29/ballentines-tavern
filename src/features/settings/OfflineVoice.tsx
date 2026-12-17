@@ -53,6 +53,7 @@ export function OfflineVoice() {
   };
   const remove = async (id: string) => {
     stopSpeaking();
+    (await import('@/services/tts/piperTts')).disposePiper(); // carga diferida: no entra en Ajustes ni en el arranque
     await deleteVoice(id);
     if (active === id) set({ ttsPiperVoice: '' });
     await refresh();
