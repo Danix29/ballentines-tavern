@@ -1,5 +1,6 @@
 /** Recetas PBR procedurales de cada set de dados. Un set nuevo solo necesita añadir su receta aquí. */
 import { blots, fill, glow, speckle, veins, type Painter } from './paint';
+import { NEW_MATERIAL_RECIPES } from './materialsNew';
 import type { DiceSetId } from './sets';
 
 export interface MaterialRecipe {
@@ -27,6 +28,7 @@ const grey = (v: number) => `rgb(${v},${v},${v})`;
 const flat = (v: number): Painter => (ctx, w, h) => fill(ctx, w, h, grey(v));
 
 export const MATERIAL_RECIPES: Record<DiceSetId, MaterialRecipe> = {
+  ...NEW_MATERIAL_RECIPES,
   obsidiana: {
     map: (ctx, w, h, r) => {
       fill(ctx, w, h, '#0c0b10');

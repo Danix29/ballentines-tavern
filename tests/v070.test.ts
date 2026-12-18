@@ -63,11 +63,10 @@ describe('personajes listos para jugar', () => {
 });
 
 describe('arte de dados y mesas', () => {
-  it('cuatro sets ilustrados con archivo; el resto usa el renderizado de respaldo', () => {
+  it('todos los sets ilustrados tienen su archivo', () => {
     const art = DICE_SETS.filter((d) => d.art);
-    expect(art.map((d) => d.id).sort()).toEqual(['ambar', 'escarcha', 'hueso', 'obsidiana']);
+    expect(art).toHaveLength(DICE_SETS.length);
     for (const d of art) expect(exists(d.art!)).toBe(true);
-    expect(DICE_SETS.length - art.length).toBeGreaterThan(0);
     for (const t of TRAYS) if (t.art) expect(exists(t.art)).toBe(true);
   });
 });

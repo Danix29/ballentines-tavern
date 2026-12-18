@@ -1,5 +1,7 @@
 /** Texturas y acabados de cada mesa. Una mesa nueva solo necesita añadir su receta aquí. */
 import { blots, fill, glow, speckle, veins, type Ctx, type Painter, type Rng } from './paint';
+import { grain, grey, stroke, weave } from './trayDraw';
+import { NEW_TRAY_RECIPES } from './trayRecipesNew';
 import type { TrayId } from './sets';
 
 export interface TrayRecipe {
@@ -15,32 +17,6 @@ export interface TrayRecipe {
   /** Cantoneras y remaches. */
   studs: { color: number; metal: number; emissive?: number };
   floorEmissive?: Painter;
-}
-
-const grey = (v: number) => `rgb(${v},${v},${v})`;
-
-function stroke(ctx: Ctx, color: string, width: number, pts: [number, number][]) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.stroke();
-}
-
-/** Trama textil: hilos verticales y horizontales. */
-function weave(ctx: Ctx, w: number, h: number, light: string, dark: string, step: number) {
-  for (let x = 0; x < w; x += step) stroke(ctx, x % (step * 2) ? light : dark, 1, [[x, 0], [x, h]]);
-  for (let y = 0; y < h; y += step) stroke(ctx, y % (step * 2) ? dark : light, 1, [[0, y], [w, y]]);
-}
-
-/** Veta de madera a lo largo del eje vertical. */
-function grain(ctx: Ctx, x0: number, width: number, h: number, r: Rng, color: string, n: number) {
-  for (let i = 0; i < n; i++) {
-    const x = x0 + r() * width;
-    const phase = r() * 6;
-    const amp = 1 + r() * 5;
-    stroke(ctx, color, 0.5 + r() * 2, Array.from({ length: 24 }, (_, k) => [x + Math.sin(phase + k / 3) * amp, (k * h) / 23] as [number, number]));
-  }
 }
 
 const PLANKS = 5;
@@ -97,6 +73,7 @@ function neonLines(ctx: Ctx, w: number, h: number, alpha: number) {
 }
 
 export const TRAY_RECIPES: Record<TrayId, TrayRecipe> = {
+  ...NEW_TRAY_RECIPES,
   terciopelo: {
     floor: (ctx, w, h, r) => {
       fill(ctx, w, h, '#1a2238');
