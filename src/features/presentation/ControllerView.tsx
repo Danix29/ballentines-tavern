@@ -8,11 +8,13 @@ import { RemoteBackend, joinRoom } from '@/features/session/remoteBackend';
 import { useSettings } from '@/store/settings';
 import { Screen } from '@/ui/kit';
 import { joinProjection, type ProjectedState } from './channel';
+import { HostBar } from './HostBar';
 
 const SENT = 'Decisión enviada — mirando a la pantalla grande';
 
 /** Mando ligero: resumen de la escena y decidir. Sin audio ni narración en el móvil. */
-export default function ControllerView({ code, onExit }: { code: string; onExit: () => void }) {
+/** Con `hostToken` es el mando del anfitrión: reclama su asiento ya existente, sin registrar otro jugador. */
+export default function ControllerView({ code, hostToken, onExit }: { code: string; hostToken?: string; onExit: () => void }) {
   const nickname = useSettings((s) => s.nickname) || 'Jugador';
   const [state, setState] = useState<ProjectedState>();
   const [silent, setSilent] = useState(false);
@@ -44,12 +46,17 @@ export default function ControllerView({ code, onExit }: { code: string; onExit:
     setBusy(true);
     setMsg('');
     try {
-      if (!player.current) {
-        const me = await ensureSession(nickname);
-        const room = await joinRoom(code, nickname, false);
-        player.current = new RemoteBackend(room.id, me.id, nickname);
+      if (hostToken) {
+        // La acción se entrega al equipo anfitrión, que la envía con su propio asiento y personaje.
+        channel.current?.action(hostToken, value.trim());
+      } else {
+        if (!player.current) {
+          const me = await ensureSession(nickname);
+          const room = await joinRoom(code, nickname, false);
+          player.current = new RemoteBackend(room.id, me.id, nickname);
+        }
+        await player.current.submitAction(value.trim(), who || state.characters[0] || nickname);
       }
-      await player.current.submitAction(value.trim(), who || state.characters[0] || nickname);
       setSent({ sceneId: state.sceneId, index: -1 });
       setText('');
     } catch (e) {
@@ -63,9 +70,10 @@ export default function ControllerView({ code, onExit }: { code: string; onExit:
     setSent({ sceneId: state!.sceneId, index });
   };
 
-  const done = !!state && sent?.sceneId === state.sceneId;
+  const done = !!state && (sent?.sceneId === state.sceneId || !!(hostToken && state.control?.hostReady));
   return (
-    <Screen title={`Mando · ${code}`} onBack={onExit}>
+    <Screen title={hostToken ? `Mi mando · ${code}` : `Mando · ${code}`} onBack={onExit}>
+      {hostToken && state && <HostBar control={state.control} onCommand={(c) => channel.current?.command(hostToken, c)} />}
       {!state && <p className="narr narr-i text-center text-mute">{silent ? 'No hay ninguna pantalla proyectando con ese código. Comprueba que la mesa sigue abierta.' : 'Buscando la pantalla grande…'}</p>}
       {state && (
         <>
@@ -77,7 +85,7 @@ export default function ControllerView({ code, onExit }: { code: string; onExit:
           ) : (
             !done && (
               <>
-                {state.characters.length > 1 && (
+                {!hostToken && state.characters.length > 1 && (
                   <div className="mb-3 flex flex-wrap gap-2">{state.characters.map((c) => <button key={c} className={`chip ${(who || state.characters[0]) === c ? 'chip-on' : ''}`} onClick={() => setWho(c)}>{c}</button>)}</div>
                 )}
                 <div className="mb-3 flex flex-wrap gap-2">{state.options.map((o) => <button key={o} className="chip !text-sm" disabled={busy} onClick={() => void send(o)}>{o}</button>)}</div>

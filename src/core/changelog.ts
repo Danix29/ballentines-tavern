@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.1',
+    notes: [
+      'Quien proyecta la partida puede jugar su personaje desde el móvil con «Mi mando (Anfitrión)»: usa su asiento, sin duplicarse en la ronda.',
+      'Control de mesa en ese mando: Resolver ronda, Forzar, Reintentar turno y narrador.',
+      'Si un turno falla ya no queda «El Director está escribiendo…» junto al aviso de error.',
+      'Mesa de cartógrafo algo más oscura para que los dados de latón se distingan mejor.',
+    ],
+  },
+  {
     version: '1.0.0',
     notes: [
       'Versión 1.0: el catálogo de ilustraciones queda completo, con 12 mundos, 14 retratos, 12 dados y 9 mesas.',

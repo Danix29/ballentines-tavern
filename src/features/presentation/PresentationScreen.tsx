@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { roomQrUrl, toggleMode, type DecisionMode } from '@/core/presentation';
+import { hostQrUrl, roomQrUrl, toggleMode, type DecisionMode } from '@/core/presentation';
 import { SETTINGS } from '@/core/templates';
 import { keepScreenOn } from '@/services/wakeLock';
 import { qrSvg } from '@/services/share';
@@ -27,6 +27,8 @@ export interface PresentationProps {
   mobile: ReactNode;
   /** Código de la mesa para móviles, si ya está abierta. */
   code?: string;
+  /** Token del anfitrión: activa la pestaña «Mi mando (Anfitrión)» del QR. */
+  hostToken?: string;
   /** Atajos 1-9 en decisión conjunta. */
   onNumber?: (index: number) => void;
   onExit: () => void;
@@ -45,6 +47,8 @@ export function PresentationScreen(p: PresentationProps) {
   const [bar, setBar] = useState(true);
   const [panel, setPanel] = useState<'ambiente' | 'qr' | null>(null);
   const [svg, setSvg] = useState('');
+  const [hostSvg, setHostSvg] = useState('');
+  const [qrTab, setQrTab] = useState<'jugadores' | 'anfitrion'>('jugadores');
   const latest = useRef(p);
   latest.current = p;
   const world = SETTINGS.find((s) => s.id === p.settingId);
@@ -70,6 +74,9 @@ export function PresentationScreen(p: PresentationProps) {
   useEffect(() => {
     if (p.code) void qrSvg(roomQrUrl(p.code)).then(setSvg).catch(() => setSvg(''));
   }, [p.code]);
+  useEffect(() => {
+    if (p.code && p.hostToken) void qrSvg(hostQrUrl(p.code, p.hostToken)).then(setHostSvg).catch(() => setHostSvg(''));
+  }, [p.code, p.hostToken]);
 
   const narrate = () => void speakMessage(p.narration.id, p.narration.text, (m) => useToast.getState().show(m), { style: world?.tagline });
   const setMode = (m: DecisionMode) => usePresentation.setState({ mode: m });
@@ -122,9 +129,27 @@ export function PresentationScreen(p: PresentationProps) {
       {panel === 'qr' && p.code && (
         <Modal title="Mesa para móviles" onClose={() => setPanel(null)}>
           <div className="text-center">
-            <p className="display text-5xl tracking-widest">{p.code}</p>
-            {svg && <div role="img" aria-label={`QR de la mesa ${p.code}`} className="mx-auto my-3 h-64 w-64 overflow-hidden rounded-xl [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />}
-            <p className="break-all text-xs text-mute">{roomQrUrl(p.code)}</p>
+            {p.hostToken && (
+              <div className="mx-auto mb-3 flex w-fit rounded-xl border border-line p-0.5" role="tablist" aria-label="Tipo de QR">
+                {([['jugadores', 'Jugadores'], ['anfitrion', 'Mi mando (Anfitrión)']] as const).map(([id, label]) => (
+                  <button key={id} role="tab" aria-selected={qrTab === id} className={`rounded-lg px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] ${qrTab === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => setQrTab(id)}>{label}</button>
+                ))}
+              </div>
+            )}
+            {qrTab === 'anfitrion' && p.hostToken ? (
+              <>
+                <p className="display text-3xl">Mi mando</p>
+                {hostSvg && <div role="img" aria-label={`QR de mi mando de anfitrión, mesa ${p.code}`} className="mx-auto my-3 h-64 w-64 overflow-hidden rounded-xl [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: hostSvg }} />}
+                <p className="text-xs text-mute">Solo para ti: juegas tu personaje y controlas la mesa desde tu móvil, sin ocupar otro asiento. No lo compartas.</p>
+                <p className="mt-2 break-all text-xs text-mute" data-testid="host-link">{hostQrUrl(p.code, p.hostToken)}</p>
+              </>
+            ) : (
+              <>
+                <p className="display text-5xl tracking-widest">{p.code}</p>
+                {svg && <div role="img" aria-label={`QR de la mesa ${p.code}`} className="mx-auto my-3 h-64 w-64 overflow-hidden rounded-xl [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />}
+                <p className="break-all text-xs text-mute">{roomQrUrl(p.code)}</p>
+              </>
+            )}
           </div>
         </Modal>
       )}

@@ -1,5 +1,6 @@
 import { log } from '@/core/logger';
 import { getSupabase } from '@/services/supabase/client';
+import { parseControl, routeHostMessage, type ControlState, type HostCommand, type HostHandlers } from '@/core/hostControl';
 
 /** Canal efímero `presentation:<código>`: la pantalla grande difunde la escena y los móviles votan. */
 export interface ProjectedState {
@@ -10,6 +11,8 @@ export interface ProjectedState {
   sceneId: string;
   options: string[];
   characters: string[];
+  /** Solo para el mando del anfitrión: estado de la ronda y del turno. */
+  control?: ControlState;
 }
 export interface Vote { voter: string; index: number; sceneId: string }
 
@@ -27,7 +30,8 @@ export function parseProjectedState(raw: unknown): ProjectedState | null {
   const options = list(r.options);
   const characters = list(r.characters);
   if (title === null || excerpt === null || sceneId === null || !options || !characters) return null;
-  return { kind: r.kind, title, excerpt, sceneId, options, characters };
+  const control = r.control === undefined ? undefined : (parseControl(r.control) ?? undefined);
+  return { kind: r.kind, title, excerpt, sceneId, options, characters, ...(control ? { control } : {}) };
 }
 
 /** Ajusta lo que se envía a los límites que exige el receptor: un texto largo no debe dejar el mando sin escena. */
@@ -36,7 +40,8 @@ export const fitState = (s: ProjectedState): ProjectedState => ({ ...s, options:
 const HOST = 'host';
 const open = (code: string, key: string) => getSupabase().channel(`presentation:${code}`, { config: { presence: { key } } });
 
-export function hostProjection(code: string, onVote: (v: Vote) => void, onPeers: (n: number) => void) {
+/** `token` y `host` solo los usa la proyección de partida con Director IA (el mando del anfitrión). */
+export function hostProjection(code: string, onVote: (v: Vote) => void, onPeers: (n: number) => void, host?: { token: () => string | null; handlers: HostHandlers }) {
   let state: ProjectedState | null = null;
   const ch = open(code, HOST);
   const send = () => void (state && ch.send({ type: 'broadcast', event: 'state', payload: state }));
@@ -45,6 +50,7 @@ export function hostProjection(code: string, onVote: (v: Vote) => void, onPeers:
       const v = payload as Partial<Vote>;
       if (typeof v.voter === 'string' && v.voter.trim().length > 0 && v.voter.length <= 64 && typeof v.index === 'number' && typeof v.sceneId === 'string') onVote(v as Vote);
     })
+    .on('broadcast', { event: 'hostmsg' }, ({ payload }) => void (host && routeHostMessage(payload, host.token(), host.handlers)))
     .on('presence', { event: 'sync' }, () => onPeers(Object.keys(ch.presenceState()).filter((k) => k !== HOST).length))
     .subscribe((status) => {
       log.info('proyeccion', `canal ${status}`);
@@ -75,6 +81,9 @@ export function joinProjection(code: string, voter: string, onState: (s: Project
   });
   return {
     vote: (index: number, sceneId: string) => void ch.send({ type: 'broadcast', event: 'vote', payload: { voter, index, sceneId } satisfies Vote }),
+    /** Mando del anfitrión: el token autoriza; el host descarta en silencio lo que no lo trae. */
+    command: (token: string, cmd: HostCommand) => void ch.send({ type: 'broadcast', event: 'hostmsg', payload: { token, kind: 'cmd', cmd } }),
+    action: (token: string, text: string) => void ch.send({ type: 'broadcast', event: 'hostmsg', payload: { token, kind: 'action', text } }),
     close: () => void getSupabase().removeChannel(ch),
   };
 }
