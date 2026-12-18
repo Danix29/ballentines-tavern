@@ -11,7 +11,7 @@ import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
 import { supabaseConfigured } from '@/services/supabase/client';
 import { deviceId } from '@/features/session/flows';
 import { useSession } from '@/store/session';
-import { cleanRoomUrl, parseRoomLink } from '@/core/roomLink';
+import { cleanRoomUrl, parseHostToken, parseRoomLink } from '@/core/roomLink';
 import { useSettings } from '@/store/settings';
 import { keyRing } from '@/store/runtime';
 import { loadRemoteFlags } from '@/core/flags';
@@ -52,7 +52,7 @@ type View =
   | { name: 'session' }
   | { name: 'story'; runId: string }
   | { name: 'join'; code: string }
-  | { name: 'mando'; code: string };
+  | { name: 'mando'; code: string; hostToken?: string };
 
 function Fallback() {
   return <div className="flex h-full items-center justify-center text-mute"><p className="animate-pulse">Cargando…</p></div>;
@@ -66,6 +66,8 @@ function AppInner() {
   // Enlace o QR de sala (?sala=CODIGO): se lee una vez y se limpia de la barra de direcciones.
   const [view, setView] = useState<View>(() => {
     const code = parseRoomLink(window.location.search);
+    const hostToken = parseHostToken(window.location.search);
+    if (code && hostToken) return { name: 'mando', code, hostToken };
     return code ? { name: 'join', code } : { name: 'home' };
   });
   useEffect(() => {
@@ -177,7 +179,7 @@ function AppInner() {
     case 'join':
       return <JoinScreen code={view.code} onCancel={() => setView({ name: 'home' })} onController={() => setView({ name: 'mando', code: view.code })} onFull={() => void guard(async () => { const r = await joinByCode(view.code, useSettings.getState().nickname || 'Viajero', false); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })} />;
     case 'mando':
-      return <ErrorBoundary label="mando"><ControllerView code={view.code} onExit={() => setView({ name: 'home' })} /></ErrorBoundary>;
+      return <ErrorBoundary label="mando"><ControllerView code={view.code} hostToken={view.hostToken} onExit={() => setView({ name: 'home' })} /></ErrorBoundary>;
     case 'story':
       return <ErrorBoundary label="historia"><StoryPlayer runId={view.runId} onExit={() => { setTab('Historias'); setView({ name: 'home' }); }} onAI={() => setView({ name: 'session' })} onOpenSettings={() => { setBack({ name: 'story', runId: view.runId }); setView({ name: 'settings' }); }} /></ErrorBoundary>;
     case 'session':

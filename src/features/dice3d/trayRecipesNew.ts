@@ -52,7 +52,7 @@ function hud(ctx: Ctx, w: number, h: number, a: number) {
 export const NEW_TRAY_RECIPES: Record<NewTray, TrayRecipe> = {
   'mesa-cartografo': {
     floor: (ctx, w, h, r) => {
-      fill(ctx, w, h, '#7a6238');
+      fill(ctx, w, h, '#624d2a');
       blots(ctx, w, h, r, 26, 'rgba(70,45,18,0.28)', w / 6);
       blots(ctx, w, h, r, 14, 'rgba(220,185,120,0.2)', w / 7);
       veins(ctx, w, h, r, 8, 'rgba(60,40,20,0.5)', 1.6, 0.9);

@@ -6,7 +6,10 @@ export type DecisionMode = 'conjunta' | 'moviles';
 export const toggleMode = (m: DecisionMode): DecisionMode => (m === 'conjunta' ? 'moviles' : 'conjunta');
 
 export { cleanRoomUrl, parseRoomLink };
+export { parseHostToken } from './roomLink';
 
+/** Enlace «Mi mando (Anfitrión)»: el token reclama el asiento del anfitrión; no se guarda en la base de datos. */
+export const hostQrUrl = (code: string, token: string): string => `${roomQrUrl(code)}&mando=${encodeURIComponent(token)}`;
 export const roomQrUrl = (code: string): string => `${OFFICIAL_URL}?sala=${encodeURIComponent(code)}`;
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

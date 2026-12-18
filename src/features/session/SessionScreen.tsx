@@ -13,6 +13,7 @@ import { useSession } from '@/store/session';
 import { useRuntime, keyRing } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
 import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
+import { turnIndicator } from '@/core/hostControl';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { IconBack, IconBook, IconCards, IconClose, IconD20, IconEye, IconGear, IconImage, IconPlus, IconSheet, IconWhisper } from '@/ui/icons';
 import { useMediaQuery } from '@/ui/useMediaQuery';
@@ -171,6 +172,12 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
       authorName: channel === 'ic' ? authorName : nickname, text, visibility, recipientId: null, chapter: snap.config.chapter,
       meta: channel === 'ic' && split.length ? { ...meta, scene: sceneFor(split, active?.id) } : meta,
     });
+
+  /** Reintento (ordenador o mando del anfitrión): limpia el error visible antes de volver a pedir el turno. */
+  const retryTurn = () => {
+    useSession.getState().setBusy(false, null);
+    void (remote ? backend.requestTurn() : triggerDirector(me, collectPendingInput(snap)));
+  };
 
   const sendIC = async (text: string) => {
     try {
@@ -363,13 +370,13 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               <p className="display mt-2 text-4xl tabular-nums">{Math.max(0, Math.ceil((wait - now) / 1000))}</p>
               <button className="btn mt-3 !py-2 text-xs" onClick={cancelTurn}>Cancelar</button>
             </div>
-          ) : (busy || (room?.turnState === 'awaiting_ai' && !allFailed)) && <p className="mt-4 animate-pulse text-center text-sm italic text-mute">El Director está escribiendo…</p>}
+          ) : turnIndicator({ busy, error, awaiting: room?.turnState === 'awaiting_ai', allFailed, waiting: false }) === 'writing' && <p className="mt-4 animate-pulse text-center text-sm italic text-mute">El Director está escribiendo…</p>}
           {typing.length > 0 && <p className="mt-2 text-xs text-mute">{typing.join(', ')} escribiendo…</p>}
           {(error || allFailed) && (
             <div className="card mt-4 border-danger/50 text-sm">
               <p className="text-danger">{allFailed ? `Nadie puede responder (${room?.lastError ?? 'cuota agotada'}).` : error}</p>
               <div className="mt-2 flex gap-2">
-                <button className="btn" onClick={() => void (remote ? backend.requestTurn() : triggerDirector(me, collectPendingInput(snap)))}>Reintentar</button>
+                <button className="btn" onClick={retryTurn}>Reintentar</button>
                 {!remote && unanswered && backend.deleteMessage && <button className="btn" onClick={() => void backend.deleteMessage?.(unanswered.id).then(() => { setPrefill(makePrefill(unanswered.text)); useSession.getState().setBusy(false, null); })}>Editar mensaje</button>}
               </div>
             </div>
@@ -441,6 +448,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               suggestions={quick}
               busy={busy}
               error={error}
+              failed={!!error || allFailed}
+              onRetry={retryTurn}
               onRoll={canRoll ? startRoll : undefined}
               onSend={(t) => void sendIC(t)}
               onExit={closeProjection}
