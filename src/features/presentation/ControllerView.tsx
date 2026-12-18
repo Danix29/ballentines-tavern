@@ -9,6 +9,7 @@ import { useSettings } from '@/store/settings';
 import { Screen } from '@/ui/kit';
 import { joinProjection, type ProjectedState } from './channel';
 import { HostBar } from './HostBar';
+import { STALE_TOKEN_MESSAGE, createHostSender } from './hostSend';
 
 const SENT = 'Decisión enviada — mirando a la pantalla grande';
 
@@ -23,6 +24,9 @@ export default function ControllerView({ code, hostToken, onExit }: { code: stri
   const [who, setWho] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const stateRef = useRef<ProjectedState | undefined>(undefined);
+  const sender = useRef<ReturnType<typeof createHostSender> | null>(null);
   const channel = useRef<ReturnType<typeof joinProjection> | null>(null);
   const player = useRef<RemoteBackend | null>(null);
 
@@ -32,14 +36,33 @@ export default function ControllerView({ code, hostToken, onExit }: { code: stri
       return;
     }
     const release = keepScreenOn();
-    channel.current = joinProjection(code, crypto.randomUUID(), setState);
+    channel.current = joinProjection(code, crypto.randomUUID(), (st) => {
+      stateRef.current = st;
+      setState(st);
+      sender.current?.ack(st.control?.hostAck);
+    });
+    if (hostToken) {
+      sender.current = createHostSender({
+        send: (reqId, text) => channel.current?.action(hostToken, text, reqId),
+        onPending: (t) => setWaiting(t !== null),
+        onConfirmed: () => {
+          setSent({ sceneId: stateRef.current?.sceneId ?? '', index: -1 });
+          setMsg('');
+        },
+        onTimeout: (t) => {
+          setText(t);
+          setMsg(STALE_TOKEN_MESSAGE);
+        },
+      });
+    }
     const t = setTimeout(() => setSilent(true), 6000);
     return () => {
       clearTimeout(t);
+      sender.current?.dispose();
       release();
       channel.current?.close();
     };
-  }, [code]);
+  }, [code, hostToken]);
 
   const send = async (value: string) => {
     if (!value.trim() || !state) return;
@@ -47,8 +70,10 @@ export default function ControllerView({ code, hostToken, onExit }: { code: stri
     setMsg('');
     try {
       if (hostToken) {
-        // La acción se entrega al equipo anfitrión, que la envía con su propio asiento y personaje.
-        channel.current?.action(hostToken, value.trim());
+        // El ordenador anfitrión la envía con su propio asiento; solo su acuse (reqId) la da por enviada.
+        setText('');
+        sender.current?.submit(value.trim());
+        return;
       } else {
         if (!player.current) {
           const me = await ensureSession(nickname);
@@ -70,7 +95,7 @@ export default function ControllerView({ code, hostToken, onExit }: { code: stri
     setSent({ sceneId: state!.sceneId, index });
   };
 
-  const done = !!state && (sent?.sceneId === state.sceneId || !!(hostToken && state.control?.hostReady));
+  const done = !!state && sent?.sceneId === state.sceneId;
   return (
     <Screen title={hostToken ? `Mi mando · ${code}` : `Mando · ${code}`} onBack={onExit}>
       {hostToken && state && <HostBar control={state.control} onCommand={(c) => channel.current?.command(hostToken, c)} />}
@@ -88,9 +113,9 @@ export default function ControllerView({ code, hostToken, onExit }: { code: stri
                 {!hostToken && state.characters.length > 1 && (
                   <div className="mb-3 flex flex-wrap gap-2">{state.characters.map((c) => <button key={c} className={`chip ${(who || state.characters[0]) === c ? 'chip-on' : ''}`} onClick={() => setWho(c)}>{c}</button>)}</div>
                 )}
-                <div className="mb-3 flex flex-wrap gap-2">{state.options.map((o) => <button key={o} className="chip !text-sm" disabled={busy} onClick={() => void send(o)}>{o}</button>)}</div>
+                <div className="mb-3 flex flex-wrap gap-2">{state.options.map((o) => <button key={o} className="chip !text-sm" disabled={busy || waiting} onClick={() => void send(o)}>{o}</button>)}</div>
                 <AutoTextarea className="mb-2 min-h-24" rows={3} maxHeight={200} value={text} onChange={setText} placeholder="¿Qué haces?" aria-label="Tu acción" />
-                <button className="btn-primary w-full py-4" disabled={busy || !text.trim()} onClick={() => void send(text)}>{busy ? 'Enviando…' : 'Enviar decisión'}</button>
+                <button className="btn-primary w-full py-4" disabled={busy || waiting || !text.trim()} onClick={() => void send(text)}>{waiting ? 'Enviando al ordenador…' : busy ? 'Enviando…' : 'Enviar decisión'}</button>
               </>
             )
           )}

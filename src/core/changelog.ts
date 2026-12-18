@@ -5,6 +5,13 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.2',
+    notes: [
+      'Mi mando (Anfitrión): «Enviar decisión» espera la confirmación real del ordenador y, si no llega, recupera tu texto y te pide re-escanear el QR.',
+      'Resolver ronda y Forzar solo se activan cuando tiene sentido, y avisan si la ronda no avanza.',
+    ],
+  },
+  {
     version: '1.0.1',
     notes: [
       'Quien proyecta la partida puede jugar su personaje desde el móvil con «Mi mando (Anfitrión)»: usa su asiento, sin duplicarse en la ronda.',

@@ -83,7 +83,7 @@ export function joinProjection(code: string, voter: string, onState: (s: Project
     vote: (index: number, sceneId: string) => void ch.send({ type: 'broadcast', event: 'vote', payload: { voter, index, sceneId } satisfies Vote }),
     /** Mando del anfitrión: el token autoriza; el host descarta en silencio lo que no lo trae. */
     command: (token: string, cmd: HostCommand) => void ch.send({ type: 'broadcast', event: 'hostmsg', payload: { token, kind: 'cmd', cmd } }),
-    action: (token: string, text: string) => void ch.send({ type: 'broadcast', event: 'hostmsg', payload: { token, kind: 'action', text } }),
+    action: (token: string, text: string, reqId?: string) => void ch.send({ type: 'broadcast', event: 'hostmsg', payload: { token, kind: 'action', text, reqId } }),
     close: () => void getSupabase().removeChannel(ch),
   };
 }
