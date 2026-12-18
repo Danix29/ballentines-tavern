@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.0',
+    notes: [
+      'Versión 1.0: el catálogo de ilustraciones queda completo, con 12 mundos, 14 retratos, 12 dados y 9 mesas.',
+      'Seis dados nuevos: Obsidiana carmesí, Hielo abisal, Jade imperial, Latón relojero, Nebulosa astral y Hueso dorado. Se desbloquean jugando.',
+      'Cinco mesas nuevas: Mesa de cartógrafo, Altar de obsidiana, Cubierta de galeón, Tatami de laca y Consola neón, con relieve y acabados propios.',
+      'Todo lo anterior, ya consolidado: voz neuronal sin conexión con seguimiento palabra a palabra, Proyectar adaptable y 16 historias con 3 packs offline.',
+    ],
+  },
+  {
     version: '0.9.6',
     notes: [
       'La app se adapta al ancho: en tablet y escritorio usa varias columnas en lugar de una tira estrecha.',

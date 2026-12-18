@@ -2,6 +2,13 @@
 
 Rol narrativo en castellano para jugar con amigos: un Director IA (Google Gemini, con **tu propia API Key**), personajes con psicología y vínculos, dados 3D con física, multijugador en directo o asíncrono (Supabase) y actualizaciones OTA sin reinstalar el APK.
 
+## Estado: 1.0.0
+- **12 mundos** y **16 historias** con **3 packs** disponibles sin conexión.
+- **12 dados 3D** y **9 mesas** con materiales PBR procedurales y modo ahorro; mesa libre con bandejita 3D.
+- **Voz neuronal sin conexión** (Piper) y voz de Gemini, con **seguimiento palabra a palabra** del texto narrado.
+- **Proyectar** pensado para varias pantallas: letra grande y ajustable (A- / A+).
+- **PWA** instalable en Android, iOS, Windows y Mac, y APK con actualizaciones OTA.
+
 - Stack: React + TypeScript + Vite + Tailwind + Zustand + Zod + Dexie · Capacitor (Android) · Supabase · Three.js + cannon-es · `@google/genai` · `@capgo/capacitor-updater`.
 - Docs: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) · [`docs/STATE_CONTRACT.md`](docs/STATE_CONTRACT.md) · [`docs/ROADMAP_100.md`](docs/ROADMAP_100.md) · [`docs/ANTIGRAVITY_AUDIT_GUIDE.md`](docs/ANTIGRAVITY_AUDIT_GUIDE.md)
 

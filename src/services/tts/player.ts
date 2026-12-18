@@ -27,7 +27,7 @@ export function playBlob(blob: Blob, onPlaying: () => void, onAudio?: (audio: HT
     release = () => finish();
     audio.onended = () => finish();
     audio.onerror = () => finish(new Error('No se pudo reproducir el audio'));
-    audio.play().then(() => { onPlaying(); onAudio?.(audio); }).catch((e: Error) => release && finish(e));
+    audio.play().then(() => { if (!release) return; onPlaying(); onAudio?.(audio); }).catch((e: Error) => release && finish(e));
   });
 }
 

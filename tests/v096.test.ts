@@ -253,7 +253,6 @@ describe('estructura', () => {
     expect(read('src/features/settings/SettingsScreen.tsx')).toContain('wide');
   });
   it('registra la versión 0.9.6', () => {
-    expect(CHANGELOG[0]!.version).toBe('0.9.6');
-    expect(JSON.parse(read('package.json')).version).toBe('0.9.6');
+    expect(CHANGELOG.some((c) => c.version === '0.9.6')).toBe(true);
   });
 });
