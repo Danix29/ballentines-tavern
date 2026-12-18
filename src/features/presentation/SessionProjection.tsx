@@ -92,7 +92,7 @@ export default function SessionProjection(p: SessionProjectionProps) {
           {status}
           {roll || (
             <>
-              <div className="flex flex-wrap justify-center gap-2">{p.suggestions.map((s) => <button key={s} className="chip !text-sm" disabled={p.busy} onClick={() => submit(s)}>{s}</button>)}</div>
+              <div className="flex flex-wrap justify-center gap-2">{p.suggestions.map((s) => <button key={s} className="chip !text-[length:var(--proj-opt)]" disabled={p.busy} onClick={() => submit(s)}>{s}</button>)}</div>
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
                 <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="¿Qué hace el grupo?" aria-label="Acción acordada por el grupo" />
                 <button className="btn-primary" disabled={p.busy || !text.trim()}>Actuar</button>

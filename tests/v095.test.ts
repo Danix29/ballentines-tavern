@@ -131,5 +131,5 @@ describe('0.9.5 · bandejita 3D', () => {
     const uses = fs.readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).flatMap((f) => read(path.join('src', f)).match(/new THREE\.WebGLRenderer/g) ?? []);
     expect(uses).toHaveLength(1);
   });
-  it('0.9.5', () => expect(CHANGELOG[0]!.version).toBe('0.9.5'));
+  it('0.9.5', () => expect(CHANGELOG.some((c) => c.version === '0.9.5')).toBe(true));
 });

@@ -121,7 +121,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <ChatLog messages={historyMessages(run)} meId={backend.myId} mode={readMode} markedIds={new Set(mine.map((m) => m.messageId!))} onSpeak={(m) => void speakMessage(m.id, m.text, (t) => toast(t), { style: SETTINGS.find((t) => t.id === cart.settingId)?.tagline })} onMark={mark} />
       </div>
-      <div className="max-h-[45%] space-y-2 overflow-y-auto border-t border-line p-3">
+      <div className="max-h-[45%] space-y-2 overflow-y-auto border-t border-line p-3 md:px-[max(0.75rem,calc((100%_-_48rem)/2))]">
         {run.finished ? (
           <>
             <p className="display text-center text-2xl text-world">{ENDING[run.finished]}</p>

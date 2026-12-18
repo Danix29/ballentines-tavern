@@ -66,8 +66,8 @@ export default function StoryProjection(p: StoryProjectionProps) {
       onExit={p.onExit}
       onNumber={(i) => !p.busy && i < options.length && !p.pending && p.onPick(i)}
       joint={ending || roll || (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {options.map((o, i) => <button key={o} className="card flex items-center gap-3 !py-4 text-left text-[clamp(1rem,1.6vw,1.4rem)]" disabled={p.busy} onClick={() => p.onPick(i)}><span className="display text-3xl text-world">{i + 1}</span>{o}</button>)}
+        <div className="grid gap-2 sm:grid-cols-2 desk:grid-cols-3">
+          {options.map((o, i) => <button key={o} className="card flex items-center gap-3 !py-4 text-left text-[length:var(--proj-opt)]" disabled={p.busy} onClick={() => p.onPick(i)}><span className="display text-3xl text-world">{i + 1}</span>{o}</button>)}
         </div>
       )}
       mobile={ending || (!code ? (

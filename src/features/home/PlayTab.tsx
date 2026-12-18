@@ -48,7 +48,7 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
   const others = (rows ?? []).slice(1);
 
   return (
-    <div className="mx-auto max-w-md md:max-w-3xl">
+    <div className="page">
       {active ? (
         <section className="pt-6 text-center">
           <div className="relative">
@@ -79,8 +79,8 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
         {others.length === 0 ? (
           <p className="narr narr-i mt-3 text-mute">No hay otras campañas.</p>
         ) : (
-          others.map((c) => (
-            <div key={c.id} className="card mt-3 flex items-center gap-3 !py-3">
+          <div className="cards-grid mt-3">{others.map((c) => (
+            <div key={c.id} className="card flex items-center gap-3 !py-3">
               <button className="flex-1 text-left" onClick={() => onOpenLocal(c.id)}>
                 <span className="display block text-xl">{c.config.title}</span>
                 <span className="text-[11px] uppercase tracking-[0.16em] text-mute">Capítulo {c.config.chapter} · {c.mode === 'solo' ? 'Solitario' : 'Pass & Play'}</span>
@@ -89,7 +89,7 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
                 <IconArchive size={18} />
               </button>
             </div>
-          ))
+          ))}</div>
         )}
       </div>
     </div>

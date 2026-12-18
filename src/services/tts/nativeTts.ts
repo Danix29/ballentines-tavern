@@ -3,6 +3,8 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { log } from '@/core/logger';
 import { useSettings } from '@/store/settings';
 import { nativeChunks, splitSpeech } from './text';
+import { cancelLoop, trackTimed, webFollower } from './follow';
+import { countWords, estimateDuration } from './wordSync';
 import type { TtsContext, TtsRequest } from './types';
 
 /** Capa de respaldo: voz del dispositivo (plugin Capacitor) o speechSynthesis en web. */
@@ -57,10 +59,14 @@ async function speakNative(req: TtsRequest, ctx: TtsContext): Promise<void> {
   await TextToSpeech.stop().catch(() => undefined);
   const index = voice ? (await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }))).voices.findIndex((v) => v.voiceURI === voice) : -1;
   ctx.onPlaying();
+  let base = req.wordOffset ?? 0;
   for (const text of nativeChunks(req.text)) {
     if (ctx.isStale()) return;
+    trackTimed(text, base, estimateDuration(text, rate));
+    base += countWords(text);
     await TextToSpeech.speak({ text, lang: 'es-ES', rate, pitch, volume: 1, category: 'playback', queueStrategy: 0, ...(index >= 0 ? { voice: index } : {}) });
   }
+  cancelLoop();
 }
 
 /** Devuelve cuando los fragmentos quedan en cola; `onDone` avisa al terminar y `onProblem` ante cualquier fallo. */
@@ -74,6 +80,7 @@ async function speakWeb(req: TtsRequest, ctx: TtsContext, onDone: () => void, on
   const parts = splitSpeech(req.text);
   if (parts.length === 0) return onDone();
   ctx.onPlaying();
+  const follow = webFollower(parts.map((p) => p.text), rate, req.wordOffset ?? 0);
   let started = false;
   let failed = false;
   const fail = (reason: string, detail: string) => {
@@ -91,7 +98,8 @@ async function speakWeb(req: TtsRequest, ctx: TtsContext, onDone: () => void, on
     if (voice) u.voice = voice;
     u.pitch = p.dialogue ? pitch * 1.15 : pitch;
     u.rate = rate;
-    if (i === 0) u.onstart = () => { started = true; clearTimeout(watchdog); };
+    u.onstart = () => { started = true; clearTimeout(watchdog); follow.start(i); };
+    u.onboundary = (e) => { if (e.name === 'word') follow.boundary(i, e.charIndex); };
     u.onerror = (e) => {
       const code = (e as SpeechSynthesisErrorEvent).error;
       if (code === 'canceled' || code === 'interrupted') return;

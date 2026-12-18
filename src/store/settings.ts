@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import type { BackdropPref } from '@/core/backdrop';
+import { DEFAULT_PROJECTION_SCALE, normalizeScale, type ProjectionScale } from '@/core/projectionScale';
 import type { ThemeId } from '@/features/themes/themes';
 import { DEFAULT_FAST_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_NARRATION_MODEL, migrateModels } from '@/core/models';
 
@@ -46,6 +47,10 @@ export interface Settings {
   officialCatalogOff?: boolean;
   /** Efecto visual de fondo; sin valor = automático (apagado si el sistema pide menos movimiento). */
   backdrop?: BackdropPref;
+  /** Resalta la palabra que se está narrando (sin valor = desactivado). */
+  ttsFollow?: boolean;
+  /** Tamaño de letra del modo Proyectar (sin valor = Grande). */
+  projectionScale?: ProjectionScale;
 }
 
 export const DEFAULT_STYLES = [
@@ -89,6 +94,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsPiperVoice: '',
   customCatalogUrls: [],
   officialCatalogOff: false,
+  ttsFollow: false,
+  projectionScale: DEFAULT_PROJECTION_SCALE,
 };
 
 const KEY = 'bt.settings';
@@ -99,8 +106,10 @@ interface SettingsStore extends Settings {
 function hydrate(): Settings {
   const stored = loadJson<Settings>(KEY, DEFAULT_SETTINGS);
   const { value, changed } = migrateModels(stored);
-  if (changed) saveJson(KEY, value);
-  return value;
+  const scale = normalizeScale(value.projectionScale);
+  const safe = scale === value.projectionScale ? value : { ...value, projectionScale: scale };
+  if (changed || safe !== value) saveJson(KEY, safe);
+  return safe;
 }
 
 export const useSettings = create<SettingsStore>((set, get) => ({

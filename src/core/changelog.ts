@@ -5,6 +5,14 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.6',
+    notes: [
+      'La app se adapta al ancho: en tablet y escritorio usa varias columnas en lugar de una tira estrecha.',
+      'Proyectar con letra mucho más grande, y botones A- y A+ para cambiar el tamaño al momento.',
+      'Nuevo ajuste «Seguir texto al narrar»: la palabra que se lee se resalta y el texto la acompaña.',
+    ],
+  },
+  {
     version: '0.9.5',
     notes: [
       'Historias se abre en la Biblioteca, con los packs y el botón Fuentes arriba.',

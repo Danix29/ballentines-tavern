@@ -379,6 +379,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
 
         {!immersive && (
           <div className="relative z-10 border-t border-line bg-bg">
+            <div className="mx-auto w-full max-w-3xl desk:max-w-4xl">
             {canRoll && (
               <button className="btn-primary mx-3 mt-3 flex w-[calc(100%-1.5rem)] items-center justify-center gap-2" onClick={startRoll}>
                 <IconD20 size={18} />Tirar {TRAIT_LABEL[pendingRoll.trait as TraitKey]} · {pendingRoll.reason}
@@ -408,6 +409,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               </>
             )}
             <p className="px-4 pb-1 text-center text-[10px] uppercase tracking-[0.14em] text-mute">{tokensIn + tokensOut} tokens · {calls} llamadas</p>
+            </div>
           </div>
         )}
       </div>

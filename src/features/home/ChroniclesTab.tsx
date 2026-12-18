@@ -34,7 +34,7 @@ export function ChroniclesTab() {
   const titles = [...new Set([...p.titles, ...chars.flatMap((c) => c.titles)])];
 
   return (
-    <div className="mx-auto max-w-md md:max-w-3xl">
+    <div className="page">
       <Eyebrow className="mt-2">Estadísticas narrativas</Eyebrow>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         {[['Críticos', p.crits], ['Pifias', p.fumbles], ['Capítulos', p.chapters]].map(([l, val]) => (

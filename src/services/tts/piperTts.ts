@@ -5,6 +5,8 @@ import { playBlob, stopPlayer } from './player';
 import { isDownloaded } from './piper/store';
 import type { SynthRequest, SynthResponse } from './piper/worker';
 import { piperChunks } from './text';
+import { cancelLoop, trackAudio } from './follow';
+import { countWords } from './wordSync';
 import type { TtsContext, TtsProvider, TtsRequest } from './types';
 
 const CHUNK_TIMEOUT_MS = 90_000;
@@ -66,6 +68,7 @@ async function speak(req: TtsRequest, ctx: TtsContext): Promise<void> {
   const chunks = piperChunks(req.text);
   if (chunks.length === 0 || ctx.isStale()) return;
   let current = fragment(voiceId, chunks[0]!);
+  let base = req.wordOffset ?? 0; // palabras del texto original ya leídas antes de este fragmento
   for (let i = 0; i < chunks.length; i++) {
     try {
       const blob = await current;
@@ -73,12 +76,16 @@ async function speak(req: TtsRequest, ctx: TtsContext): Promise<void> {
       // El siguiente fragmento se prepara mientras suena este.
       const next = i + 1 < chunks.length ? fragment(voiceId, chunks[i + 1]!) : null;
       next?.catch(() => undefined);
-      await playBlob(blob, ctx.onPlaying);
+      const from = base;
+      await playBlob(blob, ctx.onPlaying, (audio) => trackAudio(audio, chunks[i]!, from));
+      cancelLoop();
+      base += countWords(chunks[i]!);
       if (ctx.isStale()) return;
       if (next) current = next;
     } catch (e) {
       if (ctx.isStale()) return;
       req.text = chunks.slice(i).join(' '); // la voz del sistema continúa donde se quedó
+      req.wordOffset = base;
       throw e;
     }
   }

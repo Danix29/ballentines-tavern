@@ -36,8 +36,8 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const exportCopy = () => void exportBackup(bkPw || undefined).then((j) => saveAndShare(`tavern-backup-${new Date().toISOString().slice(0, 10)}${bkPw ? '.cifrada' : ''}.json`, j)).then(() => setMsg(bkPw ? 'Copia cifrada lista.' : 'Copia lista.')).catch((e) => setMsg((e as Error).message));
   const importCopy = () => void pickTextFile().then((t) => importBackup(t, bkPw || undefined)).then((n) => setMsg(`Restauradas ${n} filas`)).catch((e) => setMsg((e as Error).message));
   return (
-    <Screen title="Ajustes" onBack={onBack}>
-      <div className="space-y-5 pb-8">
+    <Screen title="Ajustes" onBack={onBack} wide>
+      <div className="grid items-start gap-x-6 gap-y-5 pb-8 md:grid-cols-2">
         <Group title="Inteligencia">
           <Disclosure title="Claves de Gemini" summary={keySummary(keyRing)}><KeysSection /></Disclosure>
           <Disclosure title="Modelos" summary={`Narra con ${s.narrationModel}`}>

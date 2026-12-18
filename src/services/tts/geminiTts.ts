@@ -5,6 +5,7 @@ import { useSettings } from '@/store/settings';
 import { cacheKey, getCached, putCached } from './cache';
 import { toAudioBlob } from './wav';
 import { playBlob, stopPlayer, unlockAudio } from './player';
+import { cancelLoop, trackAudio } from './follow';
 import type { TtsProvider, TtsRequest } from './types';
 
 const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -107,7 +108,8 @@ export const geminiProvider: TtsProvider = {
       await putCached(key, blob).catch((e: Error) => log.warn('tts', 'No se pudo guardar el audio en caché', e.message));
       if (ctx.isStale()) return;
     }
-    await playBlob(blob, ctx.onPlaying);
+    await playBlob(blob, ctx.onPlaying, (audio) => trackAudio(audio, req.text, req.wordOffset ?? 0));
+    cancelLoop();
   },
   stop() {
     controller?.abort();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { roomQrUrl, toggleMode, type DecisionMode } from '@/core/presentation';
 import { SETTINGS } from '@/core/templates';
 import { keepScreenOn } from '@/services/wakeLock';
@@ -9,6 +9,9 @@ import { AmbientPlayer } from '@/features/home/AmbientPlayer';
 import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { WorldArt } from '@/ui/art/worlds';
 import { Modal } from '@/ui/kit';
+import { FollowText } from '@/ui/FollowText';
+import { useSettings } from '@/store/settings';
+import { PROJECTION_LINE_HEIGHT, SCALE_LABEL, narrationSize, normalizeScale, optionSize, stepScale } from '@/core/projectionScale';
 import { usePresentation } from './store';
 import { onEscape, typing, type KeyTarget } from './keys';
 
@@ -36,6 +39,9 @@ export function PresentationScreen(p: PresentationProps) {
   const mode = usePresentation((s) => s.mode);
   const speaking = useTts((x) => x.speakingId === p.narration.id);
   const preparing = useTts((x) => x.phase === 'loading');
+  const scale = normalizeScale(useSettings((s) => s.projectionScale));
+  const follow = useSettings((s) => s.ttsFollow ?? false);
+  const setScale = (dir: 1 | -1) => useSettings.getState().set({ projectionScale: stepScale(scale, dir) });
   const [bar, setBar] = useState(true);
   const [panel, setPanel] = useState<'ambiente' | 'qr' | null>(null);
   const [svg, setSvg] = useState('');
@@ -69,12 +75,18 @@ export function PresentationScreen(p: PresentationProps) {
   const setMode = (m: DecisionMode) => usePresentation.setState({ mode: m });
 
   return (
-    <div className="safe-overlay fixed inset-0 z-40 flex flex-col bg-bg">
+    <div className="safe-overlay fixed inset-0 z-40 flex flex-col bg-bg" style={{ '--proj-narr': narrationSize(scale), '--proj-opt': optionSize(scale) } as CSSProperties}>
       <AmbientBackdrop settingId={p.settingId} />
       {bar ? (
         <header className="relative z-10 flex flex-wrap items-center gap-2 px-4 py-2">
           <p className="display mr-auto min-w-0 truncate text-xl">{p.title}{p.subtitle ? <span className="ml-3 text-sm text-mute">{p.subtitle}</span> : null}</p>
           <button className="chip" onClick={narrate}>{speaking ? (preparing ? 'Preparando…' : 'Detener') : 'Narrar'}</button>
+          <button className={`chip ${follow ? 'chip-on' : ''}`} aria-pressed={follow} onClick={() => useSettings.getState().set({ ttsFollow: !follow })}>Seguir texto</button>
+          <div className="flex items-center gap-1" role="group" aria-label="Tamaño de letra">
+            <button className="chip !px-3" aria-label="Letra más pequeña" disabled={scale === 'estandar'} onClick={() => setScale(-1)}>A-</button>
+            <span className="min-w-[5.5rem] text-center text-[11px] uppercase tracking-[0.1em] text-mute" aria-live="polite">{SCALE_LABEL[scale]}</span>
+            <button className="chip !px-3" aria-label="Letra más grande" disabled={scale === 'enorme'} onClick={() => setScale(1)}>A+</button>
+          </div>
           <button className="chip" onClick={() => setPanel('ambiente')}>Ambiente</button>
           <button className="chip" onClick={toggleFullscreen}>Pantalla completa</button>
           {p.code && <button className="chip" onClick={() => setPanel('qr')}>QR de mesa</button>}
@@ -92,7 +104,7 @@ export function PresentationScreen(p: PresentationProps) {
         <div className="relative min-h-0 w-full flex-1 overflow-y-auto">
           <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(closest-side at 50% 40%, rgb(${world?.accent ?? '217 160 66'} / 0.14), transparent)` }} aria-hidden="true" />
           <div className="relative flex min-h-full items-center justify-center">
-            <p className="narr mx-auto max-w-[34ch] text-center !text-[clamp(1.2rem,2.4vw,2.6rem)] !leading-snug">{p.narration.text}</p>
+            <p className="narr mx-auto max-w-[44ch] text-center" style={{ fontSize: 'var(--proj-narr)', lineHeight: PROJECTION_LINE_HEIGHT }}><FollowText id={p.narration.id} text={p.narration.text} /></p>
           </div>
         </div>
       </main>
@@ -103,7 +115,7 @@ export function PresentationScreen(p: PresentationProps) {
             <button key={id} className={`rounded-lg px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] ${mode === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} aria-pressed={mode === id} onClick={() => mode !== id && setMode(toggleMode(mode))}>{label}</button>
           ))}
         </div>
-        <div className="mx-auto max-h-[32vh] max-w-4xl overflow-y-auto">{mode === 'conjunta' ? p.joint : p.mobile}</div>
+        <div className="mx-auto max-h-[32vh] max-w-4xl overflow-y-auto desk:max-w-6xl">{mode === 'conjunta' ? p.joint : p.mobile}</div>
       </footer>
 
       {panel === 'ambiente' && <Modal title="Ambiente" onClose={() => setPanel(null)}><AmbientPlayer /></Modal>}
