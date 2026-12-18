@@ -35,6 +35,7 @@ export function NarratorVoice() {
       <div className="mb-3 flex flex-wrap gap-2">
         {GEMINI_VOICES.map((v) => <button key={v.id} className={`chip ${s.ttsGeminiVoice === v.id ? 'chip-on' : ''}`} onClick={() => s.set({ ttsGeminiVoice: v.id })}>{v.id} · {v.hint}</button>)}
       </div>
+      <Toggle label="Seguir texto al narrar" hint="Resalta la palabra que se está leyendo y mantiene el texto a la vista." value={s.ttsFollow ?? false} onChange={(v) => s.set({ ttsFollow: v })} />
       <OfflineVoice />
       <Field label="Voz del sistema">
         <select className="input" value={s.ttsDeviceVoice} onChange={(e) => s.set({ ttsDeviceVoice: e.target.value })}>

@@ -11,7 +11,7 @@ export function unlockAudio(): void {
 }
 
 /** Reproduce un fragmento y resuelve al terminar (o al detenerlo). */
-export function playBlob(blob: Blob, onPlaying: () => void): Promise<void> {
+export function playBlob(blob: Blob, onPlaying: () => void, onAudio?: (audio: HTMLAudioElement) => void): Promise<void> {
   const url = URL.createObjectURL(blob);
   const audio = element();
   audio.src = url;
@@ -27,7 +27,7 @@ export function playBlob(blob: Blob, onPlaying: () => void): Promise<void> {
     release = () => finish();
     audio.onended = () => finish();
     audio.onerror = () => finish(new Error('No se pudo reproducir el audio'));
-    audio.play().then(onPlaying).catch((e: Error) => release && finish(e));
+    audio.play().then(() => { onPlaying(); onAudio?.(audio); }).catch((e: Error) => release && finish(e));
   });
 }
 

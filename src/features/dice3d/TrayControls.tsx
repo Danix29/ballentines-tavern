@@ -17,7 +17,7 @@ interface Props {
 export function TrayControls({ tray, modifier, advantage, rolling, onAdd, onModifier, onAdvantage, onClear, onRoll }: Props) {
   const full = tray.length >= MAX_TRAY;
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 desk:w-[22rem] desk:shrink-0 desk:overflow-y-auto">
       <div className="grid grid-cols-7 gap-1.5">
         {BASIC_DICE.map((die) => (
           <button key={die} type="button" className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl border border-line text-[11px] active:scale-95 disabled:opacity-40" disabled={rolling || full} onClick={() => onAdd(die)} aria-label={`Añadir ${die}, hay ${countOf(tray, die)}`}>

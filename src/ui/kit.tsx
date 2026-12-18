@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { IconBack, IconClose } from './icons';
 
-export function Screen({ title, onBack, right, children }: { title: string; onBack?: () => void; right?: ReactNode; children: ReactNode }) {
+/** `wide`: usa todo el ancho de escritorio (ajustes, mesa de dados); por defecto, una columna cómoda para formularios. */
+export function Screen({ title, onBack, right, wide = false, children }: { title: string; onBack?: () => void; right?: ReactNode; wide?: boolean; children: ReactNode }) {
+  const box = wide ? 'page' : 'page-form';
   return (
     <div className="relative z-10 flex h-full flex-col">
-      <header className="flex items-center gap-2 px-4 py-3">
+      <header className="px-4 py-3"><div className={`${box} flex items-center gap-2`}>
         {onBack && (
           <button className="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-mute active:text-fg" onClick={onBack} aria-label="Volver">
             <IconBack />
@@ -12,8 +14,8 @@ export function Screen({ title, onBack, right, children }: { title: string; onBa
         )}
         <h1 className="display flex-1 truncate text-2xl">{title}</h1>
         {right}
-      </header>
-      <main className="flex-1 overflow-y-auto px-4 pb-6">{children}</main>
+      </div></header>
+      <main className="flex-1 overflow-y-auto px-4 pb-6"><div className={`${box} h-full`}>{children}</div></main>
     </div>
   );
 }

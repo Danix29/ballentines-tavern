@@ -3,6 +3,8 @@ export interface TtsRequest {
   text: string;
   /** Tono o ambientación de la escena (orienta a las voces expresivas). */
   style?: string;
+  /** Palabras del texto original que ya se han leído (la capa siguiente continúa el resaltado desde ahí). */
+  wordOffset?: number;
 }
 
 export interface TtsContext {

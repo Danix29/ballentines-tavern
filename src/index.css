@@ -72,3 +72,18 @@ html[data-theme='claro'] .chip-on, html[data-theme='pergamino'] .chip-on { backg
 .fx-crit-ember { position: absolute; bottom: 30%; width: 4px; height: 4px; border-radius: 9999px; background: rgb(var(--world)); animation: fx-ember 1.6s ease-out forwards; }
 @keyframes fx-ember { from { transform: translateY(0); opacity: 1 } to { transform: translateY(-160px) translateX(20px); opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .fx-crit-ring, .fx-crit-ember, .fx-vignette-fumble { animation: none; } }
+
+/* Seguimiento del narrador: el resaltado no cambia el grosor ni el ancho de la letra, así que no mueve las líneas. */
+.fw { border-radius: 0.2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 0.12s, box-shadow 0.12s; }
+.fw-on { background-color: rgb(var(--world) / 0.34); box-shadow: 0 0 0 0.1em rgb(var(--world) / 0.34); color: rgb(var(--c-fg)); }
+@media (prefers-reduced-motion: reduce) { .fw { transition: none; } }
+
+/* Anchos fluidos por dispositivo: móvil 28rem, tablet 48rem, escritorio 72rem, pantallas muy grandes 80rem. */
+.page, .page-form { margin-inline: auto; width: 100%; max-width: 28rem; }
+@media (min-width: 768px) { .page { max-width: 48rem; } .page-form { max-width: 42rem; } }
+@media (min-width: 1200px) { .page { max-width: 72rem; } .page-form { max-width: 52rem; } }
+@media (min-width: 1700px) { .page { max-width: 80rem; } }
+/* Rejilla de tarjetas: 1 columna en móvil, 2 en tablet, 3 en escritorio. */
+.cards-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

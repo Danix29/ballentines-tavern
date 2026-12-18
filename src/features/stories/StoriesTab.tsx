@@ -20,7 +20,7 @@ const STATUS: [StatusFilter, string][] = [['todas', 'Todas'], ['descargadas', 'D
 
 function Card({ item, tag, onOpen }: { item: StoryMeta; tag: string; onOpen: () => void }) {
   return (
-    <button className="card mb-3 flex w-full gap-3 !p-3 text-left" onClick={onOpen}>
+    <button className="card flex w-full gap-3 !p-3 text-left" onClick={onOpen}>
       <WorldArt settingId={item.settingId} className="h-24 w-[72px] shrink-0 rounded-xl" />
       <span className="min-w-0">
         <span className="display block text-xl leading-tight">{item.title}</span>
@@ -120,7 +120,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
   const remove = (row: StoryRow) => void deleteStory(row).then(() => { reload(); setOpen(undefined); }).catch((e: Error) => setMsg(e.message));
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="page">
       <div className="mb-3 flex gap-2">
         <button className="btn flex-1" disabled={busy} onClick={() => void update(true)}>{busy ? 'Un momento…' : 'Actualizar biblioteca'}</button>
         <button className="btn-primary" onClick={() => setModal('sources')}>Fuentes</button>
@@ -147,13 +147,13 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
       {msg && <p className="mb-3 text-center text-xs text-mute">{msg}</p>}
 
       {mode === 'mine' ? (
-        shownMine.visible.map((i) => <Card key={i.id} item={i} tag={SOURCE_LABEL[i.row.source]} onOpen={() => setOpen(i.row)} />)
+        <div className="cards-grid mb-3">{shownMine.visible.map((i) => <Card key={i.id} item={i} tag={SOURCE_LABEL[i.row.source]} onOpen={() => setOpen(i.row)} />)}</div>
       ) : (
-        <>
+        <div className="cards-grid mb-3">
           {shownLibrary.visible.map((i) => (
             <Card key={i.id} item={i} tag={have.has(i.id) ? 'Disponible sin conexión' : i.entry.externalOnly ? 'En la web del autor' : 'Descargar'} onOpen={() => { const row = rows.find((r) => r.id === i.id); if (row) setOpen(row); else setEntry(i.entry); }} />
           ))}
-        </>
+        </div>
       )}
       {total === 0 && <p className="mb-3 text-center text-sm text-mute">Ninguna historia coincide con la búsqueda.</p>}
       {(mode === 'mine' ? shownMine.hasMore : shownLibrary.hasMore) && <button className="btn mb-3 w-full" onClick={() => setPages((p) => p + 1)}>Mostrar más ({total - pages * 20} restantes)</button>}

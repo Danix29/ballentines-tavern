@@ -57,10 +57,10 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
   return (
     <div className="relative flex h-full flex-col">
       <AmbientBackdrop />
-      <header className="relative z-10 flex items-center gap-1 px-3 py-3">
+      <header className="relative z-10 px-3 py-3"><div className="page-form flex items-center gap-1">
         <button className="flex h-10 items-center gap-2 rounded-full px-2 text-mute" onClick={onBack}><IconBack size={20} /><span className="text-[11px] uppercase tracking-[0.16em]">Cuenta</span></button>
-      </header>
-      <main className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-10">
+      </div></header>
+      <main className="relative z-10 flex-1 overflow-y-auto px-4 pb-10"><div className="page-form space-y-5">
         <section>
           <button type="button" className="text-left" onClick={() => setSheet('cuenta')} aria-label="Editar apodo y cuenta"><h1 className="display text-5xl leading-none">{s.nickname || 'Viajero'}</h1></button>
           <p className="mt-2 text-sm text-mute">{me?.email ?? 'Invitado · Vincular cuenta'}</p>
@@ -89,7 +89,7 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
           <Row label="Acerca de" onClick={() => setSheet('acerca')} />
         </section>
         <button className="w-full py-2 text-center text-[11px] uppercase tracking-[0.16em] text-mute" onClick={tapVersion}>Versión {__APP_VERSION__}{taps > 0 ? ` · ${5 - taps}` : ''}</button>
-      </main>
+      </div></main>
 
       {sheet === 'novedades' && (
         <Modal title="Novedades" onClose={() => setSheet(null)}>

@@ -4,6 +4,7 @@ import { geminiProvider } from './geminiTts';
 import { unlockAudio } from './player';
 import { useSettings } from '@/store/settings';
 import { speakDevice, stopDevice } from './nativeTts';
+import { beginFollow, endFollow } from './follow';
 import type { TtsProvider, TtsRequest } from './types';
 
 export { NO_VOICE_MESSAGE, listSpanishVoices, ttsAvailable } from './nativeTts';
@@ -30,7 +31,10 @@ const offlineProvider: TtsProvider = {
 const PROVIDERS: TtsProvider[] = [geminiProvider, offlineProvider];
 let runId = 0;
 
-const idle = () => useTts.setState({ speakingId: null, phase: 'idle' });
+const idle = () => {
+  endFollow();
+  useTts.setState({ speakingId: null, phase: 'idle' });
+};
 
 export function stopSpeaking(): void {
   runId++; // invalida lecturas en curso, incluidas las que aún esperan red o voces
@@ -50,6 +54,7 @@ export async function speakMessage(id: string, text: string, onProblem: (msg: st
   const ctx = { isStale, onPlaying: () => !isStale() && useTts.setState({ phase: 'playing' }) };
   const done = () => !isStale() && idle();
   useTts.setState({ speakingId: id, phase: 'loading' });
+  beginFollow(id, text);
   PROVIDERS.forEach((p) => p.isAvailable() && p.prime?.());
   for (const provider of PROVIDERS.filter((p) => p.isAvailable())) {
     try {

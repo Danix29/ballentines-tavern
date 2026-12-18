@@ -33,7 +33,7 @@ export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t
   return (
     <div className="relative flex h-full flex-col overflow-hidden" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <AmbientBackdrop />
-      <header className="relative z-10 flex items-center justify-between px-4 pb-1 pt-3">
+      <header className="relative z-10 px-4 pb-1 pt-3"><div className="page flex items-center justify-between">
         <div className="flex w-[72px] items-center gap-2">
           <img src="./favicon.svg" alt="Ballentine's Tavern" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl" />
           <span className="text-sm font-medium tabular-nums" title="Puntos de Destino" aria-label={`${destiny} puntos de Destino`}>{destiny}</span>
@@ -44,14 +44,14 @@ export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t
             <IconMenu size={22} />
           </button>
         </div>
-      </header>
-      <nav className="no-scrollbar relative z-10 flex gap-2 overflow-x-auto px-4 py-3" aria-label="Secciones">
+      </div></header>
+      <nav className="no-scrollbar relative z-10 overflow-x-auto px-4 py-3" aria-label="Secciones"><div className="page flex gap-2">
         {TABS.map((t) => (
           <button key={t} ref={tab === t ? activeRef : undefined} className={`chip shrink-0 ${tab === t ? 'chip-on' : ''}`} aria-current={tab === t} onClick={() => onTab(t)}>
             {t}
           </button>
         ))}
-      </nav>
+      </div></nav>
       <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8">{children}</main>
     </div>
   );

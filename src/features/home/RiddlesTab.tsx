@@ -68,7 +68,7 @@ export function RiddlesTab({ onRumorToCampaign }: { onRumorToCampaign: (p: World
   };
 
   return (
-    <div className="mx-auto max-w-md text-center md:max-w-2xl">
+    <div className="page-form text-center">
       <section className="pt-4">
         <div className="relative mx-auto h-40 w-40">
           <div className="absolute -inset-8 rounded-full blur-xl" style={{ background: `radial-gradient(circle, rgb(${VIOLET} / 0.4), transparent 70%)` }} aria-hidden="true" />

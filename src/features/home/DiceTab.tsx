@@ -9,7 +9,7 @@ import { Eyebrow } from '@/ui/kit';
 export function DiceTab({ onLauncher }: { onLauncher: () => void }) {
   const p = useProfile();
   return (
-    <div className="mx-auto max-w-md md:max-w-3xl">
+    <div className="page">
       <button className="btn-primary mt-2 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={onLauncher}>
         <IconD20 size={20} /> Lanzador 3D libre <IconArrow size={18} />
       </button>

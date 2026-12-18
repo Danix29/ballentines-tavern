@@ -32,7 +32,7 @@ export function TablesTab({ onCreateOnline, onPassPlay, onOpenRoom, onJoin, onSe
   }, [nickname]);
 
   return (
-    <div className="mx-auto max-w-md md:max-w-3xl">
+    <div className="page">
       <div className="card mt-2 flex items-center gap-3">
         <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${hasKey ? 'border-world/50 text-world' : 'border-line text-mute'}`}><IconKey size={18} /></span>
         <div className="flex-1">

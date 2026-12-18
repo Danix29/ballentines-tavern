@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { Message } from '@/core/schemas/state';
 import { flag } from '@/core/flags';
 import { useTts } from '@/services/tts';
+import { useSettings } from '@/store/settings';
+import { FollowText } from '@/ui/FollowText';
 import { Divider, IconBookmark, IconD20, IconSpeaker } from '@/ui/icons';
 import type { PollView } from '@/core/derive';
 
@@ -47,6 +49,7 @@ function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option
 export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSpeak, onVote, onPickAction, onMark }: Props) {
   const speakingId = useTts((x) => x.speakingId);
   const preparing = useTts((x) => x.phase === 'loading');
+  const follow = useSettings((s) => s.ttsFollow ?? false);
   const messages = all.filter((m) => !m.meta?.vote); // los votos se muestran en el recuento, no como mensajes
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -61,6 +64,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
     return (
       <span className="flex items-center gap-1 text-mute">
         {flag('tts') && onSpeak && <button type="button" className={`${btn} ${speaking ? 'text-world' : ''}`} aria-pressed={speaking} aria-label={speaking ? 'Detener lectura' : 'Narrar en voz alta'} onClick={(e) => { e.stopPropagation(); onSpeak(m); }}><IconSpeaker size={16} />{speaking ? (preparing ? 'Preparando…' : 'Detener') : 'Narrar'}</button>}
+        {flag('tts') && speaking && <button type="button" className={`${btn} ${follow ? 'text-world' : ''}`} aria-pressed={follow} aria-label="Seguir texto al narrar" onClick={(e) => { e.stopPropagation(); useSettings.getState().set({ ttsFollow: !follow }); }}>Seguir</button>}
         {onMark && <button type="button" className={`${btn} ${marked ? 'text-world' : ''}`} aria-pressed={marked} aria-label={marked ? 'Quitar marcador' : 'Marcar pasaje'} onClick={(e) => { e.stopPropagation(); onMark(m); }}><IconBookmark size={16} className={marked ? 'fill-current' : ''} />{marked ? 'Marcado' : 'Marcar'}</button>}
       </span>
     );
@@ -82,7 +86,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
             return (
               <section key={m.id} id={`msg-${m.id}`}>
                 {!firstScene && <Divider className="my-7" />}
-                <p className="narr dropcap">{m.text}</p>
+                <p className="narr dropcap"><FollowText id={m.id} text={m.text} /></p>
                 <div className="mt-2 flex items-center justify-end">{tools(m)}</div>
                 {m.visibility === 'private' && <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Susurro privado</p>}
                 {chips(m)}
@@ -122,7 +126,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
               <span>{narrator ? 'Director' : m.authorName}{m.visibility === 'private' ? ' · privado' : ''}</span>
               {narrator ? tools(m) : null}
             </p>
-            <p className={narrator ? 'narr' : 'text-[15px]'}>{m.text}</p>
+            <p className={narrator ? 'narr' : 'text-[15px]'}>{narrator ? <FollowText id={m.id} text={m.text} /> : m.text}</p>
             {chips(m)}
           </div>
         );

@@ -31,12 +31,12 @@ export function PacksSection({ packs, entries, have, onChange }: { packs: StoryP
   return (
     <section className="mb-4">
       <p className="label">Packs offline</p>
-      <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4">
+      <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 desk:grid-cols-3">
         {shown.map((pack) => {
           const owned = pack.storyIds.filter((id) => have.has(id)).length;
           const running = active?.id === pack.id ? active.progress : undefined;
           return (
-            <div key={pack.id} className="card w-56 shrink-0 !p-3">
+            <div key={pack.id} className="card w-56 shrink-0 !p-3 md:w-auto">
               <p className="display truncate text-lg leading-tight">{pack.title}</p>
               <p className="mb-2 text-xs text-mute">{pack.storyIds.length} historias · {owned} offline</p>
               {running ? (

@@ -88,8 +88,8 @@ export function FreeRoller({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <Screen title="Mesa de dados" onBack={onBack}>
-      <div className="flex h-full flex-col gap-3">
+    <Screen title="Mesa de dados" onBack={onBack} wide>
+      <div className="flex h-full flex-col gap-3 desk:flex-row">
         <div className="relative min-h-72 flex-1 overflow-hidden rounded-2xl border border-line">
           {!quick && (
             <ErrorBoundary label="mesa de dados" compact>
