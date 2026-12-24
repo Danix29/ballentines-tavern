@@ -10,7 +10,7 @@ export function latestShared<T>(messages: readonly Row[], key: string): { data: 
 }
 
 /** Mensajes que transportan datos y no se leen en la conversación. */
-export const isPlumbing = (m: { meta?: MessageMeta | null }): boolean => !!(m.meta?.vote || m.meta?.shared || m.meta?.react);
+export const isPlumbing = (m: { meta?: MessageMeta | null }): boolean => !!(m.meta?.vote || m.meta?.shared || m.meta?.react || m.meta?.sfx);
 
 export const REACTIONS = ['Bravo', 'Qué risa', 'Qué tensión', 'No me lo creo'] as const;
 

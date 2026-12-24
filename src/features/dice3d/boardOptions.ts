@@ -4,6 +4,8 @@ export type HapticKind = 'bounce' | 'crit' | 'fumble';
 export interface BoardOptions {
   fpsCap: number;
   set: DiceSetId;
+  /** Color propio en hexadecimal; vacío = el del set. */
+  tint?: string;
   tray: TrayId;
   /** Modo ahorro: sin sombras ni barniz y texturas a media resolución. */
   saver?: boolean;

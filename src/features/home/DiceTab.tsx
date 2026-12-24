@@ -1,5 +1,6 @@
 import { DICE_SETS, TRAYS } from '@/features/dice3d/sets';
 import { SET_RULES, isSetUnlocked } from '@/core/unlocks';
+import { useSettings } from '@/store/settings';
 import { useProfile } from '@/store/profile';
 import { ArtOr } from '@/ui/art/ArtOr';
 import { D20Preview } from '@/ui/art/dice';
@@ -8,6 +9,8 @@ import { Eyebrow } from '@/ui/kit';
 
 export function DiceTab({ onLauncher }: { onLauncher: () => void }) {
   const p = useProfile();
+  const tint = useSettings((s) => s.diceTint ?? '');
+  const setSettings = useSettings((s) => s.set);
   return (
     <div className="page">
       <button className="btn-primary mt-2 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={onLauncher}>
@@ -36,6 +39,13 @@ export function DiceTab({ onLauncher }: { onLauncher: () => void }) {
         })}
       </div>
       <p className="mt-3 text-xs text-mute">Los dados especiales se ganan jugando: no hay pagos ni créditos.</p>
+
+      <Eyebrow className="mt-8">Color propio</Eyebrow>
+      <div className="mt-3 flex items-center gap-3">
+        <input type="color" className="h-11 w-16 rounded-xl border border-line bg-bg" value={tint || '#7a2e2e'} onChange={(e) => setSettings({ diceTint: e.target.value })} aria-label="Color de los dados" />
+        <p className="flex-1 text-xs text-mute">{tint ? 'Se aplica al set equipado; conserva su relieve y su brillo.' : 'Elige un color para teñir el set equipado.'}</p>
+        {tint && <button className="chip" onClick={() => setSettings({ diceTint: '' })}>Original</button>}
+      </div>
 
       <Eyebrow className="mt-8">Bandeja</Eyebrow>
       <div className="mt-3 flex flex-wrap gap-2">

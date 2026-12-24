@@ -25,7 +25,7 @@ export class DiceShelf {
   private width = 300;
   private height = 96;
 
-  constructor(private readonly set: DiceSetId, tray: TrayId, private readonly saver: boolean, private readonly bin: ResourceBin, environment: THREE.Texture | null) {
+  constructor(private readonly set: DiceSetId, tray: TrayId, private readonly saver: boolean, private readonly bin: ResourceBin, environment: THREE.Texture | null, private readonly tint = '') {
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.55;
     const sun = new THREE.DirectionalLight(0xfff0d8, 1.8);
@@ -53,7 +53,7 @@ export class DiceShelf {
     for (const item of items) {
       const type = item.die === 'd100' ? 'd10' : item.die;
       const shape = createDieShape(type, RADIUS);
-      const { group, own } = buildDie(shape, type, this.set, item.die === 'd100', this.saver, this.bin);
+      const { group, own } = buildDie(shape, type, this.set, item.die === 'd100', this.saver, this.bin, this.tint);
       const face = shape.faces.reduce((a, b) => (b.value > a.value ? b : a));
       // Ligeramente girado respecto a la cámara para que se lea el número y se vea el volumen.
       const base = new THREE.Quaternion().setFromAxisAngle(camUp, 0.28).multiply(faceUpright(face.normal, faceUpAxis(face), toCam, camUp));

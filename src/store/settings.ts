@@ -49,6 +49,10 @@ export interface Settings {
   backdrop?: BackdropPref;
   /** Resalta la palabra que se está narrando (sin valor = desactivado). */
   ttsFollow?: boolean;
+  /** La capa de tensión acompaña a la partida (sin valor = desactivado). */
+  adaptiveAmbient?: boolean;
+  /** Color propio de los dados en hexadecimal ('' = el del set). */
+  diceTint?: string;
   /** Tamaño de letra del modo Proyectar (sin valor = Grande). */
   projectionScale?: ProjectionScale;
 }
@@ -95,6 +99,8 @@ export const DEFAULT_SETTINGS: Settings = {
   customCatalogUrls: [],
   officialCatalogOff: false,
   ttsFollow: false,
+  adaptiveAmbient: false,
+  diceTint: '',
   projectionScale: DEFAULT_PROJECTION_SCALE,
 };
 

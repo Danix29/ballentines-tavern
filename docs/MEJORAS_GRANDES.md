@@ -83,16 +83,16 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 70. [x] Packs de mundo compartibles
 
 ## Sonido, imagen y ambiente
-71. [ ] Mezclador de ambientes por capas
-72. [ ] Música adaptativa según la tensión
-73. [ ] Efectos lanzables por el anfitrión
+71. [x] Mezclador de ambientes por capas
+72. [x] Música adaptativa según la tensión
+73. [x] Efectos lanzables por el anfitrión
 74. [x] Ilustración automática de cada capítulo
-75. [ ] Cómic o álbum de la campaña
-76. [ ] Dados personalizables por color
-77. [ ] Animaciones de entrada de escena
-78. [ ] Portadas animadas de mundos
-79. [ ] Temas creados a partir de una imagen
-80. [ ] Modo proyector con transiciones
+75. [x] Cómic o álbum de la campaña
+76. [x] Dados personalizables por color
+77. [x] Animaciones de entrada de escena
+78. [x] Portadas animadas de mundos
+79. [x] Temas creados a partir de una imagen
+80. [x] Modo proyector con transiciones
 
 ## Datos y plataforma
 81. [ ] Copia de seguridad automática programada
@@ -110,9 +110,9 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 91. [ ] Pruebas de extremo a extremo de la partida
 92. [ ] Modo demostración sin clave
 93. [ ] Auditoría de accesibilidad completa
-94. [ ] Virtualizar relatos muy largos
-95. [ ] Dividir `SessionScreen` en piezas
-96. [ ] Dividir `remoteBackend`
+94. [x] Virtualizar relatos muy largos
+95. [x] Dividir `SessionScreen` en piezas
+96. [x] Dividir `remoteBackend`
 97. [x] Informe de errores compartible con un toque
 98. [x] Presupuesto de tamaño en CI
 99. [ ] Capturas de regresión visual

@@ -6,11 +6,18 @@ let master: GainNode | null = null;
 let nodes: AudioNode[] = [];
 let timers: ReturnType<typeof setInterval>[] = [];
 let current = -1;
+/** Capas que suenan: volumen propio de cada ambiente. */
+let layers = new Map<number, GainNode>();
+let mix: Record<number, number> = {};
+const TENSION_SCENE = 3;
+let tension: GainNode | null = null;
+let tensionLevel = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 export const subscribeAmbient = (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn));
 export const ambientState = () => ({ playing: current >= 0, scene: Math.max(0, lastScene) });
 let lastScene = 0;
+export const ambientMix = (): Readonly<Record<number, number>> => mix;
 
 const noise = new Map<string, AudioBuffer>();
 function noiseBuffer(c: AudioContext, kind: 'white' | 'brown'): AudioBuffer {
@@ -149,26 +156,74 @@ export function stopAmbient(): void {
   timers.forEach(clearInterval); timers = [];
   nodes.forEach((n) => { try { (n as AudioScheduledSourceNode).stop?.(); } catch { /* ya detenido */ } n.disconnect(); });
   nodes = [];
+  layers = new Map();
+  tension = null;
   master?.disconnect(); master = null;
   current = -1;
   void ctx?.suspend(); // sin sonido no hay motivo para mantener activo el hilo de audio
   emit();
 }
 
-export function playAmbient(scene: number, volume = 0.5): void {
+const wrapScene = (i: number) => ((i % SCENES.length) + SCENES.length) % SCENES.length;
+
+function addLayer(c: AudioContext, out: GainNode, scene: number, level: number): GainNode {
+  const g = add(c.createGain());
+  g.gain.value = level;
+  g.connect(out);
+  build(c, g, scene);
+  return g;
+}
+
+/** Arranca una mezcla: volumen 0..1 por ambiente. La capa más alta da nombre a la escena. */
+function start(levels: Record<number, number>, volume: number): void {
   stopAmbient();
+  const on = Object.entries(levels).map(([k, v]) => [Number(k), v] as const).filter(([, v]) => v > 0);
+  mix = Object.fromEntries(on);
+  if (!on.length) return emit();
   try {
     ctx ??= new AudioContext();
     void ctx.resume();
     master = ctx.createGain();
     master.gain.value = volume * 0.5;
     master.connect(ctx.destination);
-    build(ctx, master, ((scene % SCENES.length) + SCENES.length) % SCENES.length);
-    current = lastScene = ((scene % SCENES.length) + SCENES.length) % SCENES.length;
+    for (const [scene, level] of on) layers.set(scene, addLayer(ctx, master, scene, level));
+    current = lastScene = on.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    applyTension();
   } catch {
     current = -1;
   }
   emit();
+}
+
+export const playAmbient = (scene: number, volume = 0.5): void => start({ [wrapScene(scene)]: 1 }, volume);
+
+/** Cambia una capa sin cortar las demás; a cero, desaparece y deja de consumir. */
+export function setAmbientLayer(scene: number, level: number): void {
+  const next = { ...(current >= 0 ? mix : {}), [scene]: Math.max(0, Math.min(1, level)) };
+  const live = layers.get(scene);
+  if (live && level > 0) {
+    live.gain.value = next[scene]!;
+    mix = next;
+    return emit();
+  }
+  if (ctx && master && level > 0) {
+    layers.set(scene, addLayer(ctx, master, scene, next[scene]!));
+    mix = next;
+    return emit();
+  }
+  start(next, 0.5);
+}
+
+function applyTension(): void {
+  if (!ctx || !master || mix[TENSION_SCENE]) return;
+  if (tension) tension.gain.value = tensionLevel;
+  else if (tensionLevel > 0) tension = addLayer(ctx, master, TENSION_SCENE, tensionLevel);
+}
+/** Capa de tensión que sigue a la partida; solo si ya hay ambiente sonando. */
+export function setTension(level: number): void {
+  if (level === tensionLevel) return;
+  tensionLevel = level;
+  applyTension();
 }
 /** El mundo abierto propone su ambiente: solo cambia la selección si no hay nada sonando. */
 export function suggestAmbient(scene: number): void {
@@ -176,7 +231,7 @@ export function suggestAmbient(scene: number): void {
   lastScene = scene;
   emit();
 }
-export const toggleAmbient = () => (current >= 0 ? stopAmbient() : playAmbient(lastScene));
+export const toggleAmbient = () => (current >= 0 ? stopAmbient() : Object.keys(mix).length > 1 ? start(mix, 0.5) : playAmbient(lastScene));
 export const stepAmbient = (dir: 1 | -1) => {
   lastScene = (lastScene + dir + SCENES.length) % SCENES.length;
   if (current >= 0) playAmbient(lastScene);

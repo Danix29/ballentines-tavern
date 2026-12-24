@@ -69,7 +69,7 @@ export class DiceBoard {
     ({ world: this.world, dieMaterial: this.dieMaterial } = createWorld(HALF_W, HALF_D));
 
     if (opts.shelf) {
-      this.shelf = new DiceShelf(opts.set, opts.tray, this.saver, this.bin, this.scene.environment);
+      this.shelf = new DiceShelf(opts.set, opts.tray, this.saver, this.bin, this.scene.environment, opts.tint);
       this.still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     }
     this.fx = new ResultFx(this.scene, this.camera, opts.accent ?? 0xd9a441);
@@ -142,7 +142,7 @@ export class DiceBoard {
 
   private spawn(type: DieType, index: number, total: number, power: number, tensSet: boolean): Live {
     const shape = createDieShape(type, RADIUS);
-    const { group, own } = buildDie(shape, type, this.opts.set, tensSet, this.saver, this.bin);
+    const { group, own } = buildDie(shape, type, this.opts.set, tensSet, this.saver, this.bin, this.opts.tint);
     this.scene.add(group);
 
     const body = throwBody(shape, this.dieMaterial, index, total, power, HALF_D);
