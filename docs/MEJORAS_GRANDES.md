@@ -1,0 +1,119 @@
+# 100 mejoras grandes
+
+Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se marca cuando funciona y tiene pruebas de su lógica.
+
+## Mesa y combate
+1. [x] Rastreador de combate: iniciativa, asaltos, puntos de golpe y estados
+2. [x] Tablas aleatorias sin conexión (nombres, rumores, botín, complicaciones, oráculo)
+3. [x] Seguridad de mesa: Tarjeta X, líneas y velos
+4. [x] Tiradas guardadas en la mesa de dados
+5. [x] Estadísticas de tiradas por personaje
+6. [x] Notas privadas por campaña
+7. [x] Buscador en el relato
+8. [ ] Bestiario propio con fichas reutilizables
+9. [ ] Encuentros preparados que se cargan en el combate
+10. [ ] Combate sincronizado entre todos los móviles
+11. [ ] Mapa táctico con fichas y niebla
+12. [ ] Inventario por personaje
+13. [ ] Monedas, tienda y trueque
+14. [ ] Objetos con efectos en las tiradas
+15. [ ] Estados con duración que caducan solos
+16. [ ] Descansos con recuperación de recursos
+17. [ ] Tablas aleatorias editables por el usuario
+18. [ ] Temporizador de turno opcional
+19. [ ] Tiradas enfrentadas
+20. [ ] Tiradas secretas del anfitrión
+
+## Personajes
+21. [ ] Hoja de personaje completa editable en partida
+22. [ ] Subida de nivel guiada
+23. [ ] Árbol de talentos por arquetipo
+24. [ ] Mascotas y compañeros
+25. [ ] Grafo visual de vínculos
+26. [ ] Historial de cambios del personaje
+27. [ ] Retrato recortable y marco
+28. [ ] Ficha exportable a PDF
+29. [ ] Personajes reutilizables entre campañas
+30. [ ] Objetivos personales con seguimiento
+
+## Director y narrativa
+31. [ ] Resumen «Anteriormente en…» al volver
+32. [ ] Códice de personajes, lugares y objetos editable
+33. [ ] Memoria fijada: hechos que el Director no puede olvidar
+34. [ ] Regenerar la última respuesta con indicaciones
+35. [ ] Varias propuestas de escena para elegir
+36. [ ] Respuesta del Director en streaming
+37. [ ] Voces distintas por PNJ
+38. [ ] Objetivos y misiones con estado
+39. [ ] Calendario del mundo con eventos programados
+40. [ ] Modo cooperativo sin Director IA (anfitrión narra)
+41. [ ] Plantillas de PNJ con personalidad
+42. [ ] Ritmo adaptable según la escena
+43. [ ] Epílogos por personaje
+44. [ ] Sesión cero guiada
+45. [ ] Coherencia: detector de contradicciones
+
+## Multijugador
+46. [ ] Lista de amigos e invitaciones directas
+47. [ ] Notificaciones push de turno
+48. [ ] Reacciones a mensajes
+49. [ ] Chat con imágenes
+50. [ ] Traspaso de anfitrión
+51. [ ] Expulsar y bloquear jugadores
+52. [ ] Agenda de la próxima sesión con recordatorio
+53. [ ] Encuesta de disponibilidad
+54. [ ] Indicador de quién falta por actuar
+55. [ ] Repetición de la partida paso a paso
+56. [ ] Puntuación de momentos al acabar la sesión
+57. [ ] Sala persistente por grupo
+58. [ ] Chat de voz
+59. [ ] Pantalla de mesa con mapa e iniciativa
+60. [ ] Sincronizar notas compartidas
+
+## Historias y mundos
+61. [ ] Editor visual de libros-juego
+62. [ ] Valoración y reseñas de historias
+63. [ ] Logros por historia
+64. [ ] Finales descubiertos y mapa de ramas
+65. [ ] Publicar historias desde la app
+66. [ ] Atlas del mundo con lugares conectados
+67. [ ] Facciones con relojes propios
+68. [ ] Generador de mundo completo
+69. [ ] Campañas encadenadas con herencia
+70. [ ] Packs de mundo compartibles
+
+## Sonido, imagen y ambiente
+71. [ ] Mezclador de ambientes por capas
+72. [ ] Música adaptativa según la tensión
+73. [ ] Efectos lanzables por el anfitrión
+74. [ ] Ilustración automática de cada capítulo
+75. [ ] Cómic o álbum de la campaña
+76. [ ] Dados personalizables por color
+77. [ ] Animaciones de entrada de escena
+78. [ ] Portadas animadas de mundos
+79. [ ] Temas creados a partir de una imagen
+80. [ ] Modo proyector con transiciones
+
+## Datos y plataforma
+81. [ ] Copia de seguridad automática programada
+82. [ ] Copia en la nube cifrada
+83. [ ] Sincronizar ajustes entre dispositivos
+84. [ ] Importar y exportar campañas completas entre móviles
+85. [ ] Gestor de almacenamiento y limpieza
+86. [ ] Widget de Android (requiere APK)
+87. [ ] Compartir hacia la app (requiere APK)
+88. [ ] Aplicación de escritorio
+89. [ ] Versión en inglés
+90. [ ] Tutorial interactivo
+
+## Calidad
+91. [ ] Pruebas de extremo a extremo de la partida
+92. [ ] Modo demostración sin clave
+93. [ ] Auditoría de accesibilidad completa
+94. [ ] Virtualizar relatos muy largos
+95. [ ] Dividir `SessionScreen` en piezas
+96. [ ] Dividir `remoteBackend`
+97. [ ] Informe de errores compartible con un toque
+98. [ ] Presupuesto de tamaño en CI
+99. [ ] Capturas de regresión visual
+100. [ ] Keep-alive del servidor de mesas para que no se pause

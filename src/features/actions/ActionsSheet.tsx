@@ -17,10 +17,22 @@ const Downtime = L(() => import('./Downtime'), 'DowntimeModal');
 const Branch = L(() => import('./Branches'), 'BranchModal');
 const Finale = L(() => import('./Finale'), 'FinaleModal');
 const Bookmarks = L(() => import('./Bookmarks'), 'BookmarksModal');
+const Search = L(() => import('./TableTools'), 'SearchModal');
+const Oracle = L(() => import('./TableTools'), 'OracleModal');
+const Stats = L(() => import('./TableTools'), 'StatsModal');
+const Notes = L(() => import('./TableTools'), 'NotesModal');
+const Safety = L(() => import('./TableTools'), 'SafetyModal');
+const Combat = L(() => import('./CombatModal'), 'CombatModal');
 const Board = lazy(() => import('./Board').then((m) => ({ default: m.InvestigationBoard })));
 
-type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin' | 'marcadores';
+type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin' | 'marcadores' | 'seguridad' | 'combate' | 'oraculo' | 'buscar' | 'estadisticas' | 'notas';
 const ITEMS: { id: Id; label: string; hint: string; icon: React.ReactNode }[] = [
+  { id: 'seguridad', label: 'Seguridad de mesa', hint: 'Tarjeta X, líneas y velos', icon: <IconFlame size={20} /> },
+  { id: 'combate', label: 'Combate e iniciativa', hint: 'Turnos, asaltos y puntos de golpe', icon: <IconD20 size={20} /> },
+  { id: 'oraculo', label: 'Tablas aleatorias', hint: 'Nombres, rumores, botín y complicaciones', icon: <IconSparkle size={20} /> },
+  { id: 'buscar', label: 'Buscar en el relato', hint: 'Encuentra quién dijo qué', icon: <IconCompass size={20} /> },
+  { id: 'notas', label: 'Notas de mesa', hint: 'Apuntes privados de esta campaña', icon: <IconBook size={20} /> },
+  { id: 'estadisticas', label: 'Estadísticas de tiradas', hint: 'Medias, críticos y pifias', icon: <IconD20 size={20} /> },
   { id: 'marcadores', label: 'Marcadores', hint: 'Pasajes que has guardado en esta campaña', icon: <IconBook size={20} /> },
   { id: 'flashback', label: 'Flashback', hint: 'Estaba preparado (cuesta 1 de estrés)', icon: <IconClock size={20} /> },
   { id: 'negociar', label: 'Negociación', hint: 'Barra de persuasión con argumentos', icon: <IconWhisper size={20} /> },
@@ -45,6 +57,12 @@ export function ActionsSheet({ ctx }: { ctx: ActionCtx }) {
     return (
       <ErrorBoundary label={`acción ${open}`} compact>
         <Suspense fallback={null}>
+          {open === 'seguridad' && <Safety {...props} />}
+          {open === 'combate' && <Combat {...props} />}
+          {open === 'oraculo' && <Oracle {...props} />}
+          {open === 'buscar' && <Search {...props} />}
+          {open === 'notas' && <Notes {...props} />}
+          {open === 'estadisticas' && <Stats {...props} />}
           {open === 'flashback' && <Flashback {...props} />}
           {open === 'negociar' && <Negotiation {...props} />}
           {open === 'hoguera' && <Campfire {...props} />}
