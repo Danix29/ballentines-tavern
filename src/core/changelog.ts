@@ -5,6 +5,16 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.0',
+    notes: [
+      'El botón Atrás de Android ya funciona: cierra paneles y diálogos, vuelve de pantalla y en el inicio deja la app en segundo plano.',
+      'Vuelve el zoom con los dedos, se corrige el margen superior e inferior duplicado y la interfaz se comporta mejor al tocar y al escribir.',
+      'El mensaje sin enviar se conserva, releer el relato ya no salta al final y puedes copiar pasajes del Director.',
+      'Invitar a la mesa con un enlace, deshacer al archivar o borrar, y la app recuerda tu pestaña y tus dados.',
+      'Errores en castellano, aviso de «Sin conexión» y mejoras de accesibilidad.',
+    ],
+  },
+  {
     version: '1.0.2',
     notes: [
       'Mi mando (Anfitrión): «Enviar decisión» espera la confirmación real del ordenador y, si no llega, recupera tu texto y te pide re-escanear el QR.',
