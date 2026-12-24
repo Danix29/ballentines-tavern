@@ -5,6 +5,19 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.0',
+    notes: [
+      'Partida de muestra: aprende a jugar en cuatro escenas, sin clave ni conexión.',
+      'Mesa completa: combate con iniciativa y estados, mapa táctico con niebla, bestiario, duelos, tiradas secretas y pantalla de mesa.',
+      'Tu personaje crece: niveles y talentos, inventario y tienda, compañeros, red de vínculos, ficha editable y PDF.',
+      'Dirige como quieras: ritmo de la escena, memoria fijada, misiones, planes de las facciones, narrador humano y reescribir la última escena.',
+      'Editor de libros-juego, mapa de ramas, logros, mundos al azar y segundas partes de tus campañas.',
+      'Mezclador de ambientes, sonido según la tensión, efectos de sonido, álbum de la campaña, dados de tu color y temas creados desde una imagen.',
+      'Tus datos a salvo: copias automáticas, llevar una campaña o los ajustes a otro móvil y control del espacio ocupado.',
+      'Gasta menos batería: el tablero 3D duerme en reposo y la app arranca con menos carga. Los temas claros ya se leen bien.',
+    ],
+  },
+  {
     version: '1.1.0',
     notes: [
       'El botón Atrás de Android ya funciona: cierra paneles y diálogos, vuelve de pantalla y en el inicio deja la app en segundo plano.',
