@@ -117,3 +117,5 @@ html[data-theme='claro'] .chip-on, html[data-theme='pergamino'] .chip-on { backg
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .bd { display: none; }
 }
+/* El navegador no maqueta ni pinta los mensajes que quedan fuera de pantalla. */
+.msg-cv { content-visibility: auto; contain-intrinsic-size: auto 180px; }

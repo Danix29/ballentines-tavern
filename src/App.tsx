@@ -10,7 +10,7 @@ import { humanError } from '@/core/humanError';
 import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
 import { applyTheme } from '@/features/themes/themes';
 import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { deviceId } from '@/features/session/flows';
 import { useSession } from '@/store/session';
 import { cleanRoomUrl, parseHostToken, parseRoomLink } from '@/core/roomLink';

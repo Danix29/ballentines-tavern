@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { castVote, leaders, pickWinner, randomCode, tally, type Votes } from '@/core/presentation';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { useToast } from '@/services/notify';
 import { hostProjection } from './channel';
 import { PresentationScreen } from './PresentationScreen';

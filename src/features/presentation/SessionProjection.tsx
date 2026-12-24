@@ -3,7 +3,7 @@ import { roundCounts, runAdvance, type ControlState, type HostCommand } from '@/
 import { speakMessage, stopSpeaking, useTts } from '@/services/tts';
 import { friendlyMessage } from '@/core/gemini/errors';
 import { log } from '@/core/logger';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { useToast } from '@/services/notify';
 import { useSettings } from '@/store/settings';
 import type { SessionBackend, SessionSnapshot } from '@/features/session/backend';

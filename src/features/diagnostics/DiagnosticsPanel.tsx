@@ -4,7 +4,7 @@ import { getFlags } from '@/core/flags';
 import { clearLogs, getLogs, subscribeLogs } from '@/core/logger';
 import { buildReport } from '@/core/report';
 import { activeBundleVersion } from '@/features/ota/updater';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { useRuntime } from '@/store/runtime';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';

@@ -114,6 +114,6 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 95. [ ] Dividir `SessionScreen` en piezas
 96. [ ] Dividir `remoteBackend`
 97. [ ] Informe de errores compartible con un toque
-98. [ ] Presupuesto de tamaño en CI
+98. [x] Presupuesto de tamaño en CI
 99. [ ] Capturas de regresión visual
 100. [ ] Keep-alive del servidor de mesas para que no se pause

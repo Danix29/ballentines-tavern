@@ -19,6 +19,7 @@ export default defineConfig({
         // Librerías pesadas en chunks propios: el chunk principal queda ligero y se cachean aparte.
         manualChunks(id: string): string | undefined {
           if (!id.includes('node_modules')) return undefined;
+          if (/node_modules\/(three|cannon-es)\//.test(id)) return 'vendor-3d';
           if (id.includes('@supabase')) return 'vendor-supabase';
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
           if (id.includes('/dexie/')) return 'vendor-dexie';
