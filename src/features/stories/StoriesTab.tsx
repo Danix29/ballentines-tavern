@@ -11,6 +11,7 @@ import { PacksSection } from './PacksSection';
 import { SourcesModal } from './SourcesModal';
 import { StoryDetail } from './StoryDetail';
 import { NO_FILTERS, filterStories, paginate, type Filters, type StatusFilter, type StoryMeta } from './filter';
+import { WorkshopSection } from './WorkshopSection';
 import { deleteStory, downloadEntry, ensureBundled, hasCachedSource, offlineCatalog, refreshCatalog } from './library';
 import { CatalogStatus, type CatalogState } from './CatalogStatus';
 import { OFFICIAL_SOURCE, activeSources } from './sources';
@@ -157,6 +158,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
       )}
       {total === 0 && <p className="mb-3 text-center text-sm text-mute">Ninguna historia coincide con la búsqueda.</p>}
       {(mode === 'mine' ? shownMine.hasMore : shownLibrary.hasMore) && <button className="btn mb-3 w-full" onClick={() => setPages((p) => p + 1)}>Mostrar más ({total - pages * 20} restantes)</button>}
+      {mode === 'mine' && <WorkshopSection onSaved={reload} />}
       {mode === 'mine' && <button className="btn w-full" onClick={() => setModal('import')}>Importar historia</button>}
 
       {open && <StoryDetail cart={open.cartridge} onClose={() => setOpen(undefined)} onPlay={onPlay} onAI={onAI} onDelete={open.source === 'bundled' ? undefined : () => remove(open)} />}
