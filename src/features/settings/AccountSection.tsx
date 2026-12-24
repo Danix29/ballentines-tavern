@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { currentMe, ensureSession, linkAccount, signInWithEmail, type Me } from '@/services/supabase/auth';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { useSettings } from '@/store/settings';
 import { credentialsError } from '@/core/credentials';
 import { humanError } from '@/core/humanError';

@@ -1,10 +1,8 @@
 import type { CampaignConfig, Character } from '@/core/schemas/state';
 import { db } from '@/services/storage/db';
 import { kv } from '@/services/storage/prefs';
-import { ensureSession } from '@/services/supabase/auth';
 import { useSession } from '@/store/session';
 import { LocalBackend } from './localBackend';
-import { RemoteBackend, createRoom, joinRoom } from './remoteBackend';
 import { triggerDirector } from './turnService';
 import { keyRing } from '@/store/runtime';
 import { OPENING_ACTION } from '@/core/opening';
@@ -13,6 +11,12 @@ import { paceFor, type Rhythm } from '@/core/hybrid';
 import type { SessionBackend, SessionSnapshot } from './backend';
 
 /** Identificador estable del dispositivo para partidas locales. */
+/** Las mesas online (y la librería de Supabase) solo se descargan cuando se usan. */
+const online = async () => {
+  const [auth, remote] = await Promise.all([import('@/services/supabase/auth'), import('./remoteBackend')]);
+  return { ...auth, ...remote };
+};
+
 export function deviceId(): string {
   let id = kv.getItem('bt.deviceId');
   if (!id) {
@@ -41,6 +45,7 @@ export async function openLocalCampaign(id: string): Promise<void> {
 }
 
 export async function createOnlineCampaign(cfg: CampaignConfig, rhythm: Rhythm, build: (ownerId: string) => Character, nickname: string): Promise<void> {
+  const { ensureSession, RemoteBackend, createRoom } = await online();
   const me = await ensureSession(nickname);
   // La mesa nace en sala de espera (started: false): no se llama a Gemini hasta que el anfitrión inicia.
   const room = await createRoom(cfg.title, paceFor(rhythm), { ...cfg, started: false, rhythm }, nickname);
@@ -64,6 +69,7 @@ export async function startRoomMatch(backend: SessionBackend, snap: SessionSnaps
 
 
 export async function openRoom(roomId: string, nickname: string): Promise<{ needsCharacter: boolean; spectator: boolean }> {
+  const { ensureSession, RemoteBackend } = await online();
   const me = await ensureSession(nickname);
   const backend = new RemoteBackend(roomId, me.id, nickname);
   await useSession.getState().open(backend);
@@ -74,6 +80,7 @@ export async function openRoom(roomId: string, nickname: string): Promise<{ need
 }
 
 export async function joinByCode(code: string, nickname: string, spectator: boolean) {
+  const { ensureSession, joinRoom } = await online();
   await ensureSession(nickname);
   const room = await joinRoom(code, nickname, spectator);
   return openRoom(room.id, nickname);

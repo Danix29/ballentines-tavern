@@ -12,7 +12,10 @@ export const subscribeAmbient = (fn: () => void) => (listeners.add(fn), () => vo
 export const ambientState = () => ({ playing: current >= 0, scene: Math.max(0, lastScene) });
 let lastScene = 0;
 
+const noise = new Map<string, AudioBuffer>();
 function noiseBuffer(c: AudioContext, kind: 'white' | 'brown'): AudioBuffer {
+  const cached = noise.get(kind);
+  if (cached) return cached;
   const buf = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
   const d = buf.getChannelData(0);
   let last = 0;
@@ -21,6 +24,7 @@ function noiseBuffer(c: AudioContext, kind: 'white' | 'brown'): AudioBuffer {
     if (kind === 'white') d[i] = w;
     else { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
   }
+  noise.set(kind, buf);
   return buf;
 }
 function loop(c: AudioContext, kind: 'white' | 'brown'): AudioBufferSourceNode {
@@ -147,6 +151,7 @@ export function stopAmbient(): void {
   nodes = [];
   master?.disconnect(); master = null;
   current = -1;
+  void ctx?.suspend(); // sin sonido no hay motivo para mantener activo el hilo de audio
   emit();
 }
 

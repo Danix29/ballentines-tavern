@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { ensureSession } from '@/services/supabase/auth';
 import { myRooms, type RoomSummary } from '@/features/session/remoteBackend';
 import { useSettings } from '@/store/settings';

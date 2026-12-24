@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ChangeEvent, SessionBackend, SessionSnapshot } from '@/features/session/backend';
 import { log } from '@/core/logger';
+import { insertByTime } from '@/core/perf';
 import { mergeHidden } from '@/features/session/remoteMap';
 
 const upsert = <T extends { id: string }>(arr: T[], row: T): T[] => {
@@ -64,7 +65,7 @@ export const useSession = create<SessionState>((set, get) => ({
             break;
           }
           if (snap.messages.some((m) => m.id === e.row.id)) return s;
-          snap.messages = [...snap.messages, e.row].sort((a, b) => a.createdAt - b.createdAt);
+          snap.messages = insertByTime(snap.messages, e.row);
           break;
         case 'clocks': snap.clocks = upsert(snap.clocks, e.row); break;
         case 'entities': snap.entities = upsert(snap.entities, e.row); break;

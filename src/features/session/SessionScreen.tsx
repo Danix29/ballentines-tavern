@@ -53,7 +53,9 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const { snap, backend, busy, error, wait, activeCharacterId, setActive } = useSession();
   const openedFor = useRef<string | null>(null);
   const nickname = useSettings((s) => s.nickname) || 'Viajero';
-  const { readMode, hand, fastModel } = useSettings();
+  const readMode = useSettings((s) => s.readMode);
+  const hand = useSettings((s) => s.hand);
+  const fastModel = useSettings((s) => s.fastModel);
   const setSettings = useSettings((s) => s.set);
   const tokensIn = useRuntime((s) => s.tokensIn);
   const tokensOut = useRuntime((s) => s.tokensOut);
@@ -162,7 +164,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     return messages.some((m) => m.kind === 'roll' && m.createdAt > last.createdAt) ? null : last.meta.rollRequest;
   }, [messages]);
   const pollViews = useMemo(() => derivePolls(messages), [messages]);
-  const tokens = useMemo(() => (snap ? buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: snap.config.recentTurns }, snap.config, snap.characters, snap.clocks).tokensEstimate : 0), [snap]);
+  const tokens = useMemo(() => (snap ? buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: snap.config.recentTurns }, snap.config, snap.characters, snap.clocks).tokensEstimate : 0), [snap?.messages, snap?.entities, snap?.config, snap?.characters, snap?.clocks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!snap || !backend) return null;
   const mode = snap.mode;

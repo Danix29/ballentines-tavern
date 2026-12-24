@@ -1,3 +1,4 @@
+import { boardFps } from '@/core/perf';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { createDieShape, readTopValue, type DieShape, type DieType } from './geometry';
@@ -75,7 +76,19 @@ export class DiceBoard {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     this.resize();
-    this.raf = requestAnimationFrame(this.loop);
+    canvas.addEventListener?.('webglcontextrestored', this.onRestored);
+    this.wake();
+  }
+
+  /** Reanuda el dibujo; el bucle se vuelve a dormir solo cuando no queda nada que mover. */
+  private wake() {
+    if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.loop);
+  }
+
+  private onRestored = () => this.wake();
+
+  private fps(): number {
+    return boardFps({ rolling: !!this.settleResolve, focusing: !!this.focusAnim, effect: this.fx.active }, 1000 / this.frameMs);
   }
 
   /** Tamaño de la mesa principal: el lienzo menos la franja de la bandejita. */
@@ -98,6 +111,7 @@ export class DiceBoard {
       if (this.focusAnim) this.focusAnim.cam.to = { pos: vec(f.camera), target: vec(f.target) };
       else this.setCamera(vec(f.camera), vec(f.target));
     } else this.setOverview();
+    this.wake(); // redimensionar borra el lienzo
   }
 
   private setCamera(pos: THREE.Vector3, target: THREE.Vector3) {
@@ -162,6 +176,7 @@ export class DiceBoard {
       this.settleResolve = resolve;
       this.rollStart = performance.now();
       this.stillSince = 0;
+      this.wake();
     });
     if (this.disposed || this.dice.length === 0) return []; // cancelado a mitad de tirada
     const raw = this.dice.map((d) => readTopValue(d.shape, new THREE.Quaternion(d.body.quaternion.x, d.body.quaternion.y, d.body.quaternion.z, d.body.quaternion.w)));
@@ -186,9 +201,10 @@ export class DiceBoard {
 
   private loop = (t: number) => {
     if (this.disposed) return;
-    this.raf = requestAnimationFrame(this.loop);
+    this.raf = 0;
+    const fps = this.fps();
     const dt = t - this.last;
-    if (dt < this.frameMs - 1) return;
+    if (fps && dt < 1000 / fps - 1) return this.wake();
     this.last = t;
     this.acc = Math.min(dt / 1000, 0.05);
     this.world.step(1 / 60, this.acc * SIM_SPEED, 5);
@@ -209,10 +225,12 @@ export class DiceBoard {
       this.fpsCount = 0;
       this.fpsT = now;
     }
+    if (this.fps()) this.wake();
   };
 
   setShelf(items: TrayItem[]): void {
     this.shelf?.setItems(items);
+    this.wake();
   }
 
   /** `x`, `y` relativos al lienzo. `undefined` si el toque no cae en la franja de la bandejita. */
@@ -229,6 +247,7 @@ export class DiceBoard {
   /** Salta la animación de acercamiento (toque del usuario). */
   skip(): void {
     if (this.focusAnim) this.focusAnim.t0 = -1e9;
+    this.wake();
   }
 
   /**
@@ -251,6 +270,7 @@ export class DiceBoard {
     const cam = { from: { pos: this.camera.position.clone(), target: this.lookAt.clone() }, to };
     return new Promise<FrameMode>((resolve) => {
       this.focusAnim = { t0: performance.now(), dur: FOCUS_MS, resolve: () => { resolve(frame.mode); if (!this.disposed && effect) this.playEffect(effect, winners[0]); }, frames, cam };
+      this.wake();
     });
   }
 
@@ -273,6 +293,7 @@ export class DiceBoard {
     const winner = (winnerGroup !== undefined ? this.dice.find((d) => d.group === winnerGroup) : undefined) ?? this.dice[0];
     const anchor = winner?.mesh.position.clone() ?? new THREE.Vector3();
     this.fx.start(kind, anchor, performance.now());
+    this.wake();
     this.opts.onHaptic?.(kind);
     this.opts.onEffect?.(kind);
   }
@@ -284,6 +305,7 @@ export class DiceBoard {
     this.focusAnim = null;
     this.fx.dispose();
     cancelAnimationFrame(this.raf);
+    this.canvas.removeEventListener?.('webglcontextrestored', this.onRestored);
     this.ro.disconnect();
     this.clearDice();
     this.shelf?.dispose();

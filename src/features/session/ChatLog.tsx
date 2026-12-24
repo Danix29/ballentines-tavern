@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useSameList, useStable } from '@/ui/useStable';
 import { scrollBehavior } from '@/ui/scroll';
 import { copyText } from '@/services/clipboard';
 import type { Message } from '@/core/schemas/state';
@@ -48,7 +49,7 @@ function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option
   );
 }
 
-export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSpeak, onVote, onPickAction, onMark }: Props) {
+function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak, onVote, onPickAction, onMark }: Props) {
   const speakingId = useTts((x) => x.speakingId);
   const preparing = useTts((x) => x.phase === 'loading');
   const follow = useSettings((s) => s.ttsFollow ?? false);
@@ -75,6 +76,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
   }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const jump = behind && <button type="button" className="chip chip-on sticky bottom-2 mx-auto block" onClick={toEnd}>Ver lo nuevo</button>;
   const lastNarr = [...messages].reverse().find((m) => m.role === 'narrator');
+  const firstNarrId = messages.find((m) => m.role === 'narrator')?.id;
   // Botones con área táctil cómoda; stopPropagation evita que el contenedor (lectura inmersiva, gestos) se coma el toque.
   const tools = (m: Message) => {
     const marked = markedIds?.has(m.id) ?? false;
@@ -97,15 +99,14 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
   if (mode === 'novela') {
     return (
       <article aria-live="polite" aria-relevant="additions" className="mx-auto" style={{ maxWidth: 'var(--col-w, 640px)' }}>
-        {messages.map((m, i) => {
+        {messages.map((m) => {
           if (m.meta?.poll) return <PollCard key={m.id} p={polls.find((x) => x.id === m.meta!.poll!.id) ?? { ...m.meta.poll, votes: [], voters: 0 }} onVote={onVote} />;
           if (m.kind === 'roll') return <RollChip key={m.id} m={m} />;
           if (m.role === 'system') return <p key={m.id} className="my-3 text-center text-xs italic text-mute">{m.text}</p>;
           if (m.role === 'narrator') {
-            const firstScene = !messages.slice(0, i).some((x) => x.role === 'narrator');
             return (
-              <section key={m.id} id={`msg-${m.id}`}>
-                {!firstScene && <Divider className="my-7" />}
+              <section key={m.id} id={`msg-${m.id}`} className="msg-cv">
+                {m.id !== firstNarrId && <Divider className="my-7" />}
                 <p className="narr dropcap"><FollowText id={m.id} text={m.text} /></p>
                 <div className="mt-2 flex items-center justify-end">{tools(m)}</div>
                 {m.visibility === 'private' && <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Susurro privado</p>}
@@ -114,7 +115,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
             );
           }
           return (
-            <p key={m.id} className={`my-4 border-l border-line pl-4 ${m.authorId === meId ? 'border-world/50' : ''}`}>
+            <p key={m.id} className={`msg-cv my-4 border-l border-line pl-4 ${m.authorId === meId ? 'border-world/50' : ''}`}>
               <span className="mb-0.5 block text-[11px] uppercase tracking-[0.14em] text-mute">{m.authorName}{m.visibility === 'private' ? ' · privado' : ''}</span>
               <span className="narr narr-i">{m.text}</span>
             </p>
@@ -142,7 +143,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
         if (m.role === 'system') return <div key={m.id} className="rounded-2xl border border-dashed border-line p-3 text-center text-xs italic text-mute">{m.text}</div>;
         const narrator = m.role === 'narrator';
         return (
-          <div key={m.id} id={`msg-${m.id}`} className={`rounded-2xl border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
+          <div key={m.id} id={`msg-${m.id}`} className={`msg-cv rounded-2xl border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
             <p className="mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-mute">
               <span>{narrator ? 'Director' : m.authorName}{m.visibility === 'private' ? ' · privado' : ''}</span>
               {narrator ? tools(m) : null}
@@ -156,4 +157,18 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
       {jump}
     </div>
   );
+}
+
+const Memo = memo(ChatLogBase);
+
+/** Memorizado: escribir, abrir un panel o ver quién teclea no vuelve a pintar todo el relato. */
+export function ChatLog(props: Props) {
+  const messages = useSameList(props.messages) as Message[];
+  const marked = useSameList([...(props.markedIds ?? [])]);
+  const markedIds = useMemo(() => new Set(marked), [marked]);
+  const onSpeak = useStable((m: Message) => props.onSpeak?.(m));
+  const onVote = useStable((id: string, option: number) => props.onVote?.(id, option));
+  const onPickAction = useStable((a: string) => props.onPickAction?.(a));
+  const onMark = useStable((m: Message) => props.onMark?.(m));
+  return <Memo messages={messages} meId={props.meId} mode={props.mode} polls={props.polls} markedIds={markedIds} onSpeak={props.onSpeak && onSpeak} onVote={onVote} onPickAction={onPickAction} onMark={props.onMark && onMark} />;
 }

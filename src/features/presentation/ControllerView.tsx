@@ -1,7 +1,7 @@
 import { AutoTextarea } from '@/ui/AutoTextarea';
 import { useEffect, useRef, useState } from 'react';
 import { friendlyMessage } from '@/core/gemini/errors';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { ensureSession } from '@/services/supabase/auth';
 import { keepScreenOn } from '@/services/wakeLock';
 import { RemoteBackend, joinRoom } from '@/features/session/remoteBackend';

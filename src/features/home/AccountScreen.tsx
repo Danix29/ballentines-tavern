@@ -8,7 +8,7 @@ import { ShareSection } from '@/features/settings/ShareSection';
 import { ThemePicker } from '@/features/themes/ThemePicker';
 import { AccountSection } from '@/features/settings/AccountSection';
 import { currentMe, type Me } from '@/services/supabase/auth';
-import { supabaseConfigured } from '@/services/supabase/client';
+import { supabaseConfigured } from '@/services/supabase/config';
 import { useProfile } from '@/store/profile';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
