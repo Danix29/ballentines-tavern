@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { addQuest, pinFact, recap, setQuest, type Quest } from '@/core/campaignNotes';
-import { EMPTY_PACK, addCoins, addItem, describePack, type Pack } from '@/core/inventory';
+import { addCoins, addItem, describePack, setBonus, type Pack } from '@/core/inventory';
 import { WARES, buy, sell, sellPrice } from '@/core/shop';
-import { loadJson, saveJson } from '@/services/storage/prefs';
+import { TRAITS, TRAIT_LABEL } from '@/core/schemas/state';
+import { loadPack, packKey } from '@/services/pack';
+import { saveJson } from '@/services/storage/prefs';
 import { Modal } from '@/ui/kit';
 import type { ActionCtx } from './types';
 
@@ -74,11 +76,11 @@ export function RecapModal({ ctx }: { ctx: ActionCtx }) {
 export function InventoryModal({ ctx }: { ctx: ActionCtx }) {
   const owners = ctx.snap.characters;
   const [who, setWho] = useState(ctx.active?.id ?? owners[0]?.id ?? '');
-  const key = `bt.pack.${ctx.snap.campaignId}.${who}`;
+  const key = packKey(ctx.snap.campaignId, who);
   const [, redraw] = useState(0);
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
-  const pack = loadJson<Pack>(key, EMPTY_PACK);
+  const pack = loadPack(ctx.snap.campaignId, who);
   const commit = (next: Pack) => {
     saveJson(key, next);
     setMsg('');
@@ -96,6 +98,7 @@ export function InventoryModal({ ctx }: { ctx: ActionCtx }) {
       {pack.items.map((i) => (
         <div key={i.name} className="mb-2 flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-sm">{i.name} {i.qty > 1 && <span className="text-mute">×{i.qty}</span>}</span>
+          <button className={`chip ${i.bonus ? 'chip-on' : ''}`} aria-label={`Efecto de ${i.name}`} onClick={() => { const at = i.bonus ? TRAITS.indexOf(i.bonus.trait) + 1 : 0; commit(setBonus(pack, i.name, TRAITS[at] ? { trait: TRAITS[at], value: 1 } : undefined)); }}>{i.bonus ? `+${i.bonus.value} ${TRAIT_LABEL[i.bonus.trait]}` : 'Efecto'}</button>
           <button className="chip" aria-label={`Quitar uno de ${i.name}`} onClick={() => commit(addItem(pack, i.name, -1))}>−1</button>
           <button className="chip" aria-label={`Añadir uno de ${i.name}`} onClick={() => commit(addItem(pack, i.name, 1))}>+1</button>
         </div>

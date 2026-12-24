@@ -15,6 +15,8 @@ export interface ActionCtx {
   trigger: (extra?: Partial<TurnInput>) => void;
   updateCharacter: (c: Character) => Promise<void>;
   saveEntity: (e: WorldEntity) => Promise<void>;
+  /** false para invitados de una mesa online: la configuración solo la guarda el anfitrión. */
+  canConfig: boolean;
   patchConfig: (p: Partial<SessionSnapshot['config']>) => void;
   onRoll: (plan: { label: string; modifier: number; reason: string; trait: string }) => Promise<RollOutcome | null>;
   close: () => void;

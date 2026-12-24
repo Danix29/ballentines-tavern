@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ChangeEvent, SessionBackend, SessionSnapshot } from '@/features/session/backend';
 import { log } from '@/core/logger';
+import { logCharacterChange } from '@/services/characterLog';
 import { insertByTime } from '@/core/perf';
 import { mergeHidden } from '@/features/session/remoteMap';
 
@@ -71,6 +72,7 @@ export const useSession = create<SessionState>((set, get) => ({
         case 'entities': snap.entities = upsert(snap.entities, e.row); break;
         case 'characters': {
           const prev = snap.characters.find((c) => c.id === e.row.id);
+          if (prev) logCharacterChange(prev, e.row);
           snap.characters = upsert(snap.characters, { ...mergeHidden(e.row, prev?.ownerId === s.backend?.myId || s.backend?.kind === 'local' ? prev : undefined), secret: e.row.secret || prev?.secret || '' });
           break;
         }

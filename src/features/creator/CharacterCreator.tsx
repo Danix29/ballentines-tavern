@@ -1,5 +1,7 @@
 import { friendlyMessage } from '@/core/gemini/errors';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { reuseCharacter, uniqueByName } from '@/core/reuse';
+import { db } from '@/services/storage/db';
 import { generateImage, portraitPrompt, requireImages } from '@/features/media/portrait';
 import { TRAITS, TRAIT_LABEL, type Character, type TraitKey } from '@/core/schemas/state';
 import { buildCharacter, emptyDraft, traitsValid, validateDraft, type CharacterDraft } from '@/core/characterBuilder';
@@ -59,6 +61,10 @@ export function CharacterCreator({ ownerId, onDone, onCancel, onOpenSettings }: 
       setAiBusy(false);
     }
   };
+  const [saved, setSaved] = useState<Character[]>([]);
+  useEffect(() => {
+    void db.myCharacters.toArray().then((all) => setSaved(uniqueByName(all))).catch(() => setSaved([]));
+  }, []);
   const importJson = () => void Promise.all([pickTextFile(), import('@/features/share/json')]).then(([t, m]) => onDone(m.importCharacter(t, ownerId))).catch((e: Error) => setErrors([e.message]));
   const patch = (p: Partial<CharacterDraft>) => setD((prev) => ({ ...prev, ...p }));
 
@@ -94,6 +100,8 @@ export function CharacterCreator({ ownerId, onDone, onCancel, onOpenSettings }: 
             {aiMsg && <p className="mt-2 text-xs text-mute">{aiMsg}</p>}
             <button className="mt-3 text-[11px] uppercase tracking-[0.14em] text-mute underline underline-offset-4" onClick={importJson}>Importar personaje (JSON)</button>
           </div>
+          {saved.length > 0 && <span className="label">Tus personajes</span>}
+          {saved.length > 0 && <div className="mb-4 flex flex-wrap gap-2">{saved.map((c) => <button key={c.id} type="button" className="chip" onClick={() => onDone(reuseCharacter(c, ownerId, crypto.randomUUID()))}>{c.name}</button>)}</div>}
           <span className="label">O juega ya con un personaje listo</span>
           <div className="no-scrollbar -mx-4 mb-4 flex gap-3 overflow-x-auto px-4">
             {PREGENS.map((p) => (

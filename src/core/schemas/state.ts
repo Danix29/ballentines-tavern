@@ -133,6 +133,9 @@ export const CampaignConfig = z.object({
   /** Sucesos programados y fecha de la próxima sesión (ISO local). */
   events: z.array(z.object({ day: z.number(), title: z.string() })).default([]),
   nextSession: z.string().default(''),
+  /** Ritmo de la escena y narrador humano (sin IA, solo partidas locales). */
+  scenePace: z.string().default('libre'),
+  humanGm: z.boolean().default(false),
   /** Líneas y velos de la mesa. */
   safety: z.object({ lines: z.array(z.string()), veils: z.array(z.string()) }).default({ lines: [], veils: [] }),
   /** Reloj del mundo inicial. */
@@ -166,6 +169,11 @@ export const MessageMeta = z.object({
   flashback: z.boolean().optional(),
   poll: z.object({ id: z.string(), question: z.string(), options: z.array(z.string()) }).optional(),
   vote: z.object({ pollId: z.string(), option: z.number() }).optional(),
+  /** Estado de mesa compartido (combate, mapa, notas) y reacciones: datos, no conversación. */
+  shared: z.object({ key: z.string(), data: z.any() }).optional(),
+  react: z.object({ to: z.string(), label: z.string() }).optional(),
+  /** Imagen pequeña incrustada en la charla de mesa. */
+  image: z.string().optional(),
 });
 export type MessageMeta = z.infer<typeof MessageMeta>;
 export const MessageKind = z.enum(['msg', 'summary', 'system', 'roll']);

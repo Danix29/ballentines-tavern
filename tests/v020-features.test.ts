@@ -355,8 +355,9 @@ describe('guardarraíles del repositorio', () => {
   it('los módulos pesados se cargan de forma perezosa (Three.js, tablero, mapa, exportadores, galería)', () => {
     const eager = files.filter((f) => !f.includes('dice3d') && /from '(three|cannon-es)'/.test(readFileSync(f, 'utf8')));
     expect(eager.filter((f) => !f.includes('geometry') && !f.includes('focus') && !f.includes('effects'))).toEqual([]);
-    const sheet = readFileSync('src/features/actions/ActionsSheet.tsx', 'utf8');
-    expect(sheet).toMatch(/lazy\(\(\) => import\('\.\/Board'\)/);
+    const registry = readFileSync('src/features/actions/registry.tsx', 'utf8');
+    expect(registry).toMatch(/lazy\(async \(\) => \{\s*const \{ InvestigationBoard \} = await import\('\.\/Board'\)/);
+    expect(registry).not.toMatch(/^import .* from '\.\/(?!types)/m); // ninguna acción se carga con la partida
     const panels = readFileSync('src/features/session/panels.tsx', 'utf8');
     expect(panels).toMatch(/import\('\.\/panels2'\)/);
   });

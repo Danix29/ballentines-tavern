@@ -5,6 +5,7 @@ import { getEngine } from '../rules/engine';
 import { toneInstructions } from '../tone';
 import { safetyRules } from '../safety';
 import { memoryRules } from '../campaignNotes';
+import { paceRule } from '../scenePace';
 import { eventRules } from '../calendar';
 
 const LENGTH_GUIDE = {
@@ -52,6 +53,7 @@ ${getEngine(config.ruleSystem).promptRules}
 ${safetyRules(config.safety)}
 ${memoryRules(config.pinned, config.quests)}
 ${eventRules(config.events)}
+${paceRule(config.scenePace)}
 
 SALIDA: responde ÚNICAMENTE con un objeto JSON con esta forma (campos omitibles = arrays vacíos / null):
 {"narration": string, "rollRequest": {"trait": "temple|ingenio|labia|sigilo|empatia", "difficulty": "facil|normal|dificil", "advantage": "none|advantage|disadvantage", "reason": string, "character": string} | null,

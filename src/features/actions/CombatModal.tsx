@@ -3,6 +3,7 @@ import { EMPTY_COMBAT, activeFighter, addEffect, addFighter, annotate, damage, d
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import { Modal } from '@/ui/kit';
 import { BestiaryPanel, TurnTimer } from './CombatExtras';
+import { ShareRow } from './ShareRow';
 import type { ActionCtx } from './types';
 
 /** Iniciativa, asaltos y puntos de golpe de la campaña (se guarda en este dispositivo). */
@@ -63,6 +64,7 @@ export function CombatModal({ ctx }: { ctx: ActionCtx }) {
           <button className="chip" onClick={() => commit(rest(combat, 'largo'))}>Descanso largo</button>
         </div>
       )}
+      <ShareRow ctx={ctx} name="combate" data={combat} onLoad={(d) => commit({ ...EMPTY_COMBAT, ...(d as Combat) })} />
       <BestiaryPanel combat={combat} players={ctx.snap.characters.map((c) => c.name)} onChange={commit} />
       {msg && <p className="mt-2 text-xs text-mute" role="status">{msg}</p>}
     </Modal>

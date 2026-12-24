@@ -26,10 +26,17 @@ export const kv: KV = {
   },
 };
 
+const isRecord = (v: unknown): v is object => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Solo los objetos se completan con los valores por defecto; listas, números y textos se devuelven tal cual si el tipo coincide. */
+export function mergeSaved<T>(fallback: T, saved: unknown): T {
+  if (isRecord(fallback) && isRecord(saved)) return { ...fallback, ...saved };
+  return Array.isArray(fallback) === Array.isArray(saved) && typeof fallback === typeof saved && saved !== null ? (saved as T) : fallback;
+}
+
 export function loadJson<T>(key: string, fallback: T): T {
   try {
     const raw = kv.getItem(key);
-    return raw ? ({ ...fallback, ...(JSON.parse(raw) as object) } as T) : fallback;
+    return raw ? mergeSaved(fallback, JSON.parse(raw) as unknown) : fallback;
   } catch {
     return fallback;
   }

@@ -12,11 +12,11 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 7. [x] Buscador en el relato
 8. [x] Bestiario propio con fichas reutilizables
 9. [x] Encuentros preparados que se cargan en el combate
-10. [ ] Combate sincronizado entre todos los móviles
-11. [ ] Mapa táctico con fichas y niebla
+10. [x] Combate sincronizado entre todos los móviles
+11. [x] Mapa táctico con fichas y niebla
 12. [x] Inventario por personaje
 13. [x] Monedas, tienda y trueque
-14. [ ] Objetos con efectos en las tiradas
+14. [x] Objetos con efectos en las tiradas
 15. [x] Estados con duración que caducan solos
 16. [x] Descansos con recuperación de recursos
 17. [x] Tablas aleatorias editables por el usuario
@@ -25,50 +25,50 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 20. [x] Tiradas secretas del anfitrión
 
 ## Personajes
-21. [ ] Hoja de personaje completa editable en partida
-22. [ ] Subida de nivel guiada
-23. [ ] Árbol de talentos por arquetipo
-24. [ ] Mascotas y compañeros
-25. [ ] Grafo visual de vínculos
-26. [ ] Historial de cambios del personaje
-27. [ ] Retrato recortable y marco
-28. [ ] Ficha exportable a PDF
-29. [ ] Personajes reutilizables entre campañas
+21. [x] Hoja de personaje completa editable en partida
+22. [x] Subida de nivel guiada
+23. [x] Árbol de talentos por arquetipo
+24. [x] Mascotas y compañeros
+25. [x] Grafo visual de vínculos
+26. [x] Historial de cambios del personaje
+27. [x] Retrato recortable y marco
+28. [x] Ficha exportable a PDF
+29. [x] Personajes reutilizables entre campañas
 30. [x] Objetivos personales con seguimiento
 
 ## Director y narrativa
 31. [x] Resumen «Anteriormente en…» al volver
-32. [ ] Códice de personajes, lugares y objetos editable
+32. [x] Códice de personajes, lugares y objetos editable
 33. [x] Memoria fijada: hechos que el Director no puede olvidar
-34. [ ] Regenerar la última respuesta con indicaciones
-35. [ ] Varias propuestas de escena para elegir
+34. [x] Regenerar la última respuesta con indicaciones
+35. [x] Varias propuestas de escena para elegir
 36. [ ] Respuesta del Director en streaming
 37. [ ] Voces distintas por PNJ
 38. [x] Objetivos y misiones con estado
 39. [x] Calendario del mundo con eventos programados
-40. [ ] Modo cooperativo sin Director IA (anfitrión narra)
+40. [x] Modo cooperativo sin Director IA (anfitrión narra)
 41. [x] Plantillas de PNJ con personalidad
-42. [ ] Ritmo adaptable según la escena
-43. [ ] Epílogos por personaje
+42. [x] Ritmo adaptable según la escena
+43. [x] Epílogos por personaje
 44. [x] Sesión cero guiada
-45. [ ] Coherencia: detector de contradicciones
+45. [x] Coherencia: detector de contradicciones
 
 ## Multijugador
 46. [ ] Lista de amigos e invitaciones directas
 47. [ ] Notificaciones push de turno
-48. [ ] Reacciones a mensajes
-49. [ ] Chat con imágenes
+48. [x] Reacciones a mensajes
+49. [x] Chat con imágenes
 50. [ ] Traspaso de anfitrión
 51. [ ] Expulsar y bloquear jugadores
 52. [x] Agenda de la próxima sesión con recordatorio
-53. [ ] Encuesta de disponibilidad
-54. [ ] Indicador de quién falta por actuar
-55. [ ] Repetición de la partida paso a paso
-56. [ ] Puntuación de momentos al acabar la sesión
-57. [ ] Sala persistente por grupo
+53. [x] Encuesta de disponibilidad
+54. [x] Indicador de quién falta por actuar
+55. [x] Repetición de la partida paso a paso
+56. [x] Puntuación de momentos al acabar la sesión
+57. [x] Sala persistente por grupo
 58. [ ] Chat de voz
-59. [ ] Pantalla de mesa con mapa e iniciativa
-60. [ ] Sincronizar notas compartidas
+59. [x] Pantalla de mesa con mapa e iniciativa
+60. [x] Sincronizar notas compartidas
 
 ## Historias y mundos
 61. [ ] Editor visual de libros-juego
@@ -76,7 +76,7 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 63. [ ] Logros por historia
 64. [ ] Finales descubiertos y mapa de ramas
 65. [ ] Publicar historias desde la app
-66. [ ] Atlas del mundo con lugares conectados
+66. [x] Atlas del mundo con lugares conectados
 67. [ ] Facciones con relojes propios
 68. [ ] Generador de mundo completo
 69. [ ] Campañas encadenadas con herencia
@@ -86,7 +86,7 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 71. [ ] Mezclador de ambientes por capas
 72. [ ] Música adaptativa según la tensión
 73. [ ] Efectos lanzables por el anfitrión
-74. [ ] Ilustración automática de cada capítulo
+74. [x] Ilustración automática de cada capítulo
 75. [ ] Cómic o álbum de la campaña
 76. [ ] Dados personalizables por color
 77. [ ] Animaciones de entrada de escena
@@ -113,7 +113,7 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 94. [ ] Virtualizar relatos muy largos
 95. [ ] Dividir `SessionScreen` en piezas
 96. [ ] Dividir `remoteBackend`
-97. [ ] Informe de errores compartible con un toque
+97. [x] Informe de errores compartible con un toque
 98. [x] Presupuesto de tamaño en CI
 99. [ ] Capturas de regresión visual
 100. [ ] Keep-alive del servidor de mesas para que no se pause
