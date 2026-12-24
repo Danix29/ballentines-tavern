@@ -10,17 +10,17 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 5. [x] Estadísticas de tiradas por personaje
 6. [x] Notas privadas por campaña
 7. [x] Buscador en el relato
-8. [ ] Bestiario propio con fichas reutilizables
-9. [ ] Encuentros preparados que se cargan en el combate
+8. [x] Bestiario propio con fichas reutilizables
+9. [x] Encuentros preparados que se cargan en el combate
 10. [ ] Combate sincronizado entre todos los móviles
 11. [ ] Mapa táctico con fichas y niebla
-12. [ ] Inventario por personaje
+12. [x] Inventario por personaje
 13. [ ] Monedas, tienda y trueque
 14. [ ] Objetos con efectos en las tiradas
-15. [ ] Estados con duración que caducan solos
+15. [x] Estados con duración que caducan solos
 16. [ ] Descansos con recuperación de recursos
-17. [ ] Tablas aleatorias editables por el usuario
-18. [ ] Temporizador de turno opcional
+17. [x] Tablas aleatorias editables por el usuario
+18. [x] Temporizador de turno opcional
 19. [ ] Tiradas enfrentadas
 20. [ ] Tiradas secretas del anfitrión
 
@@ -37,14 +37,14 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 30. [ ] Objetivos personales con seguimiento
 
 ## Director y narrativa
-31. [ ] Resumen «Anteriormente en…» al volver
+31. [x] Resumen «Anteriormente en…» al volver
 32. [ ] Códice de personajes, lugares y objetos editable
-33. [ ] Memoria fijada: hechos que el Director no puede olvidar
+33. [x] Memoria fijada: hechos que el Director no puede olvidar
 34. [ ] Regenerar la última respuesta con indicaciones
 35. [ ] Varias propuestas de escena para elegir
 36. [ ] Respuesta del Director en streaming
 37. [ ] Voces distintas por PNJ
-38. [ ] Objetivos y misiones con estado
+38. [x] Objetivos y misiones con estado
 39. [ ] Calendario del mundo con eventos programados
 40. [ ] Modo cooperativo sin Director IA (anfitrión narra)
 41. [ ] Plantillas de PNJ con personalidad

@@ -4,6 +4,7 @@ import type { PromptSections } from '../memory/memory';
 import { getEngine } from '../rules/engine';
 import { toneInstructions } from '../tone';
 import { safetyRules } from '../safety';
+import { memoryRules } from '../campaignNotes';
 
 const LENGTH_GUIDE = {
   breve: '1 párrafo corto (60-110 palabras)',
@@ -48,6 +49,7 @@ ${getEngine(config.ruleSystem).promptRules}
 - Si ves una acción que empieza por «Flashback:», el personaje ya estaba preparado: respétalo. Si empieza por «Escena de hoguera», profundiza los vínculos con bondChanges. «Negociación:» y «Giro del destino:» son peticiones de los jugadores.
 - No narres acciones ni decisiones de los personajes jugadores; ofrece la escena y deja la decisión a ellos.
 ${safetyRules(config.safety)}
+${memoryRules(config.pinned, config.quests)}
 
 SALIDA: responde ÚNICAMENTE con un objeto JSON con esta forma (campos omitibles = arrays vacíos / null):
 {"narration": string, "rollRequest": {"trait": "temple|ingenio|labia|sigilo|empatia", "difficulty": "facil|normal|dificil", "advantage": "none|advantage|disadvantage", "reason": string, "character": string} | null,
