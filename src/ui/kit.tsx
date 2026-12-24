@@ -19,7 +19,7 @@ export function Screen({ title, onBack, right, wide = false, children }: { title
         <h1 className="display flex-1 truncate text-2xl">{title}</h1>
         {right}
       </div></header>
-      <main className="flex-1 overflow-y-auto px-4 pb-6"><div className={`${box} h-full`}>{children}</div></main>
+      <main tabIndex={0} className="flex-1 overflow-y-auto px-4 pb-6"><div className={`${box} h-full`}>{children}</div></main>
     </div>
   );
 }

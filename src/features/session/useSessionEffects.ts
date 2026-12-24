@@ -48,12 +48,13 @@ export function useSessionEffects(me: { id: string }, nickname: string, illustra
   // Apertura vacía (la escena inicial falló, p. ej. por un 503): al entrar se vuelve a generar sola.
   const campaignId = snap?.campaignId;
   const openingNeeded = !!snap && needsOpening(snap.messages);
+  const isDemo = snap?.config.demo ?? false;
   const localBackend = backend?.kind === 'local';
   useEffect(() => {
-    if (!campaignId || !localBackend || !openingNeeded || openedFor.current === campaignId || !keyRing.hasAny()) return;
+    if (!campaignId || !localBackend || !openingNeeded || openedFor.current === campaignId || !(isDemo || keyRing.hasAny())) return;
     openedFor.current = campaignId;
     void triggerDirector({ id: backend?.myId ?? '', name: nickname });
-  }, [campaignId, localBackend, openingNeeded, backend?.myId, nickname]);
+  }, [campaignId, localBackend, openingNeeded, isDemo, backend?.myId, nickname]);
   const chapterNow = snap?.config.chapter;
   const seenChapter = useRef<{ id?: string; chapter?: number }>({});
   useEffect(() => {

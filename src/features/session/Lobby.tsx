@@ -36,7 +36,7 @@ export function Lobby({ snap, backend, onStart, onExit }: { snap: SessionSnapsho
         <button className="flex h-11 w-11 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la sala"><IconBack size={20} /></button>
         <p className="text-[11px] uppercase tracking-[0.16em] text-mute">Sala de espera</p>
       </header>
-      <main className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
+      <main tabIndex={0} className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
         <section className="text-center">
           <h1 className="display text-4xl leading-tight">{snap.config.title}</h1>
           <p className="narr narr-i mt-2 animate-pulse text-mute">Esperando jugadores…</p>

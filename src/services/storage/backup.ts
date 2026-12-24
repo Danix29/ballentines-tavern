@@ -55,12 +55,3 @@ export async function importBackup(text: string, password?: string): Promise<num
   });
   return n;
 }
-
-export async function clearImageCache(): Promise<number> {
-  const n = await db.images.count();
-  await db.images.clear();
-  return n;
-}
-export async function imageCacheBytes(): Promise<number> {
-  return (await db.images.toArray()).reduce((a, r) => a + r.bytes, 0);
-}

@@ -90,9 +90,9 @@ export function PresentationScreen(p: PresentationProps) {
           <button className="chip" onClick={narrate}>{speaking ? (preparing ? 'Preparando…' : 'Detener') : 'Narrar'}</button>
           <button className={`chip ${follow ? 'chip-on' : ''}`} aria-pressed={follow} onClick={() => useSettings.getState().set({ ttsFollow: !follow })}>Seguir texto</button>
           <div className="flex items-center gap-1" role="group" aria-label="Tamaño de letra">
-            <button className="chip !px-3" aria-label="Letra más pequeña" disabled={scale === 'estandar'} onClick={() => setScale(-1)}>A-</button>
+            <button className="chip !px-3" aria-label="A- Letra más pequeña" disabled={scale === 'estandar'} onClick={() => setScale(-1)}>A-</button>
             <span className="min-w-[5.5rem] text-center text-[11px] uppercase tracking-[0.1em] text-mute" aria-live="polite">{SCALE_LABEL[scale]}</span>
-            <button className="chip !px-3" aria-label="Letra más grande" disabled={scale === 'enorme'} onClick={() => setScale(1)}>A+</button>
+            <button className="chip !px-3" aria-label="A+ Letra más grande" disabled={scale === 'enorme'} onClick={() => setScale(1)}>A+</button>
           </div>
           <button className="chip" onClick={() => setPanel('ambiente')}>Ambiente</button>
           <button className="chip" onClick={toggleFullscreen}>Pantalla completa</button>
@@ -108,7 +108,7 @@ export function PresentationScreen(p: PresentationProps) {
         <div key={p.image ?? p.settingId} className="drift scene-in h-32 w-full shrink-0 overflow-hidden rounded-2xl landscape:h-auto landscape:w-[34%]">
           {p.image ? <img src={p.image} alt="" decoding="async" className="h-full w-full object-cover" /> : <WorldArt settingId={p.settingId} className="h-full w-full" />}
         </div>
-        <div className="relative min-h-0 w-full flex-1 overflow-y-auto">
+        <div tabIndex={0} role="region" aria-label="Narración" className="relative min-h-0 w-full flex-1 overflow-y-auto">
           <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(closest-side at 50% 40%, rgb(${world?.accent ?? '217 160 66'} / 0.14), transparent)` }} aria-hidden="true" />
           <div key={p.narration.id} className="scene-in relative flex min-h-full items-center justify-center">
             <p className="narr mx-auto max-w-[44ch] text-center" style={{ fontSize: 'var(--proj-narr)', lineHeight: PROJECTION_LINE_HEIGHT }}><FollowText id={p.narration.id} text={p.narration.text} /></p>
@@ -119,7 +119,7 @@ export function PresentationScreen(p: PresentationProps) {
       <footer className="relative z-10 space-y-3 border-t border-line px-4 py-3">
         <div className="mx-auto flex w-fit rounded-xl border border-line p-0.5" role="group" aria-label="Modo de decisión">
           {([['conjunta', 'Decisión conjunta'], ['moviles', 'Cada jugador en su móvil']] as const).map(([id, label]) => (
-            <button key={id} className={`rounded-lg px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] ${mode === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} aria-pressed={mode === id} onClick={() => mode !== id && setMode(toggleMode(mode))}>{label}</button>
+            <button key={id} className={`rounded-lg px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] ${mode === id ? 'seg-on text-fg' : 'text-mute'}`} aria-pressed={mode === id} onClick={() => mode !== id && setMode(toggleMode(mode))}>{label}</button>
           ))}
         </div>
         <div className="mx-auto max-h-[32vh] max-w-4xl overflow-y-auto desk:max-w-6xl">{mode === 'conjunta' ? p.joint : p.mobile}</div>
@@ -132,7 +132,7 @@ export function PresentationScreen(p: PresentationProps) {
             {p.hostToken && (
               <div className="mx-auto mb-3 flex w-fit rounded-xl border border-line p-0.5" role="tablist" aria-label="Tipo de QR">
                 {([['jugadores', 'Jugadores'], ['anfitrion', 'Mi mando (Anfitrión)']] as const).map(([id, label]) => (
-                  <button key={id} role="tab" aria-selected={qrTab === id} className={`rounded-lg px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] ${qrTab === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => setQrTab(id)}>{label}</button>
+                  <button key={id} role="tab" aria-selected={qrTab === id} className={`rounded-lg px-3 py-1.5 text-[11px] uppercase tracking-[0.12em] ${qrTab === id ? 'seg-on text-fg' : 'text-mute'}`} onClick={() => setQrTab(id)}>{label}</button>
                 ))}
               </div>
             )}

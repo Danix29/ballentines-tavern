@@ -59,7 +59,7 @@ export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t
           </button>
         ))}
       </div></nav>
-      <main ref={main} className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8" aria-label={tab}>{children}</main>
+      <main ref={main} tabIndex={0} className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8" aria-label={tab}>{children}</main>
     </div>
   );
 }

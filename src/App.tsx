@@ -7,7 +7,7 @@ import { NicknameGate } from '@/features/home/NicknameGate';
 import { Toast } from '@/ui/Toast';
 import { OfflineBanner } from '@/ui/OfflineBanner';
 import { humanError } from '@/core/humanError';
-import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
+import { addMyCharacter, createDemoCampaign, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
 import { applyTheme } from '@/features/themes/themes';
 import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
 import { supabaseConfigured } from '@/services/supabase/config';
@@ -104,6 +104,9 @@ function AppInner() {
   useEffect(() => {
     void confirmBoot();
     void loadRemoteFlags(OTA_REPO);
+    // La copia automática espera a que la app esté en reposo.
+    const t = setTimeout(() => void import('@/services/storage/snapshots').then((m) => m.autoSnapshot(useSettings.getState().autoBackup ?? 'semanal')), 8000);
+    return () => clearTimeout(t);
   }, []);
 
   const guard = async (fn: () => Promise<void>) => {
@@ -185,6 +188,7 @@ function AppInner() {
           {tab === 'Jugar' && (
             <PlayTab
               onNew={() => startNew()}
+              onDemo={() => void guard(async () => { await createDemoCampaign(nick); setView({ name: 'session' }); })}
               onOpenLocal={(id) => void guard(async () => { await openLocalCampaign(id); await db.campaigns.update(id, { updatedAt: Date.now() }); setView({ name: 'session' }); })}
             />
           )}

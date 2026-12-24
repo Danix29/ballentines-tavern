@@ -13,6 +13,7 @@ import { keyRing } from '@/store/runtime';
 import { useSettings } from '@/store/settings';
 import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { turnIndicator } from '@/core/hostControl';
+import { DemoGuide } from './DemoGuide';
 import { SessionFooter } from './SessionFooter';
 import { SessionHeader } from './SessionHeader';
 import { ProjectionLayer, RollLayer } from './SessionLayers';
@@ -324,7 +325,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               </div>
             </div>
           )}
-          {!keyRing.hasAny() && !spectator && !snap.config.humanGm && <p className="card mt-4 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
+          {snap.config.demo && <DemoGuide messages={messages} rollPending={!!pendingRoll} onNew={onExit} onKey={onOpenSettings} />}
+          {!keyRing.hasAny() && !spectator && !snap.config.humanGm && !snap.config.demo && <p className="card mt-4 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
         </div>
 
         {!immersive && (

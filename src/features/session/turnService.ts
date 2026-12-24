@@ -8,6 +8,7 @@ import { FALLBACK_SUGGESTION } from '@/core/models';
 import { OPENING_ACTION } from '@/core/opening';
 import { DirectorBusyError } from '@/core/gemini/director';
 import { friendlyMessage } from '@/core/gemini/errors';
+import { DEMO_SCENES, demoTurn, scenesPlayed } from '@/core/demo';
 import { AbortedError, runWithPatience } from '@/core/patience';
 import { keyRing, useRuntime } from '@/store/runtime';
 import { useSession } from '@/store/session';
@@ -64,6 +65,13 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
   if (!backend || (isWhisper ? whisperRunning : running)) return 'busy';
   // Con narrador humano nadie llama a la IA: el turno queda a la espera de quien narra.
   if (backend.kind === 'local' && useSession.getState().snap?.config.humanGm) return 'done';
+  // Muestra: guion local. Al terminarlo solo continúa si hay una clave con la que improvisar.
+  const live = useSession.getState().snap;
+  const played = live && backend.kind === 'local' && live.config.demo ? scenesPlayed(live.messages) : null;
+  if (played !== null && (isWhisper || played >= DEMO_SCENES) && !keyRing.hasAny()) {
+    useSession.getState().setBusy(false, isWhisper ? 'En la partida de muestra el Director no responde susurros: para eso hace falta una clave.' : 'La partida de muestra termina aquí. Añade una clave de Gemini para seguir con esta historia.');
+    return 'failed_nokeys';
+  }
   const ac = new AbortController();
   if (isWhisper) { whisperRunning = true; whisperController = ac; } else { running = true; userCancelled = false; controller = ac; }
   /** Un carril no apaga el indicador de ocupado mientras el otro siga activo. */
@@ -77,20 +85,24 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
   const work = async (): Promise<void | { endChapter?: boolean }> => {
     const snap = useSession.getState().snap;
     if (!snap) return;
-    const input = { ...collectPendingInput(snap), ...extra };
+    const input: TurnInput = { ...collectPendingInput(snap), ...extra };
     const active = snap.characters.find((c) => c.id === useSession.getState().activeCharacterId);
     if (input.actions.length === 0 && !input.rollReport && !input.whisper) {
       if (snap.messages.some((m) => m.role === 'narrator')) return;
       throw new Error('No hay acciones pendientes');
     }
     useRuntime.getState().set({ lockState: 'adquirido' });
+    if (played !== null && played < DEMO_SCENES && !input.whisper) {
+      if (typeof document !== 'undefined') await new Promise((r) => setTimeout(r, 900)); // da tiempo a leer lo que acabas de hacer
+      input.scripted = demoTurn(played, active?.name ?? snap.characters[0]?.name ?? me.name, { action: input.actions.at(-1)?.text, roll: input.rollReport });
+    }
     const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal, budgetEnd), { activeCharacterName: active?.name, ...input }, me), {
       isRetryable: (e) => e instanceof DirectorBusyError,
       signal,
       deadline: budgetEnd,
       onWait: (until) => useSession.getState().setWait(until),
     });
-    if (turn.endChapter && !input.whisper) {
+    if (turn.endChapter && !input.whisper && !input.scripted) {
       useProfile.getState().recordChapter();
       useProfile.getState().addTitle('Cronista de Capítulo');
     }

@@ -124,11 +124,16 @@ describe('0.9.3 · Ajustes y compartir', () => {
   it('todos los apartados van plegados con resumen y Compartir no está', async () => {
     const { SettingsScreen } = await import('@/features/settings/SettingsScreen');
     const html = renderToStaticMarkup(createElement(SettingsScreen, { onBack: () => undefined }));
-    expect(html.match(/aria-expanded="false"/g)).toHaveLength(9);
+    expect(html.match(/aria-expanded="false"/g)).toHaveLength(7);
+    // El apartado de datos se carga aparte (1.2.0): sus cinco bloques se comprueban directamente.
+    const { DataSection } = await import('@/features/settings/DataSection');
+    const data = renderToStaticMarkup(createElement(DataSection));
+    expect(data.match(/aria-expanded="false"/g)).toHaveLength(5);
+    for (const title of ['Guardar y restaurar', 'Copias automáticas', 'Espacio ocupado']) expect(data).toContain(title);
     expect(html).not.toContain('aria-expanded="true"');
     expect(html).not.toContain('class="card"');
     expect(html).not.toContain('Compartir');
-    for (const title of ['Claves de Gemini', 'Modelos', 'Estilos del narrador', 'Narrador (voz)', 'Lectura', 'Juego y dispositivo', 'Guardar y restaurar', 'Instalación', 'Almacenamiento y ayuda']) expect(html).toContain(title);
+    for (const title of ['Claves de Gemini', 'Modelos', 'Estilos del narrador', 'Narrador (voz)', 'Lectura', 'Juego y dispositivo', 'Instalación']) expect(html).toContain(title);
     expect(fs.readFileSync('src/features/settings/SettingsScreen.tsx', 'utf8')).not.toContain('ShareSection');
   });
   it('Compartir la app es una acción propia de la Cuenta', () => {

@@ -32,9 +32,9 @@ const DEFAULT_WORLD_START = { day: 1, hour: 18, weather: 'despejado' };
 
 /** Campos añadidos en versiones posteriores: las campañas guardadas antes no los tienen. Idempotente. */
 export function normalizeConfig(cfg: CampaignConfig): { value: CampaignConfig; changed: boolean } {
-  const missing = cfg.started === undefined || cfg.split === undefined || cfg.worldStart === undefined || cfg.narratorStyle === undefined || cfg.ruleSystem === undefined || cfg.toneProfile === undefined || cfg.safety === undefined || cfg.pinned === undefined || cfg.quests === undefined || cfg.events === undefined || cfg.nextSession === undefined || cfg.scenePace === undefined || cfg.humanGm === undefined;
+  const missing = cfg.started === undefined || cfg.split === undefined || cfg.worldStart === undefined || cfg.narratorStyle === undefined || cfg.ruleSystem === undefined || cfg.toneProfile === undefined || cfg.safety === undefined || cfg.pinned === undefined || cfg.quests === undefined || cfg.events === undefined || cfg.nextSession === undefined || cfg.scenePace === undefined || cfg.humanGm === undefined || cfg.demo === undefined;
   if (!missing) return { value: cfg, changed: false };
-  return { value: { ...cfg, started: cfg.started ?? true, split: cfg.split ?? [], worldStart: cfg.worldStart ?? DEFAULT_WORLD_START, narratorStyle: cfg.narratorStyle ?? '', ruleSystem: cfg.ruleSystem ?? 'd20-ligero', toneProfile: cfg.toneProfile ?? NEUTRAL_PROFILE, safety: cfg.safety ?? { lines: [], veils: [] }, pinned: cfg.pinned ?? [], quests: cfg.quests ?? [], events: cfg.events ?? [], nextSession: cfg.nextSession ?? '', scenePace: cfg.scenePace ?? 'libre', humanGm: cfg.humanGm ?? false }, changed: true };
+  return { value: { ...cfg, started: cfg.started ?? true, split: cfg.split ?? [], worldStart: cfg.worldStart ?? DEFAULT_WORLD_START, narratorStyle: cfg.narratorStyle ?? '', ruleSystem: cfg.ruleSystem ?? 'd20-ligero', toneProfile: cfg.toneProfile ?? NEUTRAL_PROFILE, safety: cfg.safety ?? { lines: [], veils: [] }, pinned: cfg.pinned ?? [], quests: cfg.quests ?? [], events: cfg.events ?? [], nextSession: cfg.nextSession ?? '', scenePace: cfg.scenePace ?? 'libre', humanGm: cfg.humanGm ?? false, demo: cfg.demo ?? false }, changed: true };
 }
 
 /** Migración completa de una configuración guardada: modelos heredados + campos nuevos con valores por defecto. */

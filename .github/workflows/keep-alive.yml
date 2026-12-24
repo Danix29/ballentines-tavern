@@ -1,0 +1,25 @@
+# Una lectura pública cada tres días para que el plan gratuito de Supabase no pause el servidor de mesas.
+# GitHub desactiva las tareas programadas de un repositorio sin actividad durante 60 días.
+name: Keep-alive
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      URL: ${{ vars.VITE_SUPABASE_URL }}
+      KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+    steps:
+      - run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Sin servidor de mesas configurado."; exit 0; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 --retry 2 "$URL/rest/v1/rooms?select=id&limit=1" -H "apikey: $KEY" || true)
+          echo "Respuesta: $code"
+          case "$code" in
+            2*|401|403) echo "El servidor responde." ;;
+            *) echo "::warning::El servidor de mesas no responde ($code). Puede estar en pausa: se reactiva desde el panel de Supabase." ;;
+          esac

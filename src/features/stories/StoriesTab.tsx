@@ -130,7 +130,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
       <PacksSection packs={catalog.packs} entries={catalog.entries} have={have} onChange={reload} />
       <div className="mb-3 grid grid-cols-2 rounded-2xl border border-line p-1" role="tablist">
         {(['mine', 'library'] as const).map((m) => (
-          <button key={m} role="tab" aria-selected={mode === m} className={`rounded-xl py-2 text-[11px] font-medium uppercase tracking-[0.14em] ${mode === m ? 'bg-[#18181b] text-fg' : 'text-mute'}`} onClick={() => { setMode(m); setPages(1); }}>
+          <button key={m} role="tab" aria-selected={mode === m} className={`rounded-xl py-2 text-[11px] font-medium uppercase tracking-[0.14em] ${mode === m ? 'seg-on text-fg' : 'text-mute'}`} onClick={() => { setMode(m); setPages(1); }}>
             {m === 'mine' ? 'Mis historias (offline)' : 'Biblioteca'}
           </button>
         ))}

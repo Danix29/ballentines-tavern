@@ -42,6 +42,11 @@ body {
 .label { @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.16em] text-mute; }
 .chip { @apply rounded-xl border border-line px-3.5 py-1.5 text-xs text-mute transition; }
 .chip-on { @apply border-white/20 text-fg; background: #18181b; }
+/* Segmento elegido de un selector. */
+.seg-on { background: #18181b; }
+html[data-theme='claro'] .seg-on, html[data-theme='pergamino'] .seg-on { background: rgb(var(--c-fg) / 0.12); }
+/* El acento del mundo es claro: sobre fondos claros se oscurece para que se lea. */
+html[data-theme='claro'] .text-world, html[data-theme='pergamino'] .text-world { color: rgb(var(--c-fg)); color: color-mix(in srgb, rgb(var(--world)) 50%, black); }
 html[data-theme='claro'] .chip-on, html[data-theme='pergamino'] .chip-on { background: rgb(var(--c-raised)); border-color: rgb(var(--c-fg) / 0.4); }
 .halo { background: radial-gradient(circle at 50% 50%, rgb(var(--world) / 0.38), rgb(var(--world) / 0.08) 45%, transparent 70%); }
 .hairline { @apply border-t border-line; }

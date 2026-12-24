@@ -60,7 +60,7 @@ export function AccountScreen({ onBack, onConfig }: { onBack: () => void; onConf
       <header className="relative z-10 px-3 py-3"><div className="page-form flex items-center gap-1">
         <button className="flex h-10 items-center gap-2 rounded-full px-2 text-mute" onClick={onBack}><IconBack size={20} /><span className="text-[11px] uppercase tracking-[0.16em]">Cuenta</span></button>
       </div></header>
-      <main className="relative z-10 flex-1 overflow-y-auto px-4 pb-10"><div className="page-form space-y-5">
+      <main tabIndex={0} className="relative z-10 flex-1 overflow-y-auto px-4 pb-10"><div className="page-form space-y-5">
         <section>
           <button type="button" className="text-left" onClick={() => setSheet('cuenta')} aria-label="Editar apodo y cuenta"><h1 className="display text-5xl leading-none">{s.nickname || 'Viajero'}</h1></button>
           <p className="mt-2 text-sm text-mute">{me?.email ?? 'Invitado · Vincular cuenta'}</p>
