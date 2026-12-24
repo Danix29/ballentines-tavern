@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { EMPTY_COMBAT, activeFighter, addFighter, annotate, damage, describeCombat, isDown, nextTurn, removeFighter, type Combat } from '@/core/initiative';
+import { EMPTY_COMBAT, activeFighter, addEffect, addFighter, annotate, damage, describeCombat, isDown, nextTurn, removeFighter, type Combat } from '@/core/initiative';
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import { Modal } from '@/ui/kit';
+import { BestiaryPanel, TurnTimer } from './CombatExtras';
 import type { ActionCtx } from './types';
 
 /** Iniciativa, asaltos y puntos de golpe de la campaña (se guarda en este dispositivo). */
@@ -21,6 +22,7 @@ export function CombatModal({ ctx }: { ctx: ActionCtx }) {
 
   return (
     <Modal title={`Combate · asalto ${combat.round}`} onClose={ctx.close}>
+      {combat.fighters.length > 0 && <TurnTimer key={`${combat.round}.${active}`} />}
       {combat.fighters.map((f) => (
         <div key={f.id} className={`card mb-2 !p-3 ${f.id === active ? '!border-world/60' : ''} ${isDown(f) ? 'opacity-50' : ''}`} aria-current={f.id === active ? 'true' : undefined}>
           <div className="flex items-center gap-2">
@@ -32,6 +34,10 @@ export function CombatModal({ ctx }: { ctx: ActionCtx }) {
           <div className="mt-2 flex gap-1">
             {f.maxHp > 0 && [-5, -1, 1, 5].map((n) => <button key={n} className="chip" aria-label={`${n < 0 ? 'Quitar' : 'Curar'} ${Math.abs(n)} a ${f.name}`} onClick={() => commit(damage(combat, f.id, -n))}>{n > 0 ? `+${n}` : n}</button>)}
             <input className="input !py-1" value={f.note} onChange={(e) => commit(annotate(combat, f.id, e.target.value))} placeholder="Estado" aria-label={`Estado de ${f.name}`} />
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+            {f.effects?.map((e) => <span key={e.name} className="chip">{e.name} · {e.rounds}</span>)}
+            <button className="chip" aria-label={`Añadir estado temporal a ${f.name}`} onClick={() => { const raw = window.prompt('Estado y asaltos (p. ej. Envenenado 3)'); const m = raw && /^(.*?)\s*(\d*)$/.exec(raw.trim()); if (m) commit(addEffect(combat, f.id, m[1]!, Number(m[2]) || 1)); }}>+ Estado</button>
           </div>
         </div>
       ))}
@@ -51,6 +57,7 @@ export function CombatModal({ ctx }: { ctx: ActionCtx }) {
         {missing.map((c) => <button key={c.id} className="chip" onClick={() => add(c.name, 1 + Math.floor(Math.random() * 20), 10)}>Añadir a {c.name}</button>)}
         {combat.fighters.length > 0 && <button className="chip" onClick={() => { if (window.confirm('¿Terminar el combate y vaciar la lista?')) commit(EMPTY_COMBAT); }}>Terminar combate</button>}
       </div>
+      <BestiaryPanel combat={combat} players={ctx.snap.characters.map((c) => c.name)} onChange={commit} />
       {msg && <p className="mt-2 text-xs text-mute" role="status">{msg}</p>}
     </Modal>
   );

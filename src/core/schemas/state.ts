@@ -127,6 +127,9 @@ export const CampaignConfig = z.object({
   coverKey: z.string().optional(),
   /** Estilo del narrador (biblioteca editable). */
   narratorStyle: z.string().default(''),
+  /** Hechos que el Director no puede olvidar y misiones de la mesa. */
+  pinned: z.array(z.string()).default([]),
+  quests: z.array(z.object({ id: z.string(), title: z.string(), status: z.enum(['abierta', 'cumplida', 'fallida']) })).default([]),
   /** Líneas y velos de la mesa. */
   safety: z.object({ lines: z.array(z.string()), veils: z.array(z.string()) }).default({ lines: [], veils: [] }),
   /** Reloj del mundo inicial. */

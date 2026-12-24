@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TABLE_NAMES, rollTable, type TableName } from '@/core/oracle';
+import { TABLE_NAMES, pickRow, rollTable, tableRows } from '@/core/oracle';
 import { searchMessages } from '@/core/search';
 import { rollSummary } from '@/core/tableStats';
 import { NO_SAFETY, parseTopics, xCardMessage } from '@/core/safety';
@@ -27,13 +27,19 @@ export function SearchModal({ ctx }: { ctx: ActionCtx }) {
 }
 
 export function OracleModal({ ctx }: { ctx: ActionCtx }) {
-  const [last, setLast] = useState<{ table: TableName; text: string } | null>(null);
+  const [last, setLast] = useState<{ table: string; text: string } | null>(null);
+  const [own, setOwn] = useState(() => kv.getItem('bt.table.own') ?? '');
   const [sent, setSent] = useState('');
   return (
     <Modal title="Tablas aleatorias" onClose={ctx.close}>
       <div className="mb-3 flex flex-wrap gap-2">
         {TABLE_NAMES.map((t) => <button key={t} className={`chip ${last?.table === t ? 'chip-on' : ''}`} onClick={() => { setLast({ table: t, text: rollTable(t) }); setSent(''); }}>{t}</button>)}
       </div>
+      <details className="mb-3 rounded-2xl border border-line p-3">
+        <summary className="label !mb-0 cursor-pointer">Tu tabla (una opción por línea)</summary>
+        <AutoTextarea className="mt-2 min-h-24" maxHeight={220} value={own} onChange={(v) => { setOwn(v); kv.setItem('bt.table.own', v); }} placeholder={'Lluvia\nNiebla\nSol de justicia'} aria-label="Opciones de tu tabla" />
+        <button className="btn mt-2 w-full" disabled={!tableRows(own).length} onClick={() => { setLast({ table: 'Tu tabla', text: pickRow(tableRows(own)) }); setSent(''); }}>Tirar en tu tabla</button>
+      </details>
       {last && (
         <div className="card" role="status">
           <p className="label">{last.table}</p>

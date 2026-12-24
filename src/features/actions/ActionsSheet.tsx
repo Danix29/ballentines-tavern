@@ -23,9 +23,13 @@ const Stats = L(() => import('./TableTools'), 'StatsModal');
 const Notes = L(() => import('./TableTools'), 'NotesModal');
 const Safety = L(() => import('./TableTools'), 'SafetyModal');
 const Combat = L(() => import('./CombatModal'), 'CombatModal');
+const Pinned = L(() => import('./CampaignModals'), 'PinnedModal');
+const Quests = L(() => import('./CampaignModals'), 'QuestsModal');
+const Recap = L(() => import('./CampaignModals'), 'RecapModal');
+const Inventory = L(() => import('./CampaignModals'), 'InventoryModal');
 const Board = lazy(() => import('./Board').then((m) => ({ default: m.InvestigationBoard })));
 
-type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin' | 'marcadores' | 'seguridad' | 'combate' | 'oraculo' | 'buscar' | 'estadisticas' | 'notas';
+type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin' | 'marcadores' | 'seguridad' | 'combate' | 'oraculo' | 'buscar' | 'estadisticas' | 'notas' | 'fijados' | 'misiones' | 'repaso' | 'inventario';
 const ITEMS: { id: Id; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'seguridad', label: 'Seguridad de mesa', hint: 'Tarjeta X, líneas y velos', icon: <IconFlame size={20} /> },
   { id: 'combate', label: 'Combate e iniciativa', hint: 'Turnos, asaltos y puntos de golpe', icon: <IconD20 size={20} /> },
@@ -33,6 +37,10 @@ const ITEMS: { id: Id; label: string; hint: string; icon: React.ReactNode }[] = 
   { id: 'buscar', label: 'Buscar en el relato', hint: 'Encuentra quién dijo qué', icon: <IconCompass size={20} /> },
   { id: 'notas', label: 'Notas de mesa', hint: 'Apuntes privados de esta campaña', icon: <IconBook size={20} /> },
   { id: 'estadisticas', label: 'Estadísticas de tiradas', hint: 'Medias, críticos y pifias', icon: <IconD20 size={20} /> },
+  { id: 'repaso', label: 'Anteriormente en…', hint: 'Repaso sin gastar clave', icon: <IconBook size={20} /> },
+  { id: 'misiones', label: 'Misiones', hint: 'Lo que la mesa tiene pendiente', icon: <IconCompass size={20} /> },
+  { id: 'fijados', label: 'Memoria fijada', hint: 'Hechos que el Director no puede olvidar', icon: <IconSparkle size={20} /> },
+  { id: 'inventario', label: 'Inventario', hint: 'Objetos y monedas', icon: <IconBook size={20} /> },
   { id: 'marcadores', label: 'Marcadores', hint: 'Pasajes que has guardado en esta campaña', icon: <IconBook size={20} /> },
   { id: 'flashback', label: 'Flashback', hint: 'Estaba preparado (cuesta 1 de estrés)', icon: <IconClock size={20} /> },
   { id: 'negociar', label: 'Negociación', hint: 'Barra de persuasión con argumentos', icon: <IconWhisper size={20} /> },
@@ -63,6 +71,10 @@ export function ActionsSheet({ ctx }: { ctx: ActionCtx }) {
           {open === 'buscar' && <Search {...props} />}
           {open === 'notas' && <Notes {...props} />}
           {open === 'estadisticas' && <Stats {...props} />}
+          {open === 'repaso' && <Recap {...props} />}
+          {open === 'misiones' && <Quests {...props} />}
+          {open === 'fijados' && <Pinned {...props} />}
+          {open === 'inventario' && <Inventory {...props} />}
           {open === 'flashback' && <Flashback {...props} />}
           {open === 'negociar' && <Negotiation {...props} />}
           {open === 'hoguera' && <Campfire {...props} />}

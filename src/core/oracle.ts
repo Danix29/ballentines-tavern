@@ -14,7 +14,6 @@ export const TABLES = {
 export type TableName = keyof typeof TABLES;
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 
-export function rollTable(name: TableName, random: () => number = Math.random): string {
-  const rows = TABLES[name];
-  return rows[Math.min(rows.length - 1, Math.floor(random() * rows.length))]!;
-}
+export const tableRows = (raw: string): string[] => raw.split('\n').map((r) => r.trim().slice(0, 200)).filter(Boolean).slice(0, 200);
+export const pickRow = (rows: readonly string[], random: () => number = Math.random): string => rows[Math.min(rows.length - 1, Math.floor(random() * rows.length))] ?? '';
+export const rollTable = (name: TableName, random: () => number = Math.random): string => pickRow(TABLES[name], random);
