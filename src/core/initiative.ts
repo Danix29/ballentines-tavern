@@ -50,6 +50,12 @@ export function addEffect(c: Combat, id: string, raw: string, rounds: number): C
   return { ...c, fighters: c.fighters.map((f) => (f.id === id ? { ...f, effects: [...(f.effects ?? []).filter((e) => e.name !== name), effect] } : f)) };
 }
 
+/** Descanso: corto recupera la mitad de los puntos de golpe máximos; largo, todos. Limpia los estados temporales. */
+export const rest = (c: Combat, kind: 'corto' | 'largo'): Combat => ({
+  ...c,
+  fighters: c.fighters.map((f) => ({ ...f, hp: kind === 'largo' ? f.maxHp : Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp / 2)), effects: [] })),
+});
+
 export const damage = (c: Combat, id: string, amount: number): Combat => ({
   ...c,
   fighters: c.fighters.map((f) => (f.id === id && f.maxHp > 0 ? { ...f, hp: clamp(f.hp - amount, 0, f.maxHp) } : f)),
