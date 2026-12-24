@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CHANGELOG } from '@/core/changelog';
 import { createBackStack } from '@/core/backStack';
 import { credentialsError } from '@/core/credentials';
 import { nextFocusIndex } from '@/core/focusTrap';
@@ -126,5 +127,12 @@ describe('cableado móvil', () => {
   });
   it('el arranque conecta Atrás y Escape', () => {
     expect(read('src/main.tsx')).toMatch(/initBackNavigation\(\)/);
+  });
+});
+
+describe('1.1.0 · versión', () => {
+  it('package.json y las novedades coinciden', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.1.0');
+    expect(CHANGELOG[0]!.version).toBe('1.1.0');
   });
 });

@@ -133,7 +133,7 @@ describe('1.0.0 · reproductor y versión', () => {
   it('versión 1.0.0 coherente', () => {
     const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
     const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
-    expect(pkg.version).toMatch(/^1\.0\./);
+    expect(pkg.version).toMatch(/^1\.\d+\./);
     expect(lock.version).toBe(pkg.version);
     expect(lock.packages[''].version).toBe(pkg.version);
     expect(CHANGELOG.some((c) => c.version === '1.0.0')).toBe(true);

@@ -1,6 +1,6 @@
 # 100 mejoras posteriores a 1.0.2
 
-Están en `main`; todavía sin publicar como OTA. «(móvil)» = conviene confirmarla en un teléfono real.
+Publicadas como OTA 1.1.0. «(móvil)» = conviene confirmarla en un teléfono real.
 
 ## Pantalla táctil y aspecto
 1. Vuelve a poderse hacer zoom con los dedos.

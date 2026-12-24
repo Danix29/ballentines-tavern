@@ -128,7 +128,7 @@ describe('1.0.1 · ajuste y versión', () => {
     expect(src).not.toContain("'#7a6238'");
   });
   it('versión 1.0.1 coherente', () => {
-    expect(JSON.parse(read('package.json')).version).toMatch(/^1\.0\./);
+    expect(JSON.parse(read('package.json')).version).toMatch(/^1\.\d+\./);
     const lock = JSON.parse(read('package-lock.json'));
     expect(lock.packages[''].version).toBe(lock.version);
     expect(CHANGELOG.some((c) => c.version === '1.0.1')).toBe(true);

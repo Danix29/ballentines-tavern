@@ -152,10 +152,10 @@ describe('1.0.2 · confirmación real del envío del mando anfitrión', () => {
 });
 
 describe('1.0.2 · versión', () => {
-  it('1.0.2 coherente', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.2');
+  it('1.0.2 queda en el historial y el lock coincide con package.json', () => {
+    const version = JSON.parse(read('package.json')).version as string;
     const lock = JSON.parse(read('package-lock.json'));
-    expect([lock.version, lock.packages[''].version]).toEqual(['1.0.2', '1.0.2']);
-    expect(CHANGELOG[0]!.version).toBe('1.0.2');
+    expect([lock.version, lock.packages[''].version]).toEqual([version, version]);
+    expect(CHANGELOG.some((c) => c.version === '1.0.2')).toBe(true);
   });
 });
