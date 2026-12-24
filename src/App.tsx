@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, startTransition, useEffect, useState } from 'react';
 import type { CampaignConfig, Character } from '@/core/schemas/state';
 import type { PlayMode } from '@/features/creator/CampaignCreator';
 import { Shell, type Tab } from '@/features/home/Shell';
@@ -7,12 +7,10 @@ import { NicknameGate } from '@/features/home/NicknameGate';
 import { Toast } from '@/ui/Toast';
 import { OfflineBanner } from '@/ui/OfflineBanner';
 import { humanError } from '@/core/humanError';
-import { addMyCharacter, createDemoCampaign, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
 import { applyTheme } from '@/features/themes/themes';
 import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
 import { supabaseConfigured } from '@/services/supabase/config';
-import { deviceId } from '@/features/session/flows';
-import { useSession } from '@/store/session';
+import { deviceId } from '@/services/device';
 import { cleanRoomUrl, parseHostToken, parseRoomLink } from '@/core/roomLink';
 import { useSettings } from '@/store/settings';
 import { keyRing } from '@/store/runtime';
@@ -24,24 +22,7 @@ import { db } from '@/services/storage/db';
 import { keepScreenOn } from '@/services/wakeLock';
 import { initialTab, rememberTab } from '@/services/lastTab';
 
-// Pantallas secundarias: cada una en su propio chunk (arranque y OTA más ligeros).
-const PlayTab = lazy(() => import('@/features/home/PlayTab').then((m) => ({ default: m.PlayTab })));
-const DiceTab = lazy(() => import('@/features/home/DiceTab').then((m) => ({ default: m.DiceTab })));
-const TablesTab = lazy(() => import('@/features/home/TablesTab').then((m) => ({ default: m.TablesTab })));
-const RiddlesTab = lazy(() => import('@/features/home/RiddlesTab').then((m) => ({ default: m.RiddlesTab })));
-const ChroniclesTab = lazy(() => import('@/features/home/ChroniclesTab').then((m) => ({ default: m.ChroniclesTab })));
-const AccountScreen = lazy(() => import('@/features/home/AccountScreen').then((m) => ({ default: m.AccountScreen })));
-const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
-const SessionScreen = lazy(() => import('@/features/session/SessionScreen').then((m) => ({ default: m.SessionScreen })));
-const JoinScreen = lazy(() => import('@/features/presentation/JoinScreen'));
-const ControllerView = lazy(() => import('@/features/presentation/ControllerView'));
-const StoriesTab = lazy(() => import('@/features/stories/StoriesTab').then((m) => ({ default: m.StoriesTab })));
-const StoryPlayer = lazy(() => import('@/features/stories/StoryPlayer').then((m) => ({ default: m.StoryPlayer })));
-const CampaignCreator = lazy(() => import('@/features/creator/CampaignCreator').then((m) => ({ default: m.CampaignCreator })));
-const CharacterCreator = lazy(() => import('@/features/creator/CharacterCreator').then((m) => ({ default: m.CharacterCreator })));
-const WorldCreator = lazy(() => import('@/features/creator/WorldCreator').then((m) => ({ default: m.WorldCreator })));
-const WorldsTab = lazy(() => import('@/features/home/WorldsTab').then((m) => ({ default: m.WorldsTab })));
-const FreeRoller = lazy(() => import('@/features/dice3d/FreeRoller').then((m) => ({ default: m.FreeRoller })));
+import { PlayTab, DiceTab, TablesTab, RiddlesTab, ChroniclesTab, AccountScreen, SettingsScreen, SessionScreen, JoinScreen, ControllerView, StoriesTab, StoryPlayer, CampaignCreator, CharacterCreator, WorldCreator, WorldsTab, FreeRoller, JoinCharacter, flows, warmSession } from '@/screens';
 
 type View =
   | { name: 'home' }
@@ -68,7 +49,7 @@ export default function App() {
 
 function AppInner() {
   // Enlace o QR de sala (?sala=CODIGO): se lee una vez y se limpia de la barra de direcciones.
-  const [view, setView] = useState<View>(() => {
+  const [view, setViewNow] = useState<View>(() => {
     const code = parseRoomLink(window.location.search);
     const hostToken = parseHostToken(window.location.search);
     if (code && hostToken) return { name: 'mando', code, hostToken };
@@ -78,7 +59,10 @@ function AppInner() {
     if (parseRoomLink(window.location.search)) window.history.replaceState(null, '', cleanRoomUrl(window.location.href));
   }, []);
   const [back, setBack] = useState<'home' | 'session' | 'account' | { name: 'story'; runId: string }>('home');
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTabNow] = useState<Tab>(initialTab);
+  // Transición: la pantalla actual sigue a la vista hasta que la siguiente está lista, sin destello de «Cargando…».
+  const setView = (v: View) => startTransition(() => setViewNow(v));
+  const setTab = (t: Tab) => startTransition(() => setTabNow(t));
   useEffect(() => { rememberTab(tab); }, [tab]);
   const [newOpts, setNewOpts] = useState<{ prefill?: WorldPick; mode?: PlayMode }>({});
   const [err, setErr] = useState('');
@@ -119,17 +103,15 @@ function AppInner() {
       setErr(humanError(e));
       setView({ name: 'home' });
     } finally {
-      setLoading(false);
+      startTransition(() => setLoading(false)); // a la vez que la pantalla nueva, nunca antes
     }
   };
 
-  const exitSession = () => {
-    useSession.getState().close();
-    setView({ name: 'home' });
-  };
+  const exitSession = () => void flows().then((f) => { setViewNow({ name: 'home' }); f.closeSession(); });
 
   const finishCampaign = (cfg: CampaignConfig, mode: PlayMode, chars: Character[]) =>
     guard(async () => {
+      const { createLocalCampaign, createOnlineCampaign } = await flows();
       if (mode === 'solo' || mode === 'passplay') await createLocalCampaign(cfg, mode, chars, nick);
       else await createOnlineCampaign(cfg, mode === 'asincrono' ? 'esperar' : mode, (ownerId) => ({ ...(chars[0] as Character), ownerId }), nick);
       setView({ name: 'session' });
@@ -166,9 +148,9 @@ function AppInner() {
         </Screen>
       );
     case 'joinChar':
-      return <CharacterCreator ownerId={useSession.getState().backend?.myId ?? ''} onCancel={exitSession} onDone={(ch) => void guard(async () => { await addMyCharacter(ch); setView({ name: 'session' }); })} />;
+      return <JoinCharacter onCancel={exitSession} onDone={(ch) => void guard(async () => { await (await flows()).addMyCharacter(ch); setView({ name: 'session' }); })} />;
     case 'join':
-      return <JoinScreen code={view.code} onCancel={() => setView({ name: 'home' })} onController={() => setView({ name: 'mando', code: view.code })} onFull={() => void guard(async () => { const r = await joinByCode(view.code, useSettings.getState().nickname || 'Viajero', false); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })} />;
+      return <JoinScreen code={view.code} onCancel={() => setView({ name: 'home' })} onController={() => setView({ name: 'mando', code: view.code })} onFull={() => void guard(async () => { const r = await (await flows()).joinByCode(view.code, useSettings.getState().nickname || 'Viajero', false); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })} />;
     case 'mando':
       return <ErrorBoundary label="mando"><ControllerView code={view.code} hostToken={view.hostToken} onExit={() => setView({ name: 'home' })} /></ErrorBoundary>;
     case 'story':
@@ -188,8 +170,9 @@ function AppInner() {
           {tab === 'Jugar' && (
             <PlayTab
               onNew={() => startNew()}
-              onDemo={() => void guard(async () => { await createDemoCampaign(nick); setView({ name: 'session' }); })}
-              onOpenLocal={(id) => void guard(async () => { await openLocalCampaign(id); await db.campaigns.update(id, { updatedAt: Date.now() }); setView({ name: 'session' }); })}
+              onDemo={() => void guard(async () => { await (await flows()).createDemoCampaign(nick); setView({ name: 'session' }); })}
+              onReady={warmSession}
+              onOpenLocal={(id) => void guard(async () => { await (await flows()).openLocalCampaign(id); await db.campaigns.update(id, { updatedAt: Date.now() }); setView({ name: 'session' }); })}
             />
           )}
           {tab === 'Historias' && <Suspense fallback={<Fallback />}><StoriesTab onPlay={(runId) => setView({ name: 'story', runId })} onAI={() => setView({ name: 'session' })} /></Suspense>}
@@ -200,8 +183,8 @@ function AppInner() {
               onCreateOnline={() => startNew({ mode: 'hibrido' })}
               onPassPlay={() => startNew({ mode: 'passplay' })}
               onSettings={() => { setBack('home'); setView({ name: 'settings' }); }}
-              onOpenRoom={(id) => void guard(async () => { const r = await openRoom(id, nick); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
-              onJoin={(code, spectator) => void guard(async () => { const r = await joinByCode(code, nick, spectator); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
+              onOpenRoom={(id) => void guard(async () => { const r = await (await flows()).openRoom(id, nick); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
+              onJoin={(code, spectator) => void guard(async () => { const r = await (await flows()).joinByCode(code, nick, spectator); setView(r.needsCharacter ? { name: 'joinChar' } : { name: 'session' }); })}
             />
           )}
           {tab === 'Acertijos' && <RiddlesTab onRumorToCampaign={(p) => startNew({ prefill: p })} />}

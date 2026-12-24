@@ -1,4 +1,4 @@
-import { boardFps } from '@/core/perf';
+import { boardFps, nextPixelRatio } from '@/core/perf';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { createDieShape, readTopValue, type DieShape, type DieType } from './geometry';
@@ -92,7 +92,8 @@ export class DiceBoard {
   }
 
   /** Tamaño de la mesa principal: el lienzo menos la franja de la bandejita. */
-  private view(): { w: number; h: number; shelf: number } {
+  private view = { w: 300, h: 400, shelf: 0 };
+  private measure(): { w: number; h: number; shelf: number } {
     const w = this.canvas.clientWidth || 300;
     const total = this.canvas.clientHeight || 400;
     const shelf = this.shelf ? SHELF_PX : 0;
@@ -100,7 +101,7 @@ export class DiceBoard {
   }
 
   private resize() {
-    const { w, h, shelf } = this.view();
+    const { w, h, shelf } = (this.view = this.measure());
     this.renderer.setSize(w, h + shelf, false);
     this.shelf?.resize(w, shelf);
     this.camera.aspect = w / h;
@@ -121,13 +122,13 @@ export class DiceBoard {
   }
 
   private setOverview() {
-    const { w, h } = this.view();
+    const { w, h } = this.view;
     const o = overview(w, h, this.camera.fov, HALF_W, HALF_D);
     this.setCamera(vec(o.camera), vec(o.target));
   }
 
   private computeFrame(positions: [number, number][], insets: Insets): Frame {
-    const { w, h } = this.view();
+    const { w, h } = this.view;
     return frameDice({ positions, radius: RADIUS, fov: this.camera.fov, width: w, height: h, insets, halfW: HALF_W, halfD: HALF_D });
   }
 
@@ -206,6 +207,7 @@ export class DiceBoard {
     const dt = t - this.last;
     if (fps && dt < 1000 / fps - 1) return this.wake();
     this.last = t;
+    if (dt > 500) { this.fpsCount = 0; this.fpsT = performance.now(); } // recién despierto: la pausa no cuenta como lentitud
     this.acc = Math.min(dt / 1000, 0.05);
     this.world.step(1 / 60, this.acc * SIM_SPEED, 5);
     if (!this.focusing) {
@@ -217,16 +219,26 @@ export class DiceBoard {
     this.stepFocus(performance.now());
     this.fx.update(performance.now(), this.acc);
     this.checkSettled(performance.now());
-    drawFrame(this.renderer, this.scene, this.camera, this.shelf, this.view(), t, this.still);
+    drawFrame(this.renderer, this.scene, this.camera, this.shelf, this.view, t, this.still);
     this.fpsCount++;
     const now = performance.now();
     if (now - this.fpsT >= 1000) {
       this.opts.onFps?.(this.fpsCount);
+      this.adapt(this.fpsCount);
       this.fpsCount = 0;
       this.fpsT = now;
     }
     if (this.fps()) this.wake();
   };
+
+  /** Un móvil que no llega a los fotogramas pedidos dibuja menos píxeles; no vuelve a subir en este tablero. */
+  private adapt(fps: number) {
+    const now = this.renderer.getPixelRatio();
+    const next = nextPixelRatio(now, fps, 1000 / this.frameMs);
+    if (next >= now) return;
+    this.renderer.setPixelRatio(next);
+    this.wake(); // cambiar la resolución borra el lienzo
+  }
 
   setShelf(items: TrayItem[]): void {
     this.shelf?.setItems(items);
@@ -236,7 +248,7 @@ export class DiceBoard {
   /** `x`, `y` relativos al lienzo. `undefined` si el toque no cae en la franja de la bandejita. */
   pickShelf(x: number, y: number): TrayItem | null | undefined {
     if (!this.shelf) return undefined;
-    const { h } = this.view();
+    const { h } = this.view;
     return y < h ? undefined : this.shelf.pick(x, y - h);
   }
 
@@ -278,7 +290,8 @@ export class DiceBoard {
     const a = this.focusAnim;
     if (!a) return;
     const k = easeOutCubic((now - a.t0) / a.dur);
-    this.setCamera(a.cam.from.pos.clone().lerp(a.cam.to.pos, k), a.cam.from.target.clone().lerp(a.cam.to.target, k));
+    this.camera.position.lerpVectors(a.cam.from.pos, a.cam.to.pos, k);
+    this.camera.lookAt(this.lookAt.lerpVectors(a.cam.from.target, a.cam.to.target, k));
     applyMoves(this.dice.map((d) => d.mesh), a.frames, k);
     if (k >= 1) {
       this.focusAnim = null;

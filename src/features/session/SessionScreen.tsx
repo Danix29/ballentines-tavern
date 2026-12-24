@@ -3,7 +3,8 @@ import { castNames } from './cast';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { combineAdvantage, type RollOutcome } from '@/core/rules/d20';
 import { getEngine } from '@/core/rules/engine';
-import { TRAIT_LABEL, type Character, type RollRecord, type TraitKey, type WorldEntity } from '@/core/schemas/state';
+import { indexMessages } from '@/core/sessionIndex';
+import { TRAIT_LABEL, type Character, type Message, type RollRecord, type TraitKey, type WorldEntity } from '@/core/schemas/state';
 import { pendingHelpFor, polls as derivePolls, sceneFor, computeWorldClock, formatClockShort } from '@/core/derive';
 import { buildSections } from '@/core/memory/memory';
 import type { RollPlan } from '@/features/dice3d/RollOverlay';
@@ -59,7 +60,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const readMode = useSettings((s) => s.readMode);
   const hand = useSettings((s) => s.hand);
   const fastModel = useSettings((s) => s.fastModel);
-  const profile = useProfile();
+  const moments = useProfile((s) => s.moments);
+  const profile = useProfile.getState();
   const wide = useMediaQuery('(min-width: 1024px)');
   const [tab, setTab] = useState<'ic' | 'ooc'>('ic');
   const [sceneTab, setSceneTab] = useState<string>('todos');
@@ -96,16 +98,22 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   useEffect(() => () => { cancelTurn(); stopSpeaking(); closeProjection(); }, []);
 
   const messages = useMemo(() => snap?.messages ?? [], [snap?.messages]);
-  const pendingRoll = useMemo(() => {
-    const last = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public' && m.kind === 'msg');
-    if (!last?.meta?.rollRequest) return null;
-    return messages.some((m) => m.kind === 'roll' && m.createdAt > last.createdAt) ? null : last.meta.rollRequest;
-  }, [messages]);
+  const index = indexMessages(messages);
+  const pendingRoll = index.rolledSinceScene ? null : (index.lastScene?.meta?.rollRequest ?? null);
+  const split = snap?.config.split;
+  const visible = useMemo(() => {
+    const inScene = (m: Message) => sceneTab === 'todos' || !split?.length || !m.meta?.scene || m.meta.scene === sceneTab;
+    return messages.filter((m) => (tab === 'ic' ? m.channel === 'ic' && m.kind !== 'summary' && inScene(m) : m.channel === 'ooc'));
+  }, [messages, tab, sceneTab, split]);
+  const markedIds = useMemo(() => new Set(moments.filter((x) => x.campaignId === snap?.campaignId && x.messageId).map((x) => x.messageId as string)), [moments, snap?.campaignId]);
+  const clockText = useMemo(() => formatClockShort(computeWorldClock(messages, snap?.config.worldStart)), [messages, snap?.config.worldStart]);
   const reactions = useMemo(() => countReactions(messages), [messages]);
   const pollViews = useMemo(() => derivePolls(messages), [messages]);
-  const tokens = useMemo(() => (snap ? buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: snap.config.recentTurns }, snap.config, snap.characters, snap.clocks).tokensEstimate : 0), [snap?.messages, snap?.entities, snap?.config, snap?.characters, snap?.clocks]); // eslint-disable-line react-hooks/exhaustive-deps
+  // La estimación solo se ve en el panel: con él cerrado no se calcula.
+  const showsTokens = wide || !!panel;
+  const tokens = useMemo(() => (snap && showsTokens ? buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: snap.config.recentTurns }, snap.config, snap.characters, snap.clocks).tokensEstimate : 0), [showsTokens, snap?.messages, snap?.entities, snap?.config, snap?.characters, snap?.clocks]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!snap || !backend) return null;
+  if (!snap || !backend || !split) return null;
   const mode = snap.mode;
   const remote = backend.kind === 'remote';
   const meInfo = snap.players.find((p) => p.id === backend.myId);
@@ -116,11 +124,9 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const authorName = active?.name ?? nickname;
   const typing = snap.players.filter((p) => p.id !== backend.myId && p.typingUntil > now).map((p) => p.nickname);
   const room = snap.room;
-  const split = snap.config.split;
   const allFailed = !!room && room.turnState === 'awaiting_ai' && !room.lockHolder && room.failedPlayers.length > 0 && snap.players.filter((p) => p.hasKey).every((p) => room.failedPlayers.includes(p.id));
   const engine = getEngine(snap.config.ruleSystem);
   const accent = SETTINGS.find((t) => t.id === snap.config.settingId)?.accent;
-  const clockText = formatClockShort(computeWorldClock(messages, snap.config.worldStart));
   const rhythm = room ? rhythmOf(snap.config, room.pace) : 'directo';
 
   const post = (text: string, channel: 'ic' | 'ooc', visibility: 'public' | 'private' = 'public', meta: Parameters<typeof backend.postMessage>[0]['meta'] = null, kind: 'msg' | 'system' = 'msg') =>
@@ -220,7 +226,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const illustrate = async () => {
     // Una acción puntual nunca usa la tarjeta roja del turno: aviso descartable con acción rápida.
     if (!useSettings.getState().imagesEnabled) return toast('La generación de imágenes está desactivada en Ajustes.', { label: 'Ir a Ajustes', run: onOpenSettings });
-    const last = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public');
+    const last = index.lastNarration;
     if (!last) return toast('Aún no hay ninguna escena que ilustrar.');
     try {
       setSceneImg(await generateImage(`scene:${last.id}`, scenePrompt(last.text)));
@@ -252,11 +258,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     project: () => { setActions(false); openProjection(); },
   };
 
-  const sceneFilter = (m: (typeof messages)[number]) => sceneTab === 'todos' || !split.length || !m.meta?.scene || m.meta.scene === sceneTab;
-  const visible = messages.filter((m) => (tab === 'ic' ? m.channel === 'ic' && m.kind !== 'summary' && sceneFilter(m) : m.channel === 'ooc'));
   const canRoll = pendingRoll && engine.usesDice && !spectator && (!remote || snap.characters.some((c) => c.ownerId === backend.myId));
-  const sceneN = messages.filter((m) => m.role === 'narrator' && m.visibility === 'public' && m.chapter === snap.config.chapter).length;
-  const markedIds = new Set(profile.moments.filter((x) => x.campaignId === snap.campaignId && x.messageId).map((x) => x.messageId as string));
+  const sceneN = index.scenesIn(snap.config.chapter);
   const goTo = (id: string) => {
     setActions(false);
     setSceneTab('todos');
@@ -268,9 +271,9 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     const on = profile.toggleMoment({ campaign: snap.config.title, campaignId: snap.campaignId, messageId: m.id, author: 'Director', text: m.text.length > 280 ? `${m.text.slice(0, 277)}…` : m.text });
     toast(on ? 'Pasaje marcado. Lo encontrarás en Marcadores (panel) y en Crónicas.' : 'Marcador quitado.');
   };
-  const lastNarr = [...messages].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public');
+  const lastNarr = index.lastNarration;
   // Último mensaje IC del jugador sin respuesta posterior del Director (para ofrecer "Editar mensaje").
-  const lastIc = [...messages].reverse().find((m) => m.channel === 'ic' && m.visibility === 'public' && m.kind === 'msg');
+  const { lastIc } = index;
   const unanswered = lastIc && lastIc.role === 'player' && lastIc.authorId === backend.myId ? lastIc : undefined;
   const quick = lastNarr?.meta?.suggestedActions ?? [];
   const panelProps = {

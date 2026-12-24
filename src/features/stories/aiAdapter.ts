@@ -5,7 +5,7 @@ import { keyRing } from '@/store/runtime';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { LocalBackend } from '@/features/session/localBackend';
-import { deviceId } from '@/features/session/flows';
+import { deviceId } from '@/services/device';
 import { triggerDirector } from '@/features/session/turnService';
 import { historyMessages, nodeOf, toneOf, visibleChoices } from './offlineEngine';
 

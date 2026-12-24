@@ -2,6 +2,7 @@ import { CampaignConfig, Character } from '@/core/schemas/state';
 import { SETTINGS } from '@/core/templates';
 import { useSettings } from '@/store/settings';
 import { db } from '@/services/storage/db';
+import { deviceId } from '@/services/device';
 import { kv } from '@/services/storage/prefs';
 import { useSession } from '@/store/session';
 import { LocalBackend } from './localBackend';
@@ -14,21 +15,11 @@ import { branchTitle, sliceUntil } from '@/core/branches';
 import { paceFor, type Rhythm } from '@/core/hybrid';
 import type { SessionBackend, SessionSnapshot } from './backend';
 
-/** Identificador estable del dispositivo para partidas locales. */
 /** Las mesas online (y la librería de Supabase) solo se descargan cuando se usan. */
 const online = async () => {
   const [auth, remote] = await Promise.all([import('@/services/supabase/auth'), import('./remoteBackend')]);
   return { ...auth, ...remote };
 };
-
-export function deviceId(): string {
-  let id = kv.getItem('bt.deviceId');
-  if (!id) {
-    id = crypto.randomUUID();
-    kv.setItem('bt.deviceId', id);
-  }
-  return id;
-}
 
 const OPENING = OPENING_ACTION;
 
@@ -149,3 +140,5 @@ export async function sequelCampaign(campaignId: string): Promise<string> {
   await db.entities.bulkPut(ents.filter((e) => e.active).map((e) => ({ ...e, id: crypto.randomUUID(), campaignId: id })));
   return id;
 }
+
+export const closeSession = (): void => useSession.getState().close();

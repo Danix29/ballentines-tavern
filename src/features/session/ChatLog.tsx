@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useSameList, useStable } from '@/ui/useStable';
 import { scrollBehavior } from '@/ui/scroll';
 import { copyText } from '@/services/clipboard';
+import { findLast } from '@/core/findLast';
 import type { Message } from '@/core/schemas/state';
 import { readLive } from './draft';
 import { REACTIONS, isInlineImage, isPlumbing } from '@/core/shared';
@@ -12,7 +13,8 @@ import { FollowText } from '@/ui/FollowText';
 import { Divider, IconBookmark, IconD20, IconSpeaker } from '@/ui/icons';
 import type { PollView } from '@/core/derive';
 
-/** Mensajes que se montan de entrada en un relato largo; el resto se pide con un botón. */
+/** Mensajes que se montan de entrada en un relato largo; el resto se pide con un botón, por tandas. */
+const FIRST = 40;
 const WINDOW = 120;
 
 export type ReadMode = 'novela' | 'tarjetas';
@@ -64,13 +66,13 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
   const speakingId = useTts((x) => x.speakingId);
   const preparing = useTts((x) => x.phase === 'loading');
   const follow = useSettings((s) => s.ttsFollow ?? false);
-  const [limit, setLimit] = useState(WINDOW);
+  const [limit, setLimit] = useState(FIRST);
   useEffect(() => {
     const all = () => setLimit(Infinity); // saltar a un marcador antiguo exige tenerlo montado
     window.addEventListener('bt:show-all', all);
     return () => window.removeEventListener('bt:show-all', all);
   }, []);
-  const talk = all.filter((m) => !isPlumbing(m));
+  const talk = useMemo(() => all.filter((m) => !isPlumbing(m)), [all]);
   const hidden = Math.max(0, talk.length - limit);
   const messages = hidden ? talk.slice(hidden) : talk; // votos, reacciones y estado compartido no son conversación
   const end = useRef<HTMLDivElement>(null);
@@ -94,7 +96,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
     else setBehind(true);
   }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const jump = behind && <button type="button" className="chip chip-on sticky bottom-2 mx-auto block" onClick={toEnd}>Ver lo nuevo</button>;
-  const lastNarr = [...messages].reverse().find((m) => m.role === 'narrator');
+  const lastNarr = findLast(messages, (m) => m.role === 'narrator');
   const firstNarrId = messages.find((m) => m.role === 'narrator')?.id;
   // Botones con área táctil cómoda; stopPropagation evita que el contenedor (lectura inmersiva, gestos) se coma el toque.
   const tools = (m: Message) => {

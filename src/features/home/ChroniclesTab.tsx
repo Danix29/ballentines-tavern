@@ -25,10 +25,9 @@ export function ChroniclesTab() {
   useEffect(() => {
     void Promise.all([
       db.myCharacters.toArray().then(setChars),
-      db.campaigns.filter((c) => !!c.archived).toArray().then(setArchived),
       db.hof.orderBy('id').toArray().then((r) => setHof(r.sort((a, b) => b.endedAt - a.endedAt))),
       db.journal.toArray().then((r) => setJournal(r.sort((a, b) => b.createdAt - a.createdAt).slice(0, 30))),
-      db.campaigns.toArray().then(setAllRows),
+      db.campaigns.toArray().then((r) => { setAllRows(r); setArchived(r.filter((c) => !!c.archived)); }),
     ]).catch((e: Error) => { log.error('db', e.message); useToast.getState().show('No se pudo leer el archivo de crónicas.'); });
   }, [v]);
 

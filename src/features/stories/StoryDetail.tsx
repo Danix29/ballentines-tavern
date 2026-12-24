@@ -3,7 +3,7 @@ import type { Character } from '@/core/schemas/state';
 import type { StoryCartridge, StoryRun } from '@/core/schemas/story';
 import { db } from '@/services/storage/db';
 import { useSettings } from '@/store/settings';
-import { deviceId } from '@/features/session/flows';
+import { deviceId } from '@/services/device';
 import { friendlyMessage } from '@/core/gemini/errors';
 import { WorldArt } from '@/ui/art/worlds';
 import { Modal } from '@/ui/kit';

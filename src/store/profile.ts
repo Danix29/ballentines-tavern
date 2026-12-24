@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import type { DiceSetId, TrayId } from '@/features/dice3d/sets';
 import { isSetUnlocked } from '@/core/unlocks';
-import { todayKey } from '@/core/riddles';
+import { todayKey } from '@/core/day';
 
 export interface SavedRumor { id: string; title: string; text: string; settingId: string; savedAt: number }
 export interface Moment { id: string; campaign: string; author: string; text: string; savedAt: number; messageId?: string; campaignId?: string }

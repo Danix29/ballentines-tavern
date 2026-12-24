@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { preloadTab } from './screens';
+import { initialTab } from './services/lastTab';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { log } from './core/logger';
 import './ui/fonts';
@@ -14,8 +16,11 @@ window.addEventListener('unhandledrejection', (e) => log.error('promise', String
 void initPwa();
 initBackNavigation();
 
-createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode>
-    <ErrorBoundary><App /></ErrorBoundary>
-  </StrictMode>,
-);
+const start = () =>
+  createRoot(document.getElementById('root') as HTMLElement).render(
+    <StrictMode>
+      <ErrorBoundary><App /></ErrorBoundary>
+    </StrictMode>,
+  );
+// Con red lenta no se espera más de medio segundo: entonces sí se ve «Cargando…».
+void Promise.race([preloadTab(initialTab()).catch(() => undefined), new Promise((r) => setTimeout(r, 500))]).then(start);

@@ -16,3 +16,6 @@ export function insertByTime<T extends { createdAt: number }>(sorted: readonly T
 
 /** Mismos elementos y en el mismo orden (comparación barata por identidad). */
 export const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean => a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
+
+/** Resolución del tablero 3D: si el móvil no llega al 70 % de los fotogramas pedidos, se dibujan menos píxeles. */
+export const nextPixelRatio = (ratio: number, fps: number, cap: number): number => (fps >= cap * 0.7 ? ratio : Math.max(1, ratio * 0.75));

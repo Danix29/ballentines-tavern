@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { deviceId } from '@/features/session/flows';
+import { deviceId } from '@/services/device';
 import { exportBackup, importBackup } from '@/services/storage/backup';
 import { exportCampaign, importCampaign } from '@/services/storage/campaignFile';
-import { db, type CampaignRow, type SnapshotRow } from '@/services/storage/db';
+import { db, type CampaignRow } from '@/services/storage/db';
+import { sizesOf, type Sized } from '@/services/storage/sizes';
 import { PickCancelled, pickTextFile, saveAndShare } from '@/services/storage/files';
 import { KEEP, restoreSnapshot, takeSnapshot, type BackupEvery } from '@/services/storage/snapshots';
 import { sizeText, storageUsage, type Usage } from '@/services/storage/usage';
@@ -36,19 +37,19 @@ function FullBackup() {
 function AutoBackup() {
   const every = useSettings((s) => s.autoBackup ?? 'semanal');
   const set = useSettings((s) => s.set);
-  const [rows, setRows] = useState<SnapshotRow[]>([]);
+  const [rows, setRows] = useState<Sized[]>([]);
   const [sure, setSure] = useState('');
   const { run, note } = useTask();
-  const load = useCallback(() => void db.snapshots.orderBy('createdAt').reverse().toArray().then(setRows).catch(() => setRows([])), []);
+  const load = useCallback(() => void sizesOf(db.snapshots, 'createdAt').then((r) => setRows(r.reverse())).catch(() => setRows([])), []);
   useEffect(load, [load]);
   return (
     <>
       <div className="mb-3 flex gap-2" role="group" aria-label="Frecuencia">{(['nunca', 'diaria', 'semanal'] as BackupEvery[]).map((e) => <button key={e} className={`chip flex-1 py-2 ${every === e ? 'chip-on' : ''}`} aria-pressed={every === e} onClick={() => set({ autoBackup: e })}>{e}</button>)}</div>
       <p className="mb-3 text-xs text-mute">Guarda las {KEEP} últimas dentro del dispositivo, por si borras o rebobinas algo sin querer. Si desinstalas la app se pierden: para eso, exporta una copia.</p>
       {rows.map((r) => (
-        <div key={r.id} className="flex items-center gap-2 border-t border-line py-2 text-sm">
-          <span className="flex-1">{day(r.createdAt)} <span className="text-xs text-mute">{sizeText(r.bytes)}</span></span>
-          <button className="chip" onClick={() => (sure === r.id ? (setSure(''), run(async () => `Restauradas ${await restoreSnapshot(r.id)} filas`)) : setSure(r.id))}>{sure === r.id ? '¿Restaurar?' : 'Restaurar'}</button>
+        <div key={r.key} className="flex items-center gap-2 border-t border-line py-2 text-sm">
+          <span className="flex-1">{day(r.at)} <span className="text-xs text-mute">{sizeText(r.bytes)}</span></span>
+          <button className="chip" onClick={() => (sure === r.key ? (setSure(''), run(async () => `Restauradas ${await restoreSnapshot(r.key)} filas`)) : setSure(r.key))}>{sure === r.key ? '¿Restaurar?' : 'Restaurar'}</button>
         </div>
       ))}
       <button className="btn mt-2 w-full" onClick={() => run(async () => { const ok = await takeSnapshot(); load(); return ok ? 'Copia guardada.' : 'Todavía no hay nada que copiar.'; })}>Guardar una ahora</button>

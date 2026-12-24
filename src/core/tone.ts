@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NEUTRAL_PROFILE } from './toneNeutral';
 
 /** Perfil de tono: cinco ejes de 1 a 5. El 3 es neutro y no añade instrucciones al Director. */
 export const TONE_AXES = ['oscuridad', 'letalidad', 'ritmo', 'estilo', 'humor'] as const;
@@ -8,7 +9,7 @@ const Level = z.number().int().min(1).max(5).default(3);
 export const ToneProfile = z.object({ oscuridad: Level, letalidad: Level, ritmo: Level, estilo: Level, humor: Level });
 export type ToneProfile = z.infer<typeof ToneProfile>;
 
-export const NEUTRAL_PROFILE: ToneProfile = { oscuridad: 3, letalidad: 3, ritmo: 3, estilo: 3, humor: 3 };
+export { NEUTRAL_PROFILE };
 
 type Five = [string, string, string, string, string];
 interface AxisInfo { label: string; levels: Five; summary: Five; prompt: Five }

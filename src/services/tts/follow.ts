@@ -1,21 +1,17 @@
 import { create } from 'zustand';
 import { useSettings } from '@/store/settings';
-import { countWords, estimateDuration, schedule, tokenize, wordAtChar, wordAtTime, wordsOf } from './wordSync';
+import { countWords, estimateDuration, followDelay, schedule, tokenize, wordAtChar, wordAtTime, wordsOf } from './wordSync';
 
 /** Palabra que se está narrando ahora. Solo el bloque con ese `id` se vuelve a pintar; el resto del historial no se entera. */
 export const useFollow = create<{ id: string | null; word: number; total: number }>(() => ({ id: null, word: -1, total: 0 }));
 
 export const followEnabled = (): boolean => useSettings.getState().ttsFollow ?? false;
 
-let raf = 0;
-const frame = (fn: () => void): void => {
-  raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : (setTimeout(fn, 16) as unknown as number);
-};
-const unframe = (): void => {
-  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
-  else clearTimeout(raf);
-  raf = 0;
-};
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Despierta en la palabra siguiente, no en cada fotograma; con el resaltado apagado solo comprueba si se enciende. */
+const OFF_MS = 500;
+const later = (fn: () => void, ms: number): void => { timer = setTimeout(fn, ms); };
+const unframe = (): void => { clearTimeout(timer); timer = undefined; };
 
 /** Detiene el reloj de seguimiento en curso (cada fragmento nuevo lo sustituye). */
 export const cancelLoop = unframe;
@@ -46,17 +42,20 @@ export function trackAudio(audio: Pick<HTMLAudioElement, 'currentTime' | 'durati
   let known = 0;
   let starts: number[] = [];
   const tick = () => {
+    let wait = OFF_MS;
     if (followEnabled()) {
       const d = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : fallback;
       if (d !== known) {
         known = d;
         starts = schedule(text, d);
       }
-      emit(base + wordAtTime(starts, audio.currentTime));
+      const at = audio.currentTime;
+      emit(base + wordAtTime(starts, at));
+      wait = followDelay(starts, at);
     }
-    frame(tick);
+    later(tick, wait);
   };
-  frame(tick);
+  tick();
 }
 
 /** Voces sin reloj propio: estimación a partir de la velocidad. */
@@ -65,10 +64,11 @@ export function trackTimed(text: string, base: number, durationSec: number, now:
   const starts = schedule(text, durationSec);
   const t0 = now();
   const tick = () => {
-    if (followEnabled()) emit(base + wordAtTime(starts, (now() - t0) / 1000));
-    frame(tick);
+    const at = (now() - t0) / 1000;
+    if (followEnabled()) emit(base + wordAtTime(starts, at));
+    later(tick, followEnabled() ? followDelay(starts, at) : OFF_MS);
   };
-  frame(tick);
+  tick();
 }
 
 /** Voz del sistema: usa `onboundary` y, si el motor no lo emite, cae al estimador de ritmo. */

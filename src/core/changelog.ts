@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.1',
+    notes: [
+      'La app arranca bastante más rápido y descarga un tercio menos antes de mostrarse.',
+      'Las partidas largas se abren y cambian de pestaña con más soltura. Se muestran los 40 últimos mensajes; el resto está en «Ver anteriores».',
+      'Cambiar de pantalla ya no deja ver un «Cargando…» si no hace falta.',
+      'Los dados 3D bajan solos la resolución si el móvil no llega, y resaltar el texto al narrar gasta menos batería.',
+    ],
+  },
+  {
     version: '1.3.0',
     notes: [
       'La escena aparece mientras el Director la escribe: ya no esperas a que termine para empezar a leer. Se apaga en Ajustes > Lectura.',

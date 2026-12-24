@@ -1,3 +1,4 @@
+import { todayKey } from './day';
 import { EXTRA_RIDDLES } from './riddlesExtra';
 
 export interface Riddle {
@@ -87,7 +88,7 @@ export const RUMORS: RumorSeed[] = [
   U('r18', 'apocaliptico', 'La caravana de los honestos', 'Una caravana llega sin escoltas, con las bodegas llenas y sin una sola mentira. Es lo más sospechoso que se ha visto en años.'),
 ];
 
-export const todayKey = (d: Date = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export { todayKey };
 
 /** Hash djb2 estable: mismo día → mismo índice en cualquier dispositivo. */
 export function dailyIndex(key: string, n: number, salt = ''): number {

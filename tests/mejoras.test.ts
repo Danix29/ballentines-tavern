@@ -130,9 +130,9 @@ describe('cableado móvil', () => {
   });
 });
 
-describe('1.3.0 · versión', () => {
+describe('1.3.1 · versión', () => {
   it('package.json y las novedades coinciden', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.3.0');
-    expect(CHANGELOG[0]!.version).toBe('1.3.0');
+    expect(JSON.parse(read('package.json')).version).toBe('1.3.1');
+    expect(CHANGELOG[0]!.version).toBe('1.3.1');
   });
 });

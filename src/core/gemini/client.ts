@@ -1,3 +1,4 @@
+import { generateContent, partsOf, streamContent, textOf, userText, type GeminiBody } from './rest';
 
 export interface GenRequest {
   /** Qué clave preferida usar (narración/texto o imágenes). Por defecto 'text'. */
@@ -40,12 +41,6 @@ export function classifyError(e: unknown): ErrorKind {
 }
 
 const TIMEOUT_MS = 40_000;
-
-/** El SDK se carga bajo demanda: reduce el bundle inicial (y por tanto el peso de cada OTA al arrancar). */
-async function sdk(apiKey: string) {
-  const { GoogleGenAI } = await import('@google/genai');
-  return new GoogleGenAI({ apiKey });
-}
 
 /**
  * Ejecuta `run` con un AbortController propio por intento: aborta al vencer `ms` y también si aborta `outer`
@@ -94,22 +89,24 @@ export async function streamedResult(open: () => Promise<AsyncIterable<StreamChu
   return out;
 }
 
-export const geminiGenerate: Generate = async (apiKey, req) => {
-  const ai = await sdk(apiKey);
+export const geminiGenerate: Generate = (apiKey, req) => {
+  const body: GeminiBody = {
+    contents: [userText(req.prompt)],
+    ...(req.system ? { systemInstruction: userText(req.system) } : {}),
+    generationConfig: { temperature: req.temperature ?? 0.9, ...(req.json ? { responseMimeType: 'application/json' } : {}), ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}) },
+  };
   return withAbortTimeout(
     (signal) => {
-      const params = {
-        model: req.model,
-        contents: req.prompt,
-        config: { systemInstruction: req.system, responseMimeType: req.json ? 'application/json' : undefined, temperature: req.temperature ?? 0.9, maxOutputTokens: req.maxOutputTokens, abortSignal: signal },
-      };
       const whole = async (): Promise<GenResult> => {
-        const res = await ai.models.generateContent(params);
-        return { text: res.text ?? '', tokensIn: res.usageMetadata?.promptTokenCount ?? 0, tokensOut: res.usageMetadata?.candidatesTokenCount ?? 0 };
+        const r = await generateContent(apiKey, req.model, body, signal);
+        return { text: textOf(r), tokensIn: r.usageMetadata?.promptTokenCount ?? 0, tokensOut: r.usageMetadata?.candidatesTokenCount ?? 0 };
+      };
+      const open = async function* (): AsyncGenerator<StreamChunk> {
+        for await (const r of streamContent(apiKey, req.model, body, signal)) yield { text: textOf(r), usageMetadata: r.usageMetadata };
       };
       const { onText } = req;
       // Tras cancelar o agotar el tiempo, un trozo rezagado no debe volver a pintarse.
-      return onText ? streamedResult(() => ai.models.generateContentStream(params), whole, (t) => !signal.aborted && onText(t)) : whole();
+      return onText ? streamedResult(async () => open(), whole, (t) => !signal.aborted && onText(t)) : whole();
     },
     req.timeoutMs ?? TIMEOUT_MS,
     req.signal,
@@ -122,10 +119,8 @@ export interface ImageResult {
 }
 
 export async function geminiImage(apiKey: string, model: string, prompt: string): Promise<ImageResult> {
-  const ai = await sdk(apiKey);
-  const res = await withAbortTimeout((signal) => ai.models.generateContent({ model, contents: prompt, config: { responseModalities: ['TEXT', 'IMAGE'], abortSignal: signal } }), TIMEOUT_MS * 2);
-  const parts = res.candidates?.[0]?.content?.parts ?? [];
-  for (const p of parts) {
+  const res = await withAbortTimeout((signal) => generateContent(apiKey, model, { contents: [userText(prompt)], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }, signal), TIMEOUT_MS * 2);
+  for (const p of partsOf(res)) {
     if (p.inlineData?.data) return { mime: p.inlineData.mimeType ?? 'image/png', base64: p.inlineData.data };
   }
   throw new Error('Gemini no devolvió ninguna imagen');

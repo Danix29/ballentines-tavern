@@ -19,6 +19,11 @@ export function fitHeight(el: FitTarget, maxHeight: number): void {
 /** Tope en píxeles para `maxRows`, a partir de la altura de línea y del relleno con bordes. */
 export const rowsToHeight = (rows: number, lineHeight: number, chrome: number): number => Math.ceil(rows * lineHeight + chrome);
 
+/** El navegador ajusta la altura él solo (Chrome 123+): sin medir la página a cada tecla. Los demás usan `fitHeight`. */
+const native = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
+/** Alto de `rows` líneas más el relleno y el borde de `.input`. */
+const tall = (rows: number): string => `calc(${rows}lh + 1.5rem + 2px)`;
+
 type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & {
   value: string;
   onChange: (v: string) => void;
@@ -27,7 +32,7 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChan
   ref?: Ref<HTMLTextAreaElement>;
 };
 
-export function AutoTextarea({ value, onChange, className = '', maxHeight = 420, maxRows, rows = 2, ref, ...rest }: Props) {
+export function AutoTextarea({ value, onChange, className = '', maxHeight = 420, maxRows, rows = 2, ref, style, ...rest }: Props) {
   const own = useRef<HTMLTextAreaElement | null>(null);
   const setRef = useCallback((el: HTMLTextAreaElement | null) => {
     own.current = el;
@@ -37,7 +42,7 @@ export function AutoTextarea({ value, onChange, className = '', maxHeight = 420,
 
   const fit = useCallback(() => {
     const el = own.current;
-    if (!el) return;
+    if (!el || native) return;
     let limit = maxHeight;
     if (maxRows) {
       const s = getComputedStyle(el);
@@ -52,7 +57,7 @@ export function AutoTextarea({ value, onChange, className = '', maxHeight = 420,
   // Cambios de anchura (rotación, panel que se despliega) recolocan las líneas.
   useLayoutEffect(() => {
     const el = own.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el || native || typeof ResizeObserver === 'undefined') return;
     let width = el.clientWidth;
     const observer = new ResizeObserver(() => {
       if (el.clientWidth === width) return;
@@ -63,5 +68,6 @@ export function AutoTextarea({ value, onChange, className = '', maxHeight = 420,
     return () => observer.disconnect();
   }, [fit]);
 
-  return <textarea ref={setRef} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className={`input !rounded-xl resize-none break-words ${className}`} {...rest} />;
+  const auto = native ? { fieldSizing: 'content' as const, minHeight: tall(rows), maxHeight: maxRows ? `min(${maxHeight}px, ${tall(maxRows)})` : maxHeight } : undefined;
+  return <textarea ref={setRef} rows={rows} style={{ ...auto, ...style }} value={value} onChange={(e) => onChange(e.target.value)} className={`input !rounded-xl resize-none break-words ${className}`} {...rest} />;
 }
