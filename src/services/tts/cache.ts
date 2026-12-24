@@ -1,4 +1,5 @@
 import { db } from '@/services/storage/db';
+import { sizesOf, totalBytes } from '@/services/storage/sizes';
 
 export const TTS_CACHE_MAX_BYTES = 30 * 1024 * 1024;
 
@@ -19,19 +20,17 @@ export async function getCached(key: string): Promise<Blob | undefined> {
 export async function putCached(key: string, blob: Blob, max = TTS_CACHE_MAX_BYTES): Promise<void> {
   if (blob.size > max) return;
   await db.ttsCache.put({ key, blob, bytes: blob.size, updatedAt: Date.now() });
-  let total = await ttsCacheBytes();
-  if (total <= max) return;
-  for (const row of await db.ttsCache.orderBy('updatedAt').toArray()) {
+  const rows = await sizesOf(db.ttsCache, 'updatedAt');
+  let total = totalBytes(rows);
+  const old: string[] = [];
+  for (const row of rows) {
     if (total <= max) break;
     if (row.key === key) continue;
-    await db.ttsCache.delete(row.key);
+    old.push(row.key);
     total -= row.bytes;
   }
+  if (old.length) await db.ttsCache.bulkDelete(old);
 }
 
-export async function ttsCacheBytes(): Promise<number> {
-  let total = 0;
-  await db.ttsCache.each((r) => (total += r.bytes));
-  return total;
-}
+export const ttsCacheBytes = async (): Promise<number> => totalBytes(await sizesOf(db.ttsCache, 'updatedAt'));
 export const clearTtsCache = (): Promise<void> => db.ttsCache.clear();

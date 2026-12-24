@@ -1,5 +1,5 @@
 import type { CampaignConfig } from './schemas/state';
-import { NEUTRAL_PROFILE } from './tone';
+import { NEUTRAL_PROFILE } from './toneNeutral';
 
 /** Modelos por defecto orientados al nivel gratuito. Editables en Ajustes (hay campo personalizado). */
 export const DEFAULT_NARRATION_MODEL = 'gemini-4-hydrogen';

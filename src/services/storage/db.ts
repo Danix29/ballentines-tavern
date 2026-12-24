@@ -80,6 +80,13 @@ class TavernDB extends Dexie {
     this.version(4).stores({ ttsCache: '&key, updatedAt' });
     // v5: copias automáticas.
     this.version(5).stores({ snapshots: '&id, createdAt' });
+    // v6: contar escenas y sumar tamaños sin leer mensajes, imágenes ni audios (solo añade índices).
+    this.version(6).stores({
+      messages: 'id, campaignId, createdAt, [campaignId+role+visibility]',
+      images: 'key, createdAt, [createdAt+bytes]',
+      ttsCache: '&key, updatedAt, [updatedAt+bytes]',
+      snapshots: '&id, createdAt, [createdAt+bytes]',
+    });
   }
 }
 

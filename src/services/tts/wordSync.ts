@@ -119,3 +119,9 @@ export function needsScroll(top: number, bottom: number, viewTop: number, viewBo
   const h = viewBottom - viewTop;
   return top < viewTop + h * band || bottom > viewBottom - h * band;
 }
+
+/** Milisegundos hasta volver a mirar el reloj: justo al empezar la palabra siguiente, como mucho 250. */
+export const followDelay = (starts: readonly number[], elapsedSec: number): number => {
+  const next = starts[wordAtTime(starts, elapsedSec) + 1];
+  return next === undefined ? 250 : Math.max(24, Math.min(250, Math.round((next - elapsedSec) * 1000)));
+};

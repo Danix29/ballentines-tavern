@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { EMPTY_COMBAT, type Combat } from '@/core/initiative';
 import { log } from '@/core/logger';
 import { needsOpening } from '@/core/opening';
+import { indexMessages } from '@/core/sessionIndex';
 import type { Character } from '@/core/schemas/state';
 import { SETTINGS } from '@/core/templates';
 import { tensionGain, tensionOf } from '@/core/tension';
@@ -42,6 +43,7 @@ export function useSessionEffects(me: { id: string }, nickname: string, illustra
   const backend = useSession((s) => s.backend);
   const fastModel = useSettings((s) => s.fastModel);
   const adaptive = useSettings((s) => s.adaptiveAmbient ?? false);
+  const index = snap ? indexMessages(snap.messages) : null;
   const openedFor = useRef<string | null>(null);
   const lastChapter = useRef<number | null>(null);
   const lastNarrCount = useRef<number | null>(null);
@@ -83,12 +85,12 @@ export function useSessionEffects(me: { id: string }, nickname: string, illustra
   }, [chapter, fastModel]);
 
   // Avisos de turno: nueva respuesta del Director (de otro dispositivo o con la app en segundo plano).
-  const narrCount = snap?.messages.filter((m) => m.role === 'narrator' && m.visibility === 'public' && m.kind === 'msg').length ?? 0;
+  const narrCount = index?.sceneCount ?? 0;
   useEffect(() => {
     const prev = lastNarrCount.current;
     lastNarrCount.current = narrCount;
     if (prev === null || narrCount <= prev) return;
-    const last = [...(useSession.getState().snap?.messages ?? [])].reverse().find((m) => m.role === 'narrator' && m.visibility === 'public');
+    const last = indexMessages(useSession.getState().snap?.messages ?? []).lastNarration;
     if (last && (last.authorId !== me.id || document.visibilityState === 'hidden')) void notifyTurn(snap?.config.title ?? 'Ballentine\'s Tavern', 'El Director ha respondido');
   }, [narrCount, me.id, snap?.config.title]);
   const roundNo = snap?.room?.roundNo;
@@ -101,7 +103,7 @@ export function useSessionEffects(me: { id: string }, nickname: string, illustra
   }, [roundNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Efectos del anfitrión: solo los que llegan con la partida abierta y con los sonidos activados.
-  const lastSfx = snap?.messages.reduce((t, m) => (m.meta?.sfx ? Math.max(t, m.createdAt) : t), 0) ?? 0;
+  const lastSfx = index?.lastSfxAt ?? 0;
   const heard = useRef<{ id?: string; at: number }>({ at: 0 });
   useEffect(() => {
     const fresh = heard.current.id === campaignId && lastSfx > heard.current.at;

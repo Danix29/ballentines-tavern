@@ -56,8 +56,11 @@ export class LocalBackend implements SessionBackend {
 
   async postMessage(m: NewMessage): Promise<Message> {
     const msg: Message = { meta: null, ...m, id: crypto.randomUUID(), createdAt: Date.now() };
-    await db.messages.put({ ...msg, campaignId: this.campaignId });
-    await db.campaigns.update(this.campaignId, { updatedAt: Date.now() });
+    // Una transacción: o se guardan las dos cosas o ninguna, y el disco se toca una vez.
+    await db.transaction('rw', [db.messages, db.campaigns], () => Promise.all([
+      db.messages.put({ ...msg, campaignId: this.campaignId }),
+      db.campaigns.update(this.campaignId, { updatedAt: msg.createdAt }),
+    ]));
     this.emit({ table: 'messages', row: msg });
     return msg;
   }

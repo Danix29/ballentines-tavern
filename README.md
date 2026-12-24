@@ -302,7 +302,7 @@ Las **16 historias offline**, la **mesa de dados 3D** y los **acertijos diarios*
 ```mermaid
 flowchart LR
   UI["UI React 19 + Tailwind<br/>(PWA / Capacitor 9 Android)"] --> CORE["Núcleo puro (src/core/)<br/>Zod · Reglas · Tono · Memoria · hostControl"]
-  CORE --> IA["Director IA (BYOK)<br/>@google/genai + cascada"]
+  CORE --> IA["Director IA (BYOK)<br/>API REST + cascada"]
   CORE --> TTS["Narrador 3 capas<br/>Gemini TTS · Piper WASM · Nativo"]
   CORE --> DICE["Dados 3D PBR<br/>Three.js + cannon-es (1 WebGLRenderer)"]
   CORE --> DB["Persistencia local<br/>Dexie (IndexedDB) + AES-GCM"]
@@ -314,7 +314,7 @@ flowchart LR
 - **Frontend:** React 19, TypeScript 6, Vite 8, Tailwind CSS 3, Zustand, Zod 4, Dexie 4.
 - **Móvil y distribución:** Capacitor 9 (Android), `@capgo/capacitor-updater` (OTA), Service Worker PWA (GitHub Pages).
 - **3D, audio y voz:** Three.js 0.187, `cannon-es`, Web Audio API, `onnxruntime-web` (monohilo), `@diffusionstudio/piper-wasm`, `@capacitor-community/text-to-speech`, `@capacitor-community/speech-recognition`.
-- **IA y multijugador:** `@google/genai`, Supabase (PostgreSQL + RLS + Realtime + Presence), `qrcode`.
+- **IA y multijugador:** API REST de Gemini (sin SDK), Supabase (PostgreSQL + RLS + Realtime + Presence), `qrcode`.
 
 ---
 

@@ -66,6 +66,11 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - `core/voices.ts` (puro): reparte el relato por hablante y asigna voz estable; `services/tts/index.ts` lee tramo a tramo.
 - `core/stories/publish.ts` + `stories/PublishModal.tsx`: propuesta prerrellenada en GitHub, sin sesión ni envío automático. `services/pwa.ts` (`consumeLaunch`): archivos abiertos con la PWA de escritorio.
 
+## Mapa añadido en 1.3.1
+- `core/gemini/rest.ts`: Gemini por REST y SSE, sin SDK. `core/sessionIndex.ts`: lo que la partida consulta de sus mensajes, en una pasada.
+- `src/screens.ts` + `ui/screen.ts`: toda pantalla perezosa nueva va aquí con `screen()`, no con `lazy()`. `core/toneNeutral.ts` y `core/day.ts` existen para no arrastrar Zod ni los acertijos al arranque.
+- `services/storage/sizes.ts` y `scenes.ts`: recuentos por índice. Medidas en `docs/RENDIMIENTO.md`.
+
 ## Mapa añadido en 0.9.3
 - `core/tone.ts` (perfil de 5 ejes, preguntas, prompt) y `core/factions.ts`: puros. `features/creator/` monta Nueva campaña en tarjetas.
 - `ui/AutoTextarea.tsx` es el único `<textarea>` de la app (hay test); `ui/Disclosure.tsx` para apartados plegables.

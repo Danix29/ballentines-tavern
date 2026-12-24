@@ -136,23 +136,19 @@ describe('ajustes: seguimiento y escala de proyección', () => {
 });
 
 describe('seguimiento: limpieza del resaltado', () => {
-  let frames: Map<number, () => void>;
-  let next: number;
   let now: number;
   beforeEach(() => {
-    frames = new Map();
-    next = 0;
     now = 0;
-    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => { frames.set(++next, cb); return next; });
-    vi.stubGlobal('cancelAnimationFrame', (id: number) => { frames.delete(id); });
+    vi.useFakeTimers();
     useSettings.getState().set({ ttsFollow: true });
   });
   afterEach(() => {
     endFollow();
     useSettings.getState().set({ ttsFollow: false });
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
-  const step = () => { const [id, cb] = [...frames.entries()][0] ?? []; if (id !== undefined) { frames.delete(id); cb!(); } };
+  const step = () => void vi.runOnlyPendingTimers();
 
   it('el estimador avanza con el reloj y endFollow lo deja todo limpio', () => {
     beginFollow('m1', 'uno dos tres cuatro');
@@ -165,7 +161,7 @@ describe('seguimiento: limpieza del resaltado', () => {
     expect(useFollow.getState().word).toBeGreaterThanOrEqual(2);
     endFollow();
     expect(useFollow.getState()).toMatchObject({ id: null, word: -1, total: 0 });
-    expect(frames.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
   it('con audio real sigue su currentTime y su duración', () => {
     beginFollow('m2', 'a b c d');
@@ -181,7 +177,7 @@ describe('seguimiento: limpieza del resaltado', () => {
     beginFollow('m3', 'a b');
     trackTimed('a b', 0, 1, () => now);
     trackTimed('a b', 0, 1, () => now);
-    expect(frames.size).toBe(1);
+    expect(vi.getTimerCount()).toBe(1);
   });
   it('si el ajuste está apagado no se marca nada', () => {
     useSettings.getState().set({ ttsFollow: false });
@@ -194,10 +190,10 @@ describe('seguimiento: limpieza del resaltado', () => {
     beginFollow('m5', 'Hola amigo. Buenas noches a todos');
     const f = webFollower(['Hola amigo.', 'Buenas noches a todos'], 1);
     f.start(0);
-    expect(frames.size).toBe(1); // sin boundary: estimador activo
+    expect(vi.getTimerCount()).toBe(1); // sin boundary: estimador activo
     f.boundary(0, 5);
     expect(useFollow.getState().word).toBe(1);
-    expect(frames.size).toBe(0); // con boundary el estimador se apaga
+    expect(vi.getTimerCount()).toBe(0); // con boundary el estimador se apaga
     f.start(1);
     expect(useFollow.getState().word).toBe(2);
     f.boundary(1, 8);

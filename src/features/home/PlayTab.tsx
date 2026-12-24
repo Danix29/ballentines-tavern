@@ -7,6 +7,7 @@ import { log } from '@/core/logger';
 import { useToast } from '@/services/notify';
 import { suggestAmbient } from '@/services/ambient';
 import { db, type CampaignRow } from '@/services/storage/db';
+import { countScenes } from '@/services/storage/scenes';
 import { keyRing } from '@/store/runtime';
 import { IconArchive, IconArrow, IconPlus } from '@/ui/icons';
 import { Eyebrow } from '@/ui/kit';
@@ -15,10 +16,11 @@ import { CharacterPortrait } from './CharacterPortrait';
 interface Active {
   row: CampaignRow;
   character?: Character;
-  turn: number;
+  /** Sin valor mientras se cuenta. */
+  turn?: number;
 }
 
-export function PlayTab({ onNew, onDemo, onOpenLocal }: { onNew: () => void; onDemo: () => void; onOpenLocal: (id: string) => void }) {
+export function PlayTab({ onNew, onDemo, onOpenLocal, onReady }: { /** Ya se ve la campaña en curso. */ onReady?: () => void; onNew: () => void; onDemo: () => void; onOpenLocal: (id: string) => void }) {
   const [rows, setRows] = useState<CampaignRow[] | null>(null);
   const [active, setActive] = useState<Active | null>(null);
   const [version, setVersion] = useState(0);
@@ -39,15 +41,15 @@ export function PlayTab({ onNew, onDemo, onOpenLocal }: { onNew: () => void; onD
     const world = SETTINGS.find((s) => s.id === row.config.settingId);
     applyWorldAccent(world?.accent);
     if (world) suggestAmbient(world.ambient);
+    let gone = false;
     void (async () => {
-      const [ch, turn] = await Promise.all([
-        db.characters.where('campaignId').equals(row.id).first(),
-        db.messages.where('campaignId').equals(row.id).filter((m) => m.role === 'narrator' && m.visibility === 'public').count(),
-      ]);
+      const [ch, turn] = await Promise.all([db.characters.where('campaignId').equals(row.id).first(), countScenes(row.id).catch(() => undefined)]);
+      if (gone) return;
       setActive({ row, character: ch as Character | undefined, turn });
+      onReady?.();
     })();
-    return () => applyWorldAccent(undefined);
-  }, [rows]);
+    return () => { gone = true; applyWorldAccent(undefined); };
+  }, [rows, onReady]);
 
   const archive = async (c: CampaignRow) => {
     await db.campaigns.update(c.id, { archived: true });
@@ -67,7 +69,7 @@ export function PlayTab({ onNew, onDemo, onOpenLocal }: { onNew: () => void; onD
             <div className="relative"><CharacterPortrait character={active.character} tint={tpl?.accent} /></div>
           </div>
           <h2 className="display mt-8 text-[34px] leading-tight">{active.row.config.title}</h2>
-          <Eyebrow className="mt-2">Capítulo {active.row.config.chapter} · Turno {Math.max(1, active.turn)}</Eyebrow>
+          <Eyebrow className="mt-2">Capítulo {active.row.config.chapter}{active.turn !== undefined && ` · Turno ${Math.max(1, active.turn)}`}</Eyebrow>
           <button className="btn-primary mt-6 flex w-full items-center justify-center gap-2 py-3.5 text-[15px]" onClick={() => onOpenLocal(active.row.id)}>
             Continúa tu historia <IconArrow size={18} />
           </button>
