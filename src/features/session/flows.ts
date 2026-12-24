@@ -6,6 +6,8 @@ import { LocalBackend } from './localBackend';
 import { triggerDirector } from './turnService';
 import { keyRing } from '@/store/runtime';
 import { OPENING_ACTION } from '@/core/opening';
+import { inherit, sequelConfig } from '@/core/sequel';
+import { packKey } from '@/services/pack';
 import { branchTitle, sliceUntil } from '@/core/branches';
 import { paceFor, type Rhythm } from '@/core/hybrid';
 import type { SessionBackend, SessionSnapshot } from './backend';
@@ -117,4 +119,23 @@ export async function rewindCampaign(campaignId: string, messageId: string): Pro
   const all = await db.messages.where('campaignId').equals(campaignId).toArray();
   const keep = new Set(sliceUntil(all, messageId).map((m) => m.id));
   await db.messages.bulkDelete(all.filter((m) => !keep.has(m.id)).map((m) => m.id));
+}
+
+/** Segunda parte: mismo mundo y personajes, historia nueva. La campaña original no se toca. */
+export async function sequelCampaign(campaignId: string): Promise<string> {
+  const row = await db.campaigns.get(campaignId);
+  if (!row) throw new Error('Campaña no encontrada');
+  const [messages, chars, ents] = await Promise.all([db.messages.where('campaignId').equals(campaignId).toArray(), db.characters.where('campaignId').equals(campaignId).toArray(), db.entities.where('campaignId').equals(campaignId).toArray()]);
+  const id = crypto.randomUUID();
+  await db.campaigns.put({ ...row, id, config: sequelConfig(row.config, messages), branchOf: campaignId, ended: false, archived: false, updatedAt: Date.now() });
+  for (const c of chars) {
+    const heir = inherit(c, crypto.randomUUID());
+    await db.characters.put({ ...heir, campaignId: id });
+    const bag = kv.getItem(packKey(campaignId, c.id));
+    if (bag) kv.setItem(packKey(id, heir.id), bag);
+    const face = await db.images.get(c.portraitKey?.startsWith('portrait:') ? c.portraitKey : `portrait:${c.id}`);
+    if (face) await db.images.put({ ...face, key: `portrait:${heir.id}` });
+  }
+  await db.entities.bulkPut(ents.filter((e) => e.active).map((e) => ({ ...e, id: crypto.randomUUID(), campaignId: id })));
+  return id;
 }

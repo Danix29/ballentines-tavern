@@ -71,16 +71,16 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 60. [x] Sincronizar notas compartidas
 
 ## Historias y mundos
-61. [ ] Editor visual de libros-juego
-62. [ ] Valoración y reseñas de historias
-63. [ ] Logros por historia
-64. [ ] Finales descubiertos y mapa de ramas
+61. [x] Editor visual de libros-juego
+62. [x] Valoración y reseñas de historias
+63. [x] Logros por historia
+64. [x] Finales descubiertos y mapa de ramas
 65. [ ] Publicar historias desde la app
 66. [x] Atlas del mundo con lugares conectados
-67. [ ] Facciones con relojes propios
-68. [ ] Generador de mundo completo
-69. [ ] Campañas encadenadas con herencia
-70. [ ] Packs de mundo compartibles
+67. [x] Facciones con relojes propios
+68. [x] Generador de mundo completo
+69. [x] Campañas encadenadas con herencia
+70. [x] Packs de mundo compartibles
 
 ## Sonido, imagen y ambiente
 71. [ ] Mezclador de ambientes por capas

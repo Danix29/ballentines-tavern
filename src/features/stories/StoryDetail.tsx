@@ -9,6 +9,7 @@ import { WorldArt } from '@/ui/art/worlds';
 import { Modal } from '@/ui/kit';
 import { CreditsCard } from './CreditsCard';
 import { OfflineStoryBackend } from './offlineEngine';
+import { StoryProgress } from './StoryProgress';
 import { startStoryWithAI } from './aiAdapter';
 import { pregen } from './pregen';
 import { PREGENS, buildPregen } from '@/core/pregens';
@@ -18,12 +19,13 @@ export function StoryDetail({ cart, onClose, onPlay, onAI, onDelete }: { cart: S
   const nickname = useSettings((s) => s.nickname) || 'Viajero';
   const [chars, setChars] = useState<Character[]>([]);
   const [charId, setCharId] = useState('');
-  const [run, setRun] = useState<StoryRun>();
+  const [runs, setRuns] = useState<StoryRun[]>([]);
+  const run = runs.filter((x) => !x.finished).at(-1);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     void db.myCharacters.toArray().then(setChars);
-    void db.storyRuns.where('storyId').equals(cart.id).sortBy('updatedAt').then((r) => setRun(r.filter((x) => !x.finished).at(-1)));
+    void db.storyRuns.where('storyId').equals(cart.id).sortBy('updatedAt').then(setRuns);
   }, [cart.id]);
 
   const character = () => chars.find((c) => c.id === charId) ?? (PREGENS.some((p) => p.id === charId) ? buildPregen(charId, deviceId()) : pregen(deviceId(), nickname));
@@ -54,6 +56,7 @@ export function StoryDetail({ cart, onClose, onPlay, onAI, onDelete }: { cart: S
       <button className={`${run ? 'btn' : 'btn-primary'} mb-2 w-full py-3`} disabled={busy} onClick={() => void act(async () => onPlay(await OfflineStoryBackend.start(cart, character())))}>{run ? 'Empezar de nuevo sin conexión' : 'Jugar sin conexión'}</button>
       <button className="btn w-full py-3" disabled={busy} onClick={() => void act(async () => { await startStoryWithAI(cart, character(), nickname); onAI(); })}>Jugar con Director IA</button>
       {msg && <p className="mt-2 text-sm text-danger">{msg}</p>}
+      <StoryProgress cart={cart} runs={runs} />
       {onDelete && <button className="mt-4 text-[11px] uppercase tracking-[0.14em] text-danger underline underline-offset-4" onClick={() => window.confirm(`¿Borrar "${cart.title}" y sus partidas sin conexión?`) && onDelete()}>Borrar historia</button>}
     </Modal>
   );

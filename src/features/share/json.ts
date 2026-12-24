@@ -25,7 +25,7 @@ const open = <T extends z.ZodType>(kind: string, text: string, schema: T): z.inf
     throw new Error('El archivo no es un JSON válido.');
   }
   const env = Envelope(kind, schema).safeParse(json);
-  if (!env.success) throw new Error(`El archivo no es ${kind === 'character' ? 'un personaje' : kind === 'world' ? 'un mundo' : 'una plantilla'} de Ballentine's Tavern.`);
+  if (!env.success) throw new Error(`El archivo no es ${kind === 'character' ? 'un personaje' : kind === 'world' ? 'un mundo' : kind === 'worlds' ? 'un pack de mundos' : 'una plantilla'} de Ballentine's Tavern.`);
   return (env.data as { data: unknown }).data as z.infer<T>;
 };
 
@@ -37,6 +37,13 @@ export function importCharacter(text: string, ownerId: string): Character {
 export const exportWorld = (w: Omit<CustomWorld, 'id'>): string => wrap('world', w);
 export function importWorld(text: string): Omit<CustomWorld, 'id'> {
   return open('world', text, WorldSchema) as Omit<CustomWorld, 'id'>;
+}
+/** Pack de mundos: varios en un solo archivo. */
+export const exportWorldPack = (list: Omit<CustomWorld, 'id'>[]): string => wrap('worlds', list);
+/** Lee tanto un mundo suelto como un pack. */
+export function importWorlds(text: string): Omit<CustomWorld, 'id'>[] {
+  if (/"kind"\s*:\s*"worlds"/.test(text)) return open('worlds', text, z.array(WorldSchema).min(1).max(30)) as Omit<CustomWorld, 'id'>[];
+  return [importWorld(text)];
 }
 export const exportTemplate = (cfg: CampaignConfig): string => wrap('template', { ...cfg, split: [], chapter: 1 });
 export const importTemplate = (text: string): CampaignConfig => open('template', text, CampaignConfig);

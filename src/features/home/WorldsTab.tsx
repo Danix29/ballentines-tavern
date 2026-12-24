@@ -5,7 +5,7 @@ import { applyWorldAccent } from '@/core/world';
 import { useMyWorlds } from '@/store/myWorlds';
 import { useToast } from '@/services/notify';
 import { WorldArt } from '@/ui/art/worlds';
-import { IconArrow, IconPlus, IconShare, IconTrash } from '@/ui/icons';
+import { IconArrow, IconD20, IconPlus, IconShare, IconTrash } from '@/ui/icons';
 import { Modal } from '@/ui/kit';
 import { pickTextFile, saveAndShare } from '@/services/storage/files';
 
@@ -35,7 +35,16 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
   const [sel, setSel] = useState(1);
   const [about, setAbout] = useState(false);
   const [msg, setMsg] = useState('');
-  const importWorld = () => void Promise.all([pickTextFile(), import('@/features/share/json')]).then(([t, m]) => { useMyWorlds.getState().add(m.importWorld(t)); setMsg('Mundo importado.'); }).catch((e: Error) => setMsg(e.message));
+  const importWorld = () => void Promise.all([pickTextFile(), import('@/features/share/json')]).then(([t, m]) => { const list = m.importWorlds(t); list.reverse().forEach((w) => useMyWorlds.getState().add(w)); setMsg(list.length > 1 ? `${list.length} mundos importados.` : 'Mundo importado.'); }).catch((e: Error) => setMsg(e.message));
+  const exportPack = () => void import('@/features/share/json').then((m) => saveAndShare('mis-mundos.mundos.json', m.exportWorldPack(mine.map(({ id: _id, coverKey: _cover, ...w }) => w)))).then(() => setMsg('Pack listo para compartir.')).catch((e: Error) => setMsg(e.message));
+  const surprise = () => void import('@/core/worldGen').then(({ generateWorld }) => {
+    const base = SETTINGS[Math.floor(Math.random() * SETTINGS.length)]!;
+    const w = generateWorld({ settingId: base.id, tone: base.tone });
+    useMyWorlds.getState().add(w);
+    setMode('mine');
+    setSel(0);
+    setMsg(`«${w.name}» acaba de nacer.`);
+  }).catch((e: Error) => setMsg(e.message));
   const exportWorld = (id: string) => { const w = mine.find((x) => x.id === id); if (!w) return; const { id: _id, ...rest } = w; void import('@/features/share/json').then((m) => saveAndShare(`${w.name}.mundo.json`, m.exportWorld(rest))).then(() => setMsg('Mundo listo para compartir.')).catch((e: Error) => setMsg(e.message)); };
 
   const entries = useMemo<Entry[]>(() => {
@@ -107,6 +116,8 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
         ))}
         {mode === 'mine' && (
           <>
+            <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={surprise}><IconD20 size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Mundo al azar</span></button>
+            {mine.length > 1 && <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={exportPack}><IconShare size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Compartir todos</span></button>}
             <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={onCreate}><IconPlus size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Crear mundo</span></button>
             <button className="card flex h-36 flex-col items-center justify-center gap-2 text-mute" onClick={importWorld}><IconShare size={22} /><span className="text-[11px] uppercase tracking-[0.16em]">Importar JSON</span></button>
           </>

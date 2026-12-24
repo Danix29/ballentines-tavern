@@ -29,3 +29,12 @@ export const addFaction = (list: readonly string[]): string[] => (list.length >=
 export function keepIfEdited<T>(current: T, previousDefault: T, nextDefault: T): T {
   return JSON.stringify(current) === JSON.stringify(previousDefault) ? nextDefault : current;
 }
+
+interface FactionClock { id: string; name: string; kind: 'peligro' | 'progreso'; segments: number; filled: number }
+const CLOCK_PREFIX = 'Facción · ';
+export const clockOf = <C extends FactionClock>(faction: string, clocks: readonly C[]): C | undefined => clocks.find((c) => c.name === CLOCK_PREFIX + faction);
+export const newFactionClock = (faction: string, id: string): FactionClock => ({ id, name: CLOCK_PREFIX + faction, kind: 'peligro', segments: 6, filled: 0 });
+export const tickClock = <C extends FactionClock>(c: C, by: number): C => ({ ...c, filled: Math.max(0, Math.min(c.segments, c.filled + by)) });
+/** Entre escenas cada facción con plan avanza 0 o 1. Devuelve solo los relojes que cambian. */
+export const passTime = <C extends FactionClock>(clocks: readonly C[], random: () => number = Math.random): C[] =>
+  clocks.filter((c) => c.name.startsWith(CLOCK_PREFIX) && c.filled < c.segments && random() < 0.5).map((c) => tickClock(c, 1));
