@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import type { BackdropPref } from '@/core/backdrop';
 import { DEFAULT_PROJECTION_SCALE, normalizeScale, type ProjectionScale } from '@/core/projectionScale';
+import type { BackupEvery } from '@/services/storage/snapshots';
 import type { ThemeId } from '@/features/themes/themes';
 import { DEFAULT_FAST_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_NARRATION_MODEL, migrateModels } from '@/core/models';
 
@@ -53,6 +54,8 @@ export interface Settings {
   adaptiveAmbient?: boolean;
   /** Color propio de los dados en hexadecimal ('' = el del set). */
   diceTint?: string;
+  /** Frecuencia de la copia automática local (sin valor = semanal). */
+  autoBackup?: BackupEvery;
   /** Tamaño de letra del modo Proyectar (sin valor = Grande). */
   projectionScale?: ProjectionScale;
 }
@@ -101,6 +104,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsFollow: false,
   adaptiveAmbient: false,
   diceTint: '',
+  autoBackup: 'semanal',
   projectionScale: DEFAULT_PROJECTION_SCALE,
 };
 

@@ -111,7 +111,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
   };
   const known = useRef<Set<string> | null>(null);
   known.current ??= new Set(all.map((m) => m.id)); // lo que ya estaba al abrir no se anima
-  const enter = (m: Message) => (m.id === last?.id && !known.current!.has(m.id) ? ' scene-in' : '');
+  const enter = (m: Message) => (known.current!.has(m.id) ? '' : ' scene-in');
   const older = hidden > 0 && <button type="button" className="chip mx-auto mb-4 block" onClick={() => setLimit(limit + WINDOW)}>Ver {Math.min(WINDOW, hidden)} anteriores</button>;
   const feel = (m: Message) => {
     const row = reactions?.get(m.id);

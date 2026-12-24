@@ -14,7 +14,7 @@ export function SessionHeader({ title, place, onExit, onOpenSettings, onImmersiv
       </div>
       <div className="flex rounded-xl border border-line p-0.5" role="group" aria-label="Modo de lectura">
         {([['novela', IconBook, 'Modo Novela'], ['tarjetas', IconCards, 'Modo Tarjetas']] as const).map(([id, Ico, label]) => (
-          <button key={id} className={`flex h-8 w-8 items-center justify-center rounded-full ${readMode === id ? 'bg-[#18181b] text-fg' : 'text-mute'}`} aria-label={label} aria-pressed={readMode === id} onClick={() => setSettings({ readMode: id })}><Ico size={16} /></button>
+          <button key={id} className={`flex h-8 w-8 items-center justify-center rounded-full ${readMode === id ? 'seg-on text-fg' : 'text-mute'}`} aria-label={label} aria-pressed={readMode === id} onClick={() => setSettings({ readMode: id })}><Ico size={16} /></button>
         ))}
       </div>
       <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={() => { onImmersive(); void document.documentElement.requestFullscreen?.().catch(() => undefined); }} aria-label="Lectura inmersiva"><IconEye size={20} /></button>

@@ -53,6 +53,14 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - `services/tts/wordSync.ts` (puro): tokenización, cronograma por palabra y búsqueda binaria. `follow.ts`: estado de la palabra activa y relojes (audio, estimador, `onboundary`). `ui/FollowText.tsx` resalta solo el bloque narrado cambiando una clase en el DOM.
 - `core/projectionScale.ts`: escala de letra de Proyectar. Anchos por dispositivo: clases `.page`, `.page-form` y `.cards-grid` de `index.css` (móvil < 768, tablet 768-1199, escritorio >= 1200).
 
+## Mapa añadido en 1.2.0
+- `features/actions/registry.tsx`: catálogo de herramientas de «Más»; cada una es una entrada con su pantalla perezosa.
+- `features/session/`: `SessionScreen` se apoya en `SessionHeader`, `SessionFooter`, `SessionLayers` y `useSessionEffects`; las RPC de sala viven en `remoteRooms.ts`.
+- `core/demo.ts`: partida de muestra con guion (`config.demo`), sin IA. `tests/flujo.test.ts` la recorre de principio a fin.
+- `services/storage/`: `snapshots.ts` (copias automáticas), `campaignFile.ts` (una campaña por archivo, siempre como copia), `usage.ts` (espacio). `features/settings/settingsFile.ts` nunca exporta claves.
+- `services/ambient.ts`: mezcla por capas y capa de tensión (`core/tension.ts`). `services/sfx.ts`: efectos; viajan en `meta.sfx`.
+- `docs/MEJORAS_GRANDES.md`: lista de 100 mejoras; las pendientes llevan su motivo.
+
 ## Mapa añadido en 0.9.3
 - `core/tone.ts` (perfil de 5 ejes, preguntas, prompt) y `core/factions.ts`: puros. `features/creator/` monta Nueva campaña en tarjetas.
 - `ui/AutoTextarea.tsx` es el único `<textarea>` de la app (hay test); `ui/Disclosure.tsx` para apartados plegables.

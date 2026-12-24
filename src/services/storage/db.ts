@@ -23,6 +23,9 @@ export interface OutboxRow { id: string; campaignId: string; payload: unknown; c
 
 export interface TtsRow { key: string; blob: Blob; bytes: number; updatedAt: number }
 
+/** Copia automática guardada en el propio dispositivo. */
+export interface SnapshotRow { id: string; createdAt: number; bytes: number; text: string }
+
 export interface ImageRow {
   key: string;
   blob: string; // data URL comprimido
@@ -47,6 +50,7 @@ class TavernDB extends Dexie {
   stories!: EntityTable<StoryRow, 'id'>;
   storyRuns!: EntityTable<StoryRun, 'id'>;
   ttsCache!: EntityTable<TtsRow, 'key'>;
+  snapshots!: EntityTable<SnapshotRow, 'id'>;
 
   constructor() {
     super('ballentines-tavern');
@@ -74,6 +78,8 @@ class TavernDB extends Dexie {
     });
     // v4: caché de audio narrado (no entra en las copias de seguridad).
     this.version(4).stores({ ttsCache: '&key, updatedAt' });
+    // v5: copias automáticas.
+    this.version(5).stores({ snapshots: '&id, createdAt' });
   }
 }
 

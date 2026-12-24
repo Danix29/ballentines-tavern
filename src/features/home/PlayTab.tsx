@@ -7,6 +7,7 @@ import { log } from '@/core/logger';
 import { useToast } from '@/services/notify';
 import { suggestAmbient } from '@/services/ambient';
 import { db, type CampaignRow } from '@/services/storage/db';
+import { keyRing } from '@/store/runtime';
 import { IconArchive, IconArrow, IconPlus } from '@/ui/icons';
 import { Eyebrow } from '@/ui/kit';
 import { CharacterPortrait } from './CharacterPortrait';
@@ -17,7 +18,7 @@ interface Active {
   turn: number;
 }
 
-export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal: (id: string) => void }) {
+export function PlayTab({ onNew, onDemo, onOpenLocal }: { onNew: () => void; onDemo: () => void; onOpenLocal: (id: string) => void }) {
   const [rows, setRows] = useState<CampaignRow[] | null>(null);
   const [active, setActive] = useState<Active | null>(null);
   const [version, setVersion] = useState(0);
@@ -83,6 +84,10 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
         <span className="flex-1 whitespace-nowrap text-[15px]">Nueva campaña</span>
         <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.14em] text-mute">Solitario · Online</span>
       </button>
+
+      {rows && !rows.some((r) => r.config.demo) && (rows.length === 0 || !keyRing.hasAny()) && (
+        <button className="btn mt-3 w-full" onClick={onDemo}>Aprender jugando: partida de muestra sin clave</button>
+      )}
 
       <div className="mt-8">
         <Eyebrow>Otras campañas</Eyebrow>

@@ -1,4 +1,6 @@
-import type { CampaignConfig, Character } from '@/core/schemas/state';
+import { CampaignConfig, Character } from '@/core/schemas/state';
+import { SETTINGS } from '@/core/templates';
+import { useSettings } from '@/store/settings';
 import { db } from '@/services/storage/db';
 import { kv } from '@/services/storage/prefs';
 import { useSession } from '@/store/session';
@@ -30,16 +32,24 @@ export function deviceId(): string {
 
 const OPENING = OPENING_ACTION;
 
-export async function createLocalCampaign(cfg: CampaignConfig, mode: 'solo' | 'passplay', chars: Character[], nickname: string): Promise<void> {
+export async function createLocalCampaign(cfg: CampaignConfig, mode: 'solo' | 'passplay', chars: Character[], nickname: string, keep = true): Promise<void> {
   const id = crypto.randomUUID();
   const me = deviceId();
   await db.campaigns.put({ id, config: cfg, mode, playerIds: [me], updatedAt: Date.now() });
   for (const c of chars) {
     await db.characters.put({ ...c, ownerId: me, campaignId: id });
-    await db.myCharacters.put({ ...c, ownerId: me });
+    if (keep) await db.myCharacters.put({ ...c, ownerId: me });
   }
   await useSession.getState().open(new LocalBackend(id, me));
   void triggerDirector({ id: me, name: nickname });
+}
+
+/** Partida de muestra: personaje hecho, guion local y sin clave. */
+export async function createDemoCampaign(nickname: string): Promise<void> {
+  const s = useSettings.getState();
+  const cfg = CampaignConfig.parse({ title: 'La bodega cerrada', settingId: 'taberna-medieval', premise: 'Alguien se ha encerrado en la bodega de la Posada del Cuervo.', conflict: 'La guardia viene de camino.', tone: SETTINGS.find((t) => t.id === 'taberna-medieval')!.tone, length: 'breve', narrationModel: s.narrationModel, fastModel: s.fastModel, demo: true });
+  const hero = Character.parse({ id: crypto.randomUUID(), ownerId: deviceId(), name: 'Vera Soto', concept: 'Mensajera que conoce todas las puertas de la ciudad', traits: { temple: 1, ingenio: 2, labia: 1, sigilo: 1, empatia: 0 } });
+  await createLocalCampaign(cfg, 'solo', [hero], nickname, false);
 }
 
 export async function openLocalCampaign(id: string): Promise<void> {

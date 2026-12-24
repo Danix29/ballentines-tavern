@@ -11,7 +11,7 @@ export function sequelTitle(title: string): string {
 export function sequelConfig(cfg: CampaignConfig, messages: readonly Message[]): CampaignConfig {
   const last = [...messages].filter((m) => m.kind === 'summary').sort((a, b) => b.createdAt - a.createdAt)[0]?.text;
   const before = last ? `Antes, en «${cfg.title}»: ${last.slice(0, 700)}` : `Continúa la historia de «${cfg.title}».`;
-  return { ...cfg, title: sequelTitle(cfg.title), chapter: 1, split: [], quests: (cfg.quests ?? []).filter((q) => q.status === 'abierta'), events: [], nextSession: '', premise: `${before}\n\n${cfg.premise}`.slice(0, 3000) };
+  return { ...cfg, title: sequelTitle(cfg.title), chapter: 1, demo: false, split: [], quests: (cfg.quests ?? []).filter((q) => q.status === 'abierta'), events: [], nextSession: '', premise: `${before}\n\n${cfg.premise}`.slice(0, 3000) };
 }
 
 /** Los personajes heredan cicatrices, talentos, títulos y vínculos; solo descansan. */

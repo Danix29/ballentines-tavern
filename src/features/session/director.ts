@@ -62,6 +62,8 @@ export interface TurnInput {
   /** Susurro privado: se resuelve en el dispositivo del jugador, sin lock. */
   whisper?: { id: string; name: string; text: string };
   activeCharacterName?: string;
+  /** Turno ya escrito (partida de muestra): no se llama a la IA. */
+  scripted?: GeminiTurn;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -75,7 +77,7 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
   const fast = settings.fastModel || config.fastModel;
   const mainModel = input.whisper ? fast : settings.narrationModel || config.narrationModel;
   const sections = buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: config.recentTurns, viewerId }, config, snap.characters, snap.clocks, worldExtras(snap, viewerId, narrator.id));
-  const turn = await generateTurn(
+  const turn = input.scripted ?? await generateTurn(
     deps,
     {
       model: mainModel,
@@ -114,7 +116,7 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
     if (events.length) {
       await backend.postMessage({ campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'system', authorId: backend.myId, authorName: 'Crónica', text: events.join(' · '), visibility: 'public', recipientId: null, chapter: config.chapter });
     }
-    await maybeSummarize(backend, snap, deps, turn.endChapter);
+    if (!input.scripted) await maybeSummarize(backend, snap, deps, turn.endChapter);
     // En salas remotas el capítulo lo incrementa release_ai_turn(p_end_chapter) de forma atómica (el titular del lock puede no ser el anfitrión).
     if (turn.endChapter && backend.kind === 'local') await backend.saveConfig({ ...config, chapter: config.chapter + 1 });
   }

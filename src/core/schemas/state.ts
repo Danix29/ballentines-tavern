@@ -136,6 +136,8 @@ export const CampaignConfig = z.object({
   /** Ritmo de la escena y narrador humano (sin IA, solo partidas locales). */
   scenePace: z.string().default('libre'),
   humanGm: z.boolean().default(false),
+  /** Partida de muestra: las primeras escenas siguen un guion y no usan la IA. */
+  demo: z.boolean().default(false),
   /** Líneas y velos de la mesa. */
   safety: z.object({ lines: z.array(z.string()), veils: z.array(z.string()) }).default({ lines: [], veils: [] }),
   /** Reloj del mundo inicial. */
