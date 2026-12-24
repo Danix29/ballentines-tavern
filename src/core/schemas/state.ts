@@ -127,6 +127,8 @@ export const CampaignConfig = z.object({
   coverKey: z.string().optional(),
   /** Estilo del narrador (biblioteca editable). */
   narratorStyle: z.string().default(''),
+  /** Líneas y velos de la mesa. */
+  safety: z.object({ lines: z.array(z.string()), veils: z.array(z.string()) }).default({ lines: [], veils: [] }),
   /** Reloj del mundo inicial. */
   worldStart: z.object({ day: z.number().int().default(1), hour: z.number().default(18), weather: z.string().default('despejado') }).default({ day: 1, hour: 18, weather: 'despejado' }),
   /** Dividir al grupo: grupos con sus personajes. */

@@ -13,6 +13,7 @@ import { criticalKind } from './focus';
 import type { FrameMode } from './framing';
 import { rollStats } from './stats';
 import { StatsPanel } from './StatsPanel';
+import { DiceMacros } from './DiceMacros';
 import { TrayControls } from './TrayControls';
 import { TrayShelf } from './TrayShelf';
 import { SHELF_PX, addDie, canAdvantage, describeTray, removeAt, sidesOf, toExpression, trayItems, type Advantage, type BasicDie, type TrayItem } from './tray';
@@ -117,6 +118,7 @@ export function FreeRoller({ onBack }: { onBack: () => void }) {
           )}
         </div>
         <p className="sr-only" aria-live="polite">{result ? `${result.label}: total ${result.roll.total}` : ''}</p>
+        <div className="flex flex-col gap-2 desk:w-[22rem] desk:shrink-0 desk:overflow-y-auto">
         <TrayControls
           tray={tray}
           modifier={modifier}
@@ -128,6 +130,8 @@ export function FreeRoller({ onBack }: { onBack: () => void }) {
           onClear={() => change([])}
           onRoll={() => void roll()}
         />
+        <DiceMacros tray={tray} modifier={modifier} onLoad={(m) => { if (busy.current) return; change(m.tray); setModifier(m.modifier); }} />
+        </div>
       </div>
     </Screen>
   );
