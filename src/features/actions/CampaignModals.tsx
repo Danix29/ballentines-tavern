@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { addQuest, pinFact, recap, setQuest, type Quest } from '@/core/campaignNotes';
 import { EMPTY_PACK, addCoins, addItem, describePack, type Pack } from '@/core/inventory';
+import { WARES, buy, sell, sellPrice } from '@/core/shop';
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import { Modal } from '@/ui/kit';
 import type { ActionCtx } from './types';
@@ -28,6 +29,7 @@ export function PinnedModal({ ctx }: { ctx: ActionCtx }) {
 export function QuestsModal({ ctx }: { ctx: ActionCtx }) {
   const quests = ctx.snap.config.quests ?? [];
   const [title, setTitle] = useState('');
+  const [owner, setOwner] = useState('');
   const mark = (q: Quest, status: Quest['status']) => ctx.patchConfig({ quests: setQuest(quests, q.id, q.status === status ? 'abierta' : status) });
   return (
     <Modal title="Misiones" onClose={ctx.close}>
@@ -35,6 +37,7 @@ export function QuestsModal({ ctx }: { ctx: ActionCtx }) {
       {quests.map((q) => (
         <div key={q.id} className="card mb-2 !p-3">
           <p className={q.status === 'abierta' ? '' : 'text-mute line-through'}>{q.title}</p>
+          {q.owner && <p className="text-xs text-mute">Objetivo personal de {q.owner}</p>}
           <div className="mt-2 flex gap-2">
             <button className={`chip ${q.status === 'cumplida' ? 'chip-on' : ''}`} aria-pressed={q.status === 'cumplida'} onClick={() => mark(q, 'cumplida')}>Cumplida</button>
             <button className={`chip ${q.status === 'fallida' ? 'chip-on' : ''}`} aria-pressed={q.status === 'fallida'} onClick={() => mark(q, 'fallida')}>Fallida</button>
@@ -42,7 +45,10 @@ export function QuestsModal({ ctx }: { ctx: ActionCtx }) {
           </div>
         </div>
       ))}
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ctx.patchConfig({ quests: addQuest(quests, crypto.randomUUID(), title) }); setTitle(''); }}>
+      <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="De quién es">
+        {['', ...ctx.snap.characters.map((c) => c.name)].map((n) => <button key={n} type="button" className={`chip ${owner === n ? 'chip-on' : ''}`} aria-pressed={owner === n} onClick={() => setOwner(n)}>{n || 'De la mesa'}</button>)}
+      </div>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ctx.patchConfig({ quests: addQuest(quests, crypto.randomUUID(), title, owner) }); setTitle(''); }}>
         <input className="input !py-2" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Encontrar al molinero" aria-label="Misión nueva" />
         <button className="btn" type="submit" disabled={!title.trim()}>Añadir</button>
       </form>
@@ -98,6 +104,16 @@ export function InventoryModal({ ctx }: { ctx: ActionCtx }) {
         <input className="input !py-2" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Cuerda, antorcha…" aria-label="Objeto nuevo" />
         <button className="btn" type="submit" disabled={!name.trim()}>Añadir</button>
       </form>
+      <details className="mt-3 rounded-2xl border border-line p-3">
+        <summary className="label !mb-0 cursor-pointer">Tienda</summary>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {WARES.map((w) => <button key={w.name} className="chip" disabled={pack.coins < w.price} onClick={() => commit(buy(pack, w.name))}>{w.name} · {w.price}</button>)}
+        </div>
+        {pack.items.length > 0 && <p className="label mt-3">Vender</p>}
+        <div className="flex flex-wrap gap-2">
+          {pack.items.map((i) => <button key={i.name} className="chip" onClick={() => commit(sell(pack, i.name))}>{i.name} · +{sellPrice(i.name)}</button>)}
+        </div>
+      </details>
       <button className="chip mt-3" onClick={() => void ctx.post(describePack(owner.name, pack), null, 'ooc').then(() => setMsg('Enviado a la mesa.')).catch((e: Error) => setMsg(e.message))}>Contar a la mesa</button>
       {msg && <p className="mt-2 text-xs text-mute" role="status">{msg}</p>}
     </Modal>

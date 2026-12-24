@@ -15,14 +15,14 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 10. [ ] Combate sincronizado entre todos los móviles
 11. [ ] Mapa táctico con fichas y niebla
 12. [x] Inventario por personaje
-13. [ ] Monedas, tienda y trueque
+13. [x] Monedas, tienda y trueque
 14. [ ] Objetos con efectos en las tiradas
 15. [x] Estados con duración que caducan solos
-16. [ ] Descansos con recuperación de recursos
+16. [x] Descansos con recuperación de recursos
 17. [x] Tablas aleatorias editables por el usuario
 18. [x] Temporizador de turno opcional
-19. [ ] Tiradas enfrentadas
-20. [ ] Tiradas secretas del anfitrión
+19. [x] Tiradas enfrentadas
+20. [x] Tiradas secretas del anfitrión
 
 ## Personajes
 21. [ ] Hoja de personaje completa editable en partida
@@ -34,7 +34,7 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 27. [ ] Retrato recortable y marco
 28. [ ] Ficha exportable a PDF
 29. [ ] Personajes reutilizables entre campañas
-30. [ ] Objetivos personales con seguimiento
+30. [x] Objetivos personales con seguimiento
 
 ## Director y narrativa
 31. [x] Resumen «Anteriormente en…» al volver
@@ -45,12 +45,12 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 36. [ ] Respuesta del Director en streaming
 37. [ ] Voces distintas por PNJ
 38. [x] Objetivos y misiones con estado
-39. [ ] Calendario del mundo con eventos programados
+39. [x] Calendario del mundo con eventos programados
 40. [ ] Modo cooperativo sin Director IA (anfitrión narra)
-41. [ ] Plantillas de PNJ con personalidad
+41. [x] Plantillas de PNJ con personalidad
 42. [ ] Ritmo adaptable según la escena
 43. [ ] Epílogos por personaje
-44. [ ] Sesión cero guiada
+44. [x] Sesión cero guiada
 45. [ ] Coherencia: detector de contradicciones
 
 ## Multijugador
@@ -60,7 +60,7 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 49. [ ] Chat con imágenes
 50. [ ] Traspaso de anfitrión
 51. [ ] Expulsar y bloquear jugadores
-52. [ ] Agenda de la próxima sesión con recordatorio
+52. [x] Agenda de la próxima sesión con recordatorio
 53. [ ] Encuesta de disponibilidad
 54. [ ] Indicador de quién falta por actuar
 55. [ ] Repetición de la partida paso a paso

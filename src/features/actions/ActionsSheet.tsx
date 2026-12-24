@@ -27,9 +27,12 @@ const Pinned = L(() => import('./CampaignModals'), 'PinnedModal');
 const Quests = L(() => import('./CampaignModals'), 'QuestsModal');
 const Recap = L(() => import('./CampaignModals'), 'RecapModal');
 const Inventory = L(() => import('./CampaignModals'), 'InventoryModal');
+const Duel = L(() => import('./PlanModals'), 'DuelModal');
+const Agenda = L(() => import('./PlanModals'), 'CalendarModal');
+const Zero = L(() => import('./PlanModals'), 'SessionZeroModal');
 const Board = lazy(() => import('./Board').then((m) => ({ default: m.InvestigationBoard })));
 
-type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin' | 'marcadores' | 'seguridad' | 'combate' | 'oraculo' | 'buscar' | 'estadisticas' | 'notas' | 'fijados' | 'misiones' | 'repaso' | 'inventario';
+type Id = 'flashback' | 'negociar' | 'hoguera' | 'minijuego' | 'tablero' | 'giro' | 'ayuda' | 'votar' | 'dividir' | 'libre' | 'ramas' | 'fin' | 'marcadores' | 'seguridad' | 'combate' | 'oraculo' | 'buscar' | 'estadisticas' | 'notas' | 'fijados' | 'misiones' | 'repaso' | 'inventario' | 'duelo' | 'agenda' | 'cero';
 const ITEMS: { id: Id; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'seguridad', label: 'Seguridad de mesa', hint: 'Tarjeta X, líneas y velos', icon: <IconFlame size={20} /> },
   { id: 'combate', label: 'Combate e iniciativa', hint: 'Turnos, asaltos y puntos de golpe', icon: <IconD20 size={20} /> },
@@ -41,6 +44,9 @@ const ITEMS: { id: Id; label: string; hint: string; icon: React.ReactNode }[] = 
   { id: 'misiones', label: 'Misiones', hint: 'Lo que la mesa tiene pendiente', icon: <IconCompass size={20} /> },
   { id: 'fijados', label: 'Memoria fijada', hint: 'Hechos que el Director no puede olvidar', icon: <IconSparkle size={20} /> },
   { id: 'inventario', label: 'Inventario', hint: 'Objetos y monedas', icon: <IconBook size={20} /> },
+  { id: 'cero', label: 'Sesión cero', hint: 'Acordad qué historia queréis', icon: <IconFlame size={20} /> },
+  { id: 'duelo', label: 'Duelos y tiradas secretas', hint: 'Enfrentadas y solo para tus ojos', icon: <IconD20 size={20} /> },
+  { id: 'agenda', label: 'Calendario y agenda', hint: 'Sucesos del mundo y próxima partida', icon: <IconMap size={20} /> },
   { id: 'marcadores', label: 'Marcadores', hint: 'Pasajes que has guardado en esta campaña', icon: <IconBook size={20} /> },
   { id: 'flashback', label: 'Flashback', hint: 'Estaba preparado (cuesta 1 de estrés)', icon: <IconClock size={20} /> },
   { id: 'negociar', label: 'Negociación', hint: 'Barra de persuasión con argumentos', icon: <IconWhisper size={20} /> },
@@ -75,6 +81,9 @@ export function ActionsSheet({ ctx }: { ctx: ActionCtx }) {
           {open === 'misiones' && <Quests {...props} />}
           {open === 'fijados' && <Pinned {...props} />}
           {open === 'inventario' && <Inventory {...props} />}
+          {open === 'duelo' && <Duel {...props} />}
+          {open === 'agenda' && <Agenda {...props} />}
+          {open === 'cero' && <Zero {...props} />}
           {open === 'flashback' && <Flashback {...props} />}
           {open === 'negociar' && <Negotiation {...props} />}
           {open === 'hoguera' && <Campfire {...props} />}

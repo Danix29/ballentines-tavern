@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TABLE_NAMES, pickRow, rollTable, tableRows } from '@/core/oracle';
+import { describeNpc, makeNpc } from '@/core/npc';
 import { searchMessages } from '@/core/search';
 import { rollSummary } from '@/core/tableStats';
 import { NO_SAFETY, parseTopics, xCardMessage } from '@/core/safety';
@@ -28,6 +29,7 @@ export function SearchModal({ ctx }: { ctx: ActionCtx }) {
 
 export function OracleModal({ ctx }: { ctx: ActionCtx }) {
   const [last, setLast] = useState<{ table: string; text: string } | null>(null);
+  const [secret, setSecret] = useState('');
   const [own, setOwn] = useState(() => kv.getItem('bt.table.own') ?? '');
   const [sent, setSent] = useState('');
   return (
@@ -40,6 +42,8 @@ export function OracleModal({ ctx }: { ctx: ActionCtx }) {
         <AutoTextarea className="mt-2 min-h-24" maxHeight={220} value={own} onChange={(v) => { setOwn(v); kv.setItem('bt.table.own', v); }} placeholder={'Lluvia\nNiebla\nSol de justicia'} aria-label="Opciones de tu tabla" />
         <button className="btn mt-2 w-full" disabled={!tableRows(own).length} onClick={() => { setLast({ table: 'Tu tabla', text: pickRow(tableRows(own)) }); setSent(''); }}>Tirar en tu tabla</button>
       </details>
+      <button className="btn mb-3 w-full" onClick={() => { const n = makeNpc(); setLast({ table: 'PNJ', text: describeNpc(n) }); setSecret(n.secret); setSent(''); }}>Generar PNJ con personalidad</button>
+      {last?.table === 'PNJ' && secret && <p className="mb-2 text-xs text-mute">Secreto (solo para ti, no se envía): {secret}.</p>}
       {last && (
         <div className="card" role="status">
           <p className="label">{last.table}</p>

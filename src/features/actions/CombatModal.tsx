@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EMPTY_COMBAT, activeFighter, addEffect, addFighter, annotate, damage, describeCombat, isDown, nextTurn, removeFighter, type Combat } from '@/core/initiative';
+import { EMPTY_COMBAT, activeFighter, addEffect, addFighter, annotate, damage, describeCombat, isDown, nextTurn, removeFighter, rest, type Combat } from '@/core/initiative';
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import { Modal } from '@/ui/kit';
 import { BestiaryPanel, TurnTimer } from './CombatExtras';
@@ -57,6 +57,12 @@ export function CombatModal({ ctx }: { ctx: ActionCtx }) {
         {missing.map((c) => <button key={c.id} className="chip" onClick={() => add(c.name, 1 + Math.floor(Math.random() * 20), 10)}>Añadir a {c.name}</button>)}
         {combat.fighters.length > 0 && <button className="chip" onClick={() => { if (window.confirm('¿Terminar el combate y vaciar la lista?')) commit(EMPTY_COMBAT); }}>Terminar combate</button>}
       </div>
+      {combat.fighters.some((f) => f.maxHp > 0) && (
+        <div className="mt-2 flex gap-2">
+          <button className="chip" onClick={() => commit(rest(combat, 'corto'))}>Descanso corto (mitad de PG)</button>
+          <button className="chip" onClick={() => commit(rest(combat, 'largo'))}>Descanso largo</button>
+        </div>
+      )}
       <BestiaryPanel combat={combat} players={ctx.snap.characters.map((c) => c.name)} onChange={commit} />
       {msg && <p className="mt-2 text-xs text-mute" role="status">{msg}</p>}
     </Modal>

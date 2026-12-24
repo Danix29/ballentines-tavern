@@ -1,5 +1,5 @@
 /** Hechos fijados, misiones y «anteriormente en…»: la memoria que controla la mesa. */
-export interface Quest { id: string; title: string; status: 'abierta' | 'cumplida' | 'fallida' }
+export interface Quest { id: string; title: string; status: 'abierta' | 'cumplida' | 'fallida'; owner?: string }
 export const MAX_PINNED = 20;
 export const MAX_QUESTS = 30;
 
@@ -9,9 +9,9 @@ export function pinFact(list: readonly string[], raw: string): string[] {
   return [...list, fact].slice(-MAX_PINNED);
 }
 
-export function addQuest(list: readonly Quest[], id: string, raw: string): Quest[] {
+export function addQuest(list: readonly Quest[], id: string, raw: string, owner?: string): Quest[] {
   const title = raw.trim().slice(0, 120);
-  return title ? [{ id, title, status: 'abierta' as const }, ...list].slice(0, MAX_QUESTS) : [...list];
+  return title ? [{ id, title, status: 'abierta' as const, ...(owner ? { owner } : {}) }, ...list].slice(0, MAX_QUESTS) : [...list];
 }
 
 export const setQuest = (list: readonly Quest[], id: string, status: Quest['status']): Quest[] => list.map((q) => (q.id === id ? { ...q, status } : q));
@@ -20,7 +20,7 @@ export const setQuest = (list: readonly Quest[], id: string, status: Quest['stat
 export function memoryRules(pinned: readonly string[] = [], quests: readonly Quest[] = []): string {
   const out: string[] = [];
   if (pinned.length) out.push(`HECHOS FIJADOS por la mesa (son ciertos, no los contradigas ni los olvides): ${pinned.join(' | ')}.`);
-  const by = (s: Quest['status']) => quests.filter((q) => q.status === s).map((q) => q.title).join('; ');
+  const by = (s: Quest['status']) => quests.filter((q) => q.status === s).map((q) => (q.owner ? `${q.title} (objetivo personal de ${q.owner})` : q.title)).join('; ');
   if (by('abierta')) out.push(`MISIONES ABIERTAS: ${by('abierta')}.`);
   if (by('cumplida')) out.push(`Misiones ya cumplidas: ${by('cumplida')}.`);
   if (by('fallida')) out.push(`Misiones fracasadas: ${by('fallida')}.`);

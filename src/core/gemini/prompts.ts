@@ -5,6 +5,7 @@ import { getEngine } from '../rules/engine';
 import { toneInstructions } from '../tone';
 import { safetyRules } from '../safety';
 import { memoryRules } from '../campaignNotes';
+import { eventRules } from '../calendar';
 
 const LENGTH_GUIDE = {
   breve: '1 párrafo corto (60-110 palabras)',
@@ -50,6 +51,7 @@ ${getEngine(config.ruleSystem).promptRules}
 - No narres acciones ni decisiones de los personajes jugadores; ofrece la escena y deja la decisión a ellos.
 ${safetyRules(config.safety)}
 ${memoryRules(config.pinned, config.quests)}
+${eventRules(config.events)}
 
 SALIDA: responde ÚNICAMENTE con un objeto JSON con esta forma (campos omitibles = arrays vacíos / null):
 {"narration": string, "rollRequest": {"trait": "temple|ingenio|labia|sigilo|empatia", "difficulty": "facil|normal|dificil", "advantage": "none|advantage|disadvantage", "reason": string, "character": string} | null,
