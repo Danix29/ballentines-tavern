@@ -3,6 +3,8 @@ import { SETTINGS } from '@/core/templates';
 import type { Character } from '@/core/schemas/state';
 import { DEFAULT_ACCENT, applyWorldAccent } from '@/core/world';
 import { glowBackground } from '@/core/glow';
+import { log } from '@/core/logger';
+import { useToast } from '@/services/notify';
 import { suggestAmbient } from '@/services/ambient';
 import { db, type CampaignRow } from '@/services/storage/db';
 import { IconArchive, IconArrow, IconPlus } from '@/ui/icons';
@@ -21,7 +23,9 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    void db.campaigns.orderBy('updatedAt').reverse().toArray().then((all) => setRows(all.filter((r) => !r.archived)));
+    void db.campaigns.orderBy('updatedAt').reverse().toArray()
+      .then((all) => setRows(all.filter((r) => !r.archived)))
+      .catch((e: Error) => { log.error('db', e.message); setRows([]); useToast.getState().show('No se pudieron leer tus campañas guardadas.'); });
   }, [version]);
 
   useEffect(() => {
@@ -43,6 +47,12 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
     })();
     return () => applyWorldAccent(undefined);
   }, [rows]);
+
+  const archive = async (c: CampaignRow) => {
+    await db.campaigns.update(c.id, { archived: true });
+    setVersion((v) => v + 1);
+    useToast.getState().show(`«${c.config.title}» archivada.`, { label: 'Deshacer', run: () => void db.campaigns.update(c.id, { archived: false }).then(() => setVersion((v) => v + 1)) });
+  };
 
   const tpl = SETTINGS.find((s) => s.id === active?.row.config.settingId);
   const others = (rows ?? []).slice(1);
@@ -85,7 +95,7 @@ export function PlayTab({ onNew, onOpenLocal }: { onNew: () => void; onOpenLocal
                 <span className="display block text-xl">{c.config.title}</span>
                 <span className="text-[11px] uppercase tracking-[0.16em] text-mute">Capítulo {c.config.chapter} · {c.mode === 'solo' ? 'Solitario' : 'Pass & Play'}</span>
               </button>
-              <button className="p-2 text-mute" aria-label="Archivar campaña" onClick={() => void db.campaigns.update(c.id, { archived: true }).then(() => setVersion((v) => v + 1))}>
+              <button className="p-2 text-mute" aria-label="Archivar campaña" onClick={() => void archive(c)}>
                 <IconArchive size={18} />
               </button>
             </div>

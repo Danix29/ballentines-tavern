@@ -5,6 +5,8 @@ import { Shell, type Tab } from '@/features/home/Shell';
 import type { WorldPick } from '@/features/home/WorldsTab';
 import { NicknameGate } from '@/features/home/NicknameGate';
 import { Toast } from '@/ui/Toast';
+import { OfflineBanner } from '@/ui/OfflineBanner';
+import { humanError } from '@/core/humanError';
 import { addMyCharacter, createLocalCampaign, createOnlineCampaign, joinByCode, openLocalCampaign, openRoom } from '@/features/session/flows';
 import { applyTheme } from '@/features/themes/themes';
 import { OTA_REPO, confirmBoot } from '@/features/ota/updater';
@@ -19,6 +21,8 @@ import { log } from '@/core/logger';
 import { Screen } from '@/ui/kit';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { db } from '@/services/storage/db';
+import { keepScreenOn } from '@/services/wakeLock';
+import { initialTab, rememberTab } from '@/services/lastTab';
 
 // Pantallas secundarias: cada una en su propio chunk (arranque y OTA más ligeros).
 const PlayTab = lazy(() => import('@/features/home/PlayTab').then((m) => ({ default: m.PlayTab })));
@@ -55,11 +59,11 @@ type View =
   | { name: 'mando'; code: string; hostToken?: string };
 
 function Fallback() {
-  return <div className="flex h-full items-center justify-center text-mute"><p className="animate-pulse">Cargando…</p></div>;
+  return <div className="flex h-full items-center justify-center text-mute" role="status"><p className="animate-pulse">Cargando…</p></div>;
 }
 
 export default function App() {
-  return <><Toast /><Suspense fallback={<Fallback />}><AppInner /></Suspense></>;
+  return <><OfflineBanner /><Toast /><Suspense fallback={<Fallback />}><AppInner /></Suspense></>;
 }
 
 function AppInner() {
@@ -74,7 +78,8 @@ function AppInner() {
     if (parseRoomLink(window.location.search)) window.history.replaceState(null, '', cleanRoomUrl(window.location.href));
   }, []);
   const [back, setBack] = useState<'home' | 'session' | 'account' | { name: 'story'; runId: string }>('home');
-  const [tab, setTab] = useState<Tab>('Jugar');
+  const [tab, setTab] = useState<Tab>(initialTab);
+  useEffect(() => { rememberTab(tab); }, [tab]);
   const [newOpts, setNewOpts] = useState<{ prefill?: WorldPick; mode?: PlayMode }>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
@@ -90,27 +95,9 @@ function AppInner() {
     r.dataset.dyslexia = s.dyslexiaFont ? '1' : '0';
   }, [s.theme, s.customAccent, s.highContrast, s.fontSize, s.lineHeight, s.dyslexiaFont, s.columnWidth, s.customContrast, s.customBorder]);
 
-  // Pantalla encendida: Wake Lock con re-adquisición al volver a primer plano (el SO lo libera al ocultar la app).
+  // Pantalla encendida (se recupera al volver a primer plano).
   useEffect(() => {
-    if (!s.keepAwake || !('wakeLock' in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let alive = true;
-    const acquire = async () => {
-      try {
-        lock = await navigator.wakeLock.request('screen');
-        if (!alive) void lock.release();
-      } catch (e) {
-        log.warn('wakelock', (e as Error).message);
-      }
-    };
-    const onVis = () => document.visibilityState === 'visible' && void acquire();
-    void acquire();
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      alive = false;
-      document.removeEventListener('visibilitychange', onVis);
-      void lock?.release();
-    };
+    if (s.keepAwake) return keepScreenOn();
   }, [s.keepAwake]);
 
   useEffect(() => {
@@ -125,7 +112,7 @@ function AppInner() {
       await fn();
     } catch (e) {
       log.error('app', 'Acción fallida', (e as Error).message);
-      setErr((e as Error).message);
+      setErr(humanError(e));
       setView({ name: 'home' });
     } finally {
       setLoading(false);
@@ -150,7 +137,7 @@ function AppInner() {
     void finishCampaign(v.cfg, v.mode, chars);
   };
 
-  if (loading) return <div className="flex h-full items-center justify-center text-mute"><p className="animate-pulse">Entrando a la taberna…</p></div>;
+  if (loading) return <div className="flex h-full items-center justify-center text-mute" role="status"><p className="animate-pulse">Entrando a la taberna…</p></div>;
 
   const openSettings = () => { setBack('home'); setView({ name: 'settings' }); };
   switch (view.name) {
@@ -168,7 +155,7 @@ function AppInner() {
       return <CharacterCreator onOpenSettings={openSettings} ownerId={deviceId()} onCancel={() => setView({ name: 'newCampaign' })} onDone={(ch) => onCharDone(ch, view)} />;
     case 'morePlayers':
       return (
-        <Screen title="Pass & Play">
+        <Screen title="Pass & Play" onBack={() => setView({ name: 'home' })}>
           <p className="mb-3 text-sm">Jugadores creados: {view.chars.map((c) => c.name).join(', ')}</p>
           <button className="btn mb-2 w-full" onClick={() => setView({ name: 'newChar', cfg: view.cfg, mode: 'passplay', chars: view.chars })}>Añadir otro jugador</button>
           <button className="btn-primary w-full" onClick={() => void finishCampaign(view.cfg, 'passplay', view.chars)}>Empezar la partida</button>
@@ -192,7 +179,7 @@ function AppInner() {
       };
       return (
         <Shell tab={tab} onTab={setTab} onAccount={() => setView({ name: 'account' })}>
-          {err && <p className="mb-3 rounded-2xl border border-danger/40 p-3 text-center text-xs text-danger" onClick={() => setErr('')}>{err}</p>}
+          {err && <button type="button" role="alert" className="mb-3 w-full rounded-2xl border border-danger/40 p-3 text-center text-xs text-danger" onClick={() => setErr('')}>{err}<span className="mt-1 block text-mute">Tocar para cerrar</span></button>}
           <ErrorBoundary key={tab} label={`pestaña ${tab}`} compact>
           {tab === 'Jugar' && (
             <PlayTab

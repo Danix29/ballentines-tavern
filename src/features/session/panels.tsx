@@ -237,7 +237,7 @@ export function SidePanel(p: PanelProps) {
   return (
     <Modal title="Panel de campaña" onClose={p.onClose}>
       <div className="mb-3 flex gap-1 overflow-x-auto no-scrollbar">
-        {TABS.map((t) => <button key={t} className={`chip whitespace-nowrap ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
+        {TABS.map((t) => <button key={t} aria-pressed={tab === t} className={`chip whitespace-nowrap ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
       </div>
       <div {...swipe}><PanelBody {...p} tab={tab} /></div>
     </Modal>

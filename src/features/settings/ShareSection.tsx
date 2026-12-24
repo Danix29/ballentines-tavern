@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { copyText } from '@/services/clipboard';
 import { OFFICIAL_URL, RELEASES_URL, qrSvg } from '@/services/share';
 
 /** Enlace oficial, compartir nativo, APK de Android y QR generado en el propio dispositivo. */
@@ -7,7 +8,7 @@ export function ShareSection() {
   const [svg, setSvg] = useState('');
   const [msg, setMsg] = useState('');
   useEffect(() => void qrSvg(OFFICIAL_URL).then(setSvg).catch(() => setMsg('No se pudo generar el QR.')), []);
-  const copy = () => void navigator.clipboard.writeText(OFFICIAL_URL).then(() => setMsg('Enlace copiado.')).catch(() => setMsg('No se pudo copiar el enlace.'));
+  const copy = () => void copyText(OFFICIAL_URL, 'Enlace copiado.');
   const share = async () => {
     const data = { title: "Ballentine's Tavern", text: 'Rol narrativo en castellano', url: OFFICIAL_URL };
     try {

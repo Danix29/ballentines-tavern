@@ -3,6 +3,7 @@ import { geminiGenerate } from '@/core/gemini/client';
 import { KeyRing, type KeyStatus } from '@/core/gemini/keys';
 import { testKey } from '@/core/gemini/keytest';
 import { keyRing, useRuntime } from '@/store/runtime';
+import { humanError } from '@/core/humanError';
 import { useSettings } from '@/store/settings';
 import { IconCheck, IconDown, IconEdit, IconKey, IconPower, IconTrash, IconUp } from '@/ui/icons';
 
@@ -25,14 +26,21 @@ export function KeysSection() {
 
   const keys = keyRing.list();
   const assign = keyRing.getAssignment();
+  const paused = keys.some((k) => keyRing.status(k.id) === 'pausa');
   const refresh = () => {
     useRuntime.getState().refreshKeys();
     tick((n) => n + 1);
   };
   useEffect(() => {
+    if (!paused) return;
     const t = setInterval(() => tick((n) => n + 1), 1000); // cuenta atrás de las pausas
     return () => clearInterval(t);
-  }, []);
+  }, [paused]);
+  useEffect(() => {
+    if (!confirm) return;
+    const t = setTimeout(() => setConfirm(null), 4000); // «Confirmar» no se queda armado
+    return () => clearTimeout(t);
+  }, [confirm]);
 
   const add = () => {
     try {
@@ -47,10 +55,15 @@ export function KeysSection() {
   };
   const test = async (id: string) => {
     setTesting(id);
-    const r = await testKey(keyRing, id, geminiGenerate, fastModel);
-    setResults((x) => ({ ...x, [id]: r.message }));
-    setTesting(null);
-    refresh();
+    try {
+      const r = await testKey(keyRing, id, geminiGenerate, fastModel);
+      setResults((x) => ({ ...x, [id]: r.message }));
+    } catch (e) {
+      setResults((x) => ({ ...x, [id]: humanError(e) }));
+    } finally {
+      setTesting(null);
+      refresh();
+    }
   };
   const select = (usage: 'text' | 'image', empty: string) => (
     <label className="mt-3 block">
@@ -74,7 +87,7 @@ export function KeysSection() {
             <div className="flex items-center gap-2">
               <IconKey size={16} className="shrink-0 text-mute" />
               {editing === k.id ? (
-                <input className="input !py-1.5" value={draft} autoFocus maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={() => { keyRing.rename(k.id, draft); setEditing(null); refresh(); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+                <input className="input !py-1.5" value={draft} autoFocus maxLength={40} onChange={(e) => setDraft(e.target.value)} aria-label="Nuevo nombre de la clave" onBlur={() => { keyRing.rename(k.id, draft); setEditing(null); refresh(); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
               ) : (
                 <button className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => { setEditing(k.id); setDraft(k.label); }} aria-label={`Renombrar ${k.label}`}>
                   <span className="truncate text-[15px]">{k.label}</span><IconEdit size={13} className="shrink-0 text-mute" />
@@ -104,15 +117,15 @@ export function KeysSection() {
         </>
       )}
 
-      <div className="mt-4 space-y-2 border-t border-line pt-4">
+      <form className="mt-4 space-y-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); add(); }}>
         <span className="label">Añadir clave</span>
-        <input className="input" value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder="Etiqueta (ej. Pro Principal, Cuenta 2, Respaldo)" />
+        <input className="input" value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} placeholder="Etiqueta (ej. Pro Principal, Cuenta 2, Respaldo)" aria-label="Etiqueta de la clave" />
         <div className="flex gap-2">
-          <input className="input" type="password" autoComplete="off" value={val} onChange={(e) => setVal(e.target.value)} placeholder="Pega tu API Key" />
-          <button className="btn-primary" onClick={add}>Añadir</button>
+          <input className="input" type="password" autoComplete="off" value={val} onChange={(e) => { setVal(e.target.value); setErr(''); }} placeholder="Pega tu API Key" aria-label="API Key" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <button className="btn-primary" type="submit" disabled={!val.trim()}>Añadir</button>
         </div>
-        {err && <p className="text-xs text-danger">{err}</p>}
-      </div>
+        {err && <p className="text-xs text-danger" role="alert">{err}</p>}
+      </form>
     </div>
   );
 }

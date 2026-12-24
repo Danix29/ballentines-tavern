@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
       const hit = await cache.match(request.mode === 'navigate' ? './index.html' : request, { ignoreSearch: true, ignoreVary: true }); // ignoreVary: un 'Vary: Origin' del host impediría hallar los módulos sin red
       if (hit) return hit;
       const response = await fetch(request);
-      if (response.ok && response.type === 'basic') void cache.put(request, response.clone());
+      if (response.ok && response.type === 'basic') cache.put(request, response.clone()).catch(() => undefined); // sin espacio en la caché: se sirve igual
       return response;
     }),
   );

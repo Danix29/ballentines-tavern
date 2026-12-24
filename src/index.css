@@ -16,13 +16,14 @@
 html[data-dyslexia='1'] { --font-narr: 'OpenDyslexic', 'Comic Sans MS', sans-serif; --font-ui: 'OpenDyslexic', 'Comic Sans MS', sans-serif; }
 html[data-dyslexia='1'] .narr { letter-spacing: 0.02em; }
 html, body, #root { height: 100%; }
+@supports (height: 100dvh) { #root { height: 100dvh; } }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Zonas seguras (Dynamic Island, barra de gestos): cabeceras y barras inferiores quedan siempre visibles. */
 #root { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .safe-overlay { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 body {
   margin: 0; background: rgb(var(--c-bg)); color: rgb(var(--c-fg)); font-family: var(--font-ui);
   -webkit-tap-highlight-color: transparent; overscroll-behavior: none; -webkit-font-smoothing: antialiased;
-  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
 }
 .display { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.01em; }
 /* Cormorant es de ojo pequeño: se escala respecto a la preferencia de tamaño del usuario. */
@@ -31,12 +32,13 @@ body {
 /* Capitular del modo Novela: pegada al resto de la primera palabra (WebView de Android incluido). */
 .dropcap::first-letter { float: left; font-family: var(--font-narr); font-size: 2.7em; line-height: 0.85; margin: 0.04em 0.05em 0 0; padding: 0; letter-spacing: 0; }
 
-.btn { @apply rounded-2xl border border-line bg-transparent px-4 py-2.5 text-sm font-medium text-fg transition active:scale-[0.98] disabled:opacity-40; }
+.btn { @apply min-h-[40px] rounded-2xl border border-line bg-transparent px-4 py-2.5 text-sm font-medium text-fg transition active:scale-[0.98] disabled:opacity-40; }
 .btn-primary { @apply btn; background: rgb(var(--world) / 0.18); border-color: rgb(var(--world) / 0.45); }
 .btn-danger { @apply btn border-danger text-danger; }
 .card { @apply rounded-2xl border border-line bg-raised p-4; }
 .input { @apply w-full rounded-2xl border border-line bg-bg px-3.5 py-3 text-fg placeholder:text-mute outline-none transition; }
 .input:focus { border-color: rgb(var(--world) / 0.6); }
+.input:disabled { opacity: 0.5; }
 .label { @apply mb-1.5 block text-[11px] font-medium uppercase tracking-[0.16em] text-mute; }
 .chip { @apply rounded-xl border border-line px-3.5 py-1.5 text-xs text-mute transition; }
 .chip-on { @apply border-white/20 text-fg; background: #18181b; }
@@ -87,3 +89,31 @@ html[data-theme='claro'] .chip-on, html[data-theme='pergamino'] .chip-on { backg
 .cards-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 768px) { .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1200px) { .cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Comportamiento de app en el móvil: sin demora de doble toque, sin seleccionar el texto de los controles. */
+@layer base {
+  button, a, summary, label, [role="button"] { touch-action: manipulation; }
+  button, summary, [role="button"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* Por debajo de 16px iOS amplía la página al enfocar un campo. */
+  input, select, textarea { font-size: max(16px, 1em); }
+  input, textarea { caret-color: rgb(var(--world)); }
+  input[type="range"], input[type="checkbox"] { accent-color: rgb(var(--world)); }
+  input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+  img { -webkit-user-drag: none; }
+  h1, h2, h3 { text-wrap: balance; }
+  .narr { text-wrap: pretty; overflow-wrap: anywhere; }
+  ::selection { background: rgb(var(--world) / 0.4); }
+  :focus-visible { outline: 2px solid rgb(var(--world)); outline-offset: 2px; }
+  .overflow-y-auto, .overflow-auto { overscroll-behavior: contain; }
+}
+/* Respuesta al pulsar en controles que no la tenían. */
+.chip:active:not(:disabled), button.card:active:not(:disabled) { transform: scale(0.98); }
+@media (hover: hover) and (pointer: fine) {
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--c-line)) transparent; }
+}
+@media (forced-colors: active) { .chip-on { border: 2px solid Highlight; } }
+/* Quien pide menos movimiento no recibe transiciones, animaciones ni desplazamientos suaves. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .bd { display: none; }
+}

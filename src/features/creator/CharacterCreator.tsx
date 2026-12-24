@@ -113,7 +113,7 @@ export function CharacterCreator({ ownerId, onDone, onCancel, onOpenSettings }: 
             ))}
           </div>
           <div className="mb-4 text-center">
-            {portrait && <img src={portrait} alt="Retrato generado" className="mx-auto mb-2 h-40 w-40 rounded-2xl object-cover" />}
+            {portrait && <img src={portrait} alt="Retrato generado" decoding="async" className="mx-auto mb-2 h-40 w-40 rounded-2xl object-cover" />}
             <button type="button" className="btn w-full !py-2 text-xs" disabled={painting} onClick={() => void paint()}>{painting ? 'Generando…' : portrait ? 'Regenerar retrato con IA' : 'Generar retrato con IA'}</button>
             {paintMsg && <p className="mt-1 text-xs text-danger">{paintMsg}</p>}
           </div>

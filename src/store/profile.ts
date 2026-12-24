@@ -52,6 +52,7 @@ interface ProfileStore extends Profile {
   removeRumor: (id: string) => void;
   addMoment: (m: Omit<Moment, 'id' | 'savedAt'>) => void;
   removeMoment: (id: string) => void;
+  restoreMoment: (m: Moment) => void;
   /** Marca o desmarca un pasaje (por id de mensaje). Devuelve true si queda marcado. */
   toggleMoment: (m: Omit<Moment, 'id' | 'savedAt'> & { messageId: string }) => boolean;
   addTitle: (t: string) => void;
@@ -114,6 +115,7 @@ export const useProfile = create<ProfileStore>((set, get) => {
     removeRumor: (id) => commit({ rumors: get().rumors.filter((r) => r.id !== id) }),
     addMoment: (m) => commit({ moments: [{ ...m, id: crypto.randomUUID(), savedAt: Date.now() }, ...get().moments].slice(0, 200) }),
     removeMoment: (id) => commit({ moments: get().moments.filter((m) => m.id !== id) }),
+    restoreMoment: (m) => { if (!get().moments.some((x) => x.id === m.id)) commit({ moments: [m, ...get().moments] }); },
     toggleMoment: (m) => {
       const found = get().moments.find((x) => x.messageId === m.messageId);
       if (found) {

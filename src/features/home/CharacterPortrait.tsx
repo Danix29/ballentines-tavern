@@ -20,7 +20,7 @@ export function CharacterPortrait({ character, size = 168 }: { character?: Chara
     <div className="relative mx-auto" style={{ width: size, height: size }}>
       <div className="halo absolute -inset-10 rounded-full blur-xl" aria-hidden="true" />
       <div className="relative h-full w-full overflow-hidden rounded-2xl border border-world/40 bg-bg">
-        {img ? <img src={img} alt={`Retrato de ${character?.name ?? ''}`} className="h-full w-full object-cover" /> : <Portrait id={archetypeOf(character)} />}
+        {img ? <img src={img} alt={`Retrato de ${character?.name ?? ''}`} decoding="async" className="h-full w-full object-cover" /> : <Portrait id={archetypeOf(character)} />}
       </div>
     </div>
   );

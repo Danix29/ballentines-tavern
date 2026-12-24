@@ -11,7 +11,7 @@ const MAX = 300;
 const buffer: LogEntry[] = [];
 const listeners = new Set<() => void>();
 
-const REDACT = /(AIza[0-9A-Za-z_-]{20,}|eyJ[0-9A-Za-z_-]{20,}\.[0-9A-Za-z_-]+\.[0-9A-Za-z_-]+)/g;
+const REDACT = /(AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_-]{20,}|sb_secret_[0-9A-Za-z_-]+|eyJ[0-9A-Za-z_-]{20,}\.[0-9A-Za-z_-]+\.[0-9A-Za-z_-]+|(?<=Bearer )[0-9A-Za-z._-]{12,}|(?<=[?&](?:key|access_token|apikey|mando)=)[^&\s"']+)/g;
 
 /** Elimina API keys y JWT de cualquier texto antes de registrarlo. */
 export function redact(input: string): string {

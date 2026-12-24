@@ -1,3 +1,4 @@
+import { useBack } from '@/services/back';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { SETTINGS } from '@/core/templates';
 import { applyWorldAccent } from '@/core/world';
@@ -26,6 +27,7 @@ type Panel = 'menu' | 'sheet' | 'credits' | 'marks';
 
 /** Libro-juego sin conexión: decisiones táctiles, tiradas en 3D y salto al Director IA. */
 export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: string; onExit: () => void; onAI: () => void; onOpenSettings: () => void }) {
+  useBack(onExit, true, false);
   const [backend, setBackend] = useState<OfflineStoryBackend>();
   const [run, setRun] = useState<StoryRun>();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -111,7 +113,7 @@ export function StoryPlayer({ runId, onExit, onAI, onOpenSettings }: { runId: st
   return (
     <div className="relative flex h-full flex-col">
       <header className="flex items-center gap-1 px-3 py-2">
-        <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la historia"><IconBack size={20} /></button>
+        <button className="flex h-11 w-11 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la historia"><IconBack size={20} /></button>
         <div className="min-w-0 flex-1 text-center">
           <p className="display truncate text-xl leading-tight">{cart.title}</p>
           <p className="truncate text-[10px] uppercase tracking-[0.08em] text-mute">{[node.title ?? 'Sin conexión', node.atmosphere].filter(Boolean).join(' · ')}</p>

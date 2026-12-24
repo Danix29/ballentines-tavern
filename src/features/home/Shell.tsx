@@ -2,6 +2,8 @@ import { useEffect, useRef, type ReactNode, type TouchEvent } from 'react';
 import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { IconMenu } from '@/ui/icons';
 import { useProfile } from '@/store/profile';
+import { scrollBehavior } from '@/ui/scroll';
+import { useBack } from '@/services/back';
 import { blocksSwipe, neighbourTab, startsAtEdge, swipeStep, type GestureNode } from '@/ui/swipeTabs';
 
 export const TABS = ['Jugar', 'Historias', 'Mundos', 'Dados', 'Mesas', 'Acertijos', 'Crónicas'] as const;
@@ -12,9 +14,14 @@ export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t
   const destiny = useProfile((s) => s.destiny);
   const start = useRef<{ x: number; y: number } | null>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    activeRef.current?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
+    document.title = `${tab} · Ballentine's Tavern`;
+    if (main.current) main.current.scrollTop = 0; // cada pestaña empieza arriba
   }, [tab]);
+
+  useBack(() => onTab('Jugar'), tab !== 'Jugar', false);
 
   const onTouchStart = (e: TouchEvent) => {
     const t = e.touches[0];
@@ -47,12 +54,12 @@ export function Shell({ tab, onTab, onAccount, children }: { tab: Tab; onTab: (t
       </div></header>
       <nav className="no-scrollbar relative z-10 overflow-x-auto px-4 py-3" aria-label="Secciones"><div className="page flex gap-2">
         {TABS.map((t) => (
-          <button key={t} ref={tab === t ? activeRef : undefined} className={`chip shrink-0 ${tab === t ? 'chip-on' : ''}`} aria-current={tab === t} onClick={() => onTab(t)}>
+          <button key={t} ref={tab === t ? activeRef : undefined} className={`chip shrink-0 ${tab === t ? 'chip-on' : ''}`} aria-current={tab === t ? 'page' : undefined} onClick={() => onTab(t)}>
             {t}
           </button>
         ))}
       </div></nav>
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8">{children}</main>
+      <main ref={main} className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8" aria-label={tab}>{children}</main>
     </div>
   );
 }

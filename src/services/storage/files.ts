@@ -17,6 +17,13 @@ export async function saveAndShare(filename: string, content: string, mime = 'ap
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+export class PickCancelled extends Error {
+  constructor() {
+    super('Selección cancelada');
+    this.name = 'PickCancelled';
+  }
+}
+
 export function pickTextFile(accept = '.json'): Promise<string> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
@@ -27,6 +34,8 @@ export function pickTextFile(accept = '.json'): Promise<string> {
       if (!f) return reject(new Error('Sin archivo'));
       void f.text().then(resolve, reject);
     };
+    // Sin esto, cerrar el selector dejaba la promesa colgada para siempre.
+    input.oncancel = () => reject(new PickCancelled());
     input.click();
   });
 }

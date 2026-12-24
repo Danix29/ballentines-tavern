@@ -8,6 +8,7 @@ import { supabaseConfigured } from '@/services/supabase/client';
 import { useRuntime } from '@/store/runtime';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
+import { copyText } from '@/services/clipboard';
 import { Modal } from '@/ui/kit';
 
 export function DiagnosticsPanel({ onClose }: { onClose: () => void }) {
@@ -28,7 +29,7 @@ export function DiagnosticsPanel({ onClose }: { onClose: () => void }) {
       room: snap?.room ? { code: snap.room.code, pace: snap.room.pace, turnState: snap.room.turnState, turnSeq: snap.room.turnSeq, players: snap.players.length } : null,
     });
   const copy = async () => {
-    await navigator.clipboard.writeText(report());
+    if (!(await copyText(report(), 'Reporte copiado.'))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };

@@ -1,5 +1,12 @@
 {
+  "id": "./",
   "name": "Ballentine's Tavern",
+  "description": "Rol narrativo en castellano con Director de Juego, dados 3D y partidas en grupo.",
+  "categories": ["games", "entertainment"],
+  "dir": "ltr",
+  "display_override": ["standalone", "minimal-ui"],
+  "launch_handler": { "client_mode": "navigate-existing" },
+  "orientation": "any",
   "short_name": "Ballentine's",
   "lang": "es",
   "start_url": "./",
@@ -7,6 +14,11 @@
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
+  "shortcuts": [
+    { "name": "Mesa de dados", "short_name": "Dados", "url": "./?tab=Dados" },
+    { "name": "Mis mesas", "short_name": "Mesas", "url": "./?tab=Mesas" },
+    { "name": "Historias", "url": "./?tab=Historias" }
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
