@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SafeHttpsUrl } from '@/core/schemas/story';
 import { useSettings } from '@/store/settings';
+import { useToast } from '@/services/notify';
 import { Modal } from '@/ui/kit';
 import { OFFICIAL_SOURCE, isOfficial, userSources } from './sources';
 
@@ -41,10 +42,10 @@ export function SourcesModal({ onClose, onRefresh, busy, status }: { onClose: ()
       {urls.map((u) => (
         <div key={u} className="mb-2 flex items-center gap-2">
           <span className="min-w-0 flex-1 break-all text-xs">{u}</span>
-          <button className="chip shrink-0" onClick={() => set({ customCatalogUrls: urls.filter((x) => x !== u) })}>Quitar</button>
+          <button className="chip shrink-0" onClick={() => { set({ customCatalogUrls: urls.filter((x) => x !== u) }); useToast.getState().show('Fuente quitada.', { label: 'Deshacer', run: () => set({ customCatalogUrls: urls }) }); }}>Quitar</button>
         </div>
       ))}
-      <input className="input mb-2" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/catalog.json" aria-label="Dirección del catálogo" />
+      <input className="input mb-2" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/catalog.json" aria-label="Dirección del catálogo" autoCapitalize="none" autoCorrect="off" enterKeyHint="done" onKeyDown={(e) => e.key === 'Enter' && url.trim() && add()} />
       <button className="btn-primary w-full" disabled={!url.trim()} onClick={add}>Añadir fuente</button>
       {msg && <p className="mt-2 text-xs text-mute">{msg}</p>}
       <button className="btn mt-3 w-full" disabled={busy} onClick={onRefresh}>{busy ? 'Un momento…' : 'Actualizar ahora'}</button>

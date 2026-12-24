@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { listenOnce, speechSupported, stopListening } from '@/services/speech';
 import { AutoTextarea } from '@/ui/AutoTextarea';
+import { submitsMessage } from '@/core/keys';
+import { useToast } from '@/services/notify';
+import { loadDraft, saveDraft } from '@/services/drafts';
 import { IconMic, IconSend, IconStop } from '@/ui/icons';
 
 export interface Prefill { text: string; nonce: number }
@@ -8,8 +11,9 @@ let nonceSeq = 0;
 /** Cada llamada devuelve un valor nuevo: rellenar dos veces seguidas con el mismo texto vuelve a escribirlo en la caja. */
 export const makePrefill = (text: string): Prefill => ({ text, nonce: ++nonceSeq });
 
-export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, prefill, reversed, focusSignal }: { focusSignal?: number; reversed?: boolean; placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; extraLeft?: React.ReactNode; prefill?: Prefill | null }) {
-  const [text, setText] = useState('');
+export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, prefill, reversed, focusSignal, draftKey }: { draftKey?: string; focusSignal?: number; reversed?: boolean; placeholder: string; disabled?: boolean; onSend: (text: string) => void; onTyping?: () => void; extraLeft?: React.ReactNode; prefill?: Prefill | null }) {
+  const [text, setText] = useState(() => loadDraft(draftKey));
+  useEffect(() => { saveDraft(draftKey, text); }, [draftKey, text]);
   const [listening, setListening] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (prefill) setText(prefill.text); }, [prefill]);
@@ -28,7 +32,7 @@ export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, p
     setListening(true);
     listenOnce()
       .then((t) => t && setText((x) => `${x} ${t}`.trim()))
-      .catch((e: Error) => alert(e.message))
+      .catch((e: Error) => useToast.getState().show(e.message))
       .finally(() => setListening(false));
   };
 
@@ -44,10 +48,12 @@ export function Composer({ placeholder, disabled, onSend, onTyping, extraLeft, p
         disabled={disabled}
         placeholder={placeholder}
         onChange={(v) => { setText(v); onTyping?.(); }}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+        onKeyDown={(e) => { if (submitsMessage(e)) { e.preventDefault(); send(); } }}
+        enterKeyHint="send"
+        aria-label={placeholder}
       />
-      {speechSupported() && <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line text-mute" onClick={dictate} aria-label="Dictar por voz">{listening ? <IconStop size={18} /> : <IconMic size={18} />}</button>}
-      <button className="btn-primary !px-3.5" disabled={disabled || !shown.trim()} onClick={send}><IconSend size={18} /></button>
+      {speechSupported() && <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line text-mute" onClick={dictate} aria-label={listening ? 'Detener dictado' : 'Dictar por voz'} aria-pressed={listening}>{listening ? <IconStop size={18} /> : <IconMic size={18} />}</button>}
+      <button className="btn-primary !px-3.5" disabled={disabled || !shown.trim()} onClick={send} aria-label="Enviar"><IconSend size={18} /></button>
     </div>
   );
 }

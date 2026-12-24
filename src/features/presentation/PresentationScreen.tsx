@@ -106,7 +106,7 @@ export function PresentationScreen(p: PresentationProps) {
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center gap-4 px-4 landscape:flex-row landscape:items-stretch">
         <div className="h-32 w-full shrink-0 overflow-hidden rounded-2xl landscape:h-auto landscape:w-[34%]">
-          {p.image ? <img src={p.image} alt="" className="h-full w-full object-cover" /> : <WorldArt settingId={p.settingId} className="h-full w-full" />}
+          {p.image ? <img src={p.image} alt="" decoding="async" className="h-full w-full object-cover" /> : <WorldArt settingId={p.settingId} className="h-full w-full" />}
         </div>
         <div className="relative min-h-0 w-full flex-1 overflow-y-auto">
           <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(closest-side at 50% 40%, rgb(${world?.accent ?? '217 160 66'} / 0.14), transparent)` }} aria-hidden="true" />

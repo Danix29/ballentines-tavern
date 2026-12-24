@@ -4,6 +4,7 @@ import { ExtraRiddleResult } from '@/core/schemas/gemini';
 import { generateStructured } from '@/core/gemini/director';
 import { MAX_ATTEMPTS, RIDDLE_SECONDS, useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
+import { humanError } from '@/core/humanError';
 import { directorDeps } from '@/features/session/turnService';
 import { Portrait } from '@/ui/art/portraits';
 import { Divider, IconBookmark, IconCandle, IconCheck, IconSparkle, IconTimer } from '@/ui/icons';
@@ -49,6 +50,15 @@ export function RiddlesTab({ onRumorToCampaign }: { onRumorToCampaign: (p: World
     if (ok) setAnswer('');
   };
 
+  const checkExtra = () => {
+    if (!extraAnswer.trim()) return;
+    if (p.extra && checkAnswer({ answers: [p.extra.answer] }, extraAnswer)) {
+      p.rewardExtra();
+      setExtraAnswer('');
+      setExtraMsg('Correcto: +8 de experiencia de taberna.');
+    } else setExtraMsg(p.extra?.hint ? `No es eso. Pista: ${p.extra.hint}` : 'No es eso.');
+  };
+
   const genExtra = async () => {
     setBusy(true);
     setExtraMsg('');
@@ -61,7 +71,7 @@ export function RiddlesTab({ onRumorToCampaign }: { onRumorToCampaign: (p: World
       if (!res.data) throw new Error('El tabernero no ha sabido qué inventar. Prueba otra vez.');
       p.setExtra({ riddle: res.data.riddle, answer: res.data.answer, hint: res.data.hint });
     } catch (e) {
-      setExtraMsg((e as Error).message);
+      setExtraMsg(humanError(e));
     } finally {
       setBusy(false);
     }
@@ -94,10 +104,10 @@ export function RiddlesTab({ onRumorToCampaign }: { onRumorToCampaign: (p: World
               <p className="narr narr-i">{riddle.text}</p>
               {allHints.slice(0, hints).map((h, i) => <p key={h} className="mt-3 text-sm text-mute">Pista {i + 1}: {h}</p>)}
               <div className="mt-4 flex gap-2">
-                <input className="input" value={answer} onChange={(e) => { setAnswer(e.target.value); setWrong(false); }} onKeyDown={(e) => e.key === 'Enter' && submit()} placeholder="Tu respuesta" />
+                <input className="input" value={answer} onChange={(e) => { setAnswer(e.target.value); setWrong(false); }} onKeyDown={(e) => e.key === 'Enter' && submit()} placeholder="Tu respuesta" aria-label="Tu respuesta" enterKeyHint="send" autoCorrect="off" />
                 <button className="btn-primary" disabled={!answer.trim()} onClick={submit}>Responder</button>
               </div>
-              {wrong && <p className="mt-2 text-sm text-danger">No es eso. El tabernero arquea una ceja.</p>}
+              {wrong && <p className="mt-2 text-sm text-danger" role="alert">No es eso. El tabernero arquea una ceja.</p>}
               {hints < allHints.length && <button className="mt-3 text-[11px] uppercase tracking-[0.16em] text-mute underline underline-offset-4" onClick={() => setHints(hints + 1)}>{hints ? 'Otra pista' : 'Pedir una pista'}</button>}
             </>
           )}
@@ -117,14 +127,14 @@ export function RiddlesTab({ onRumorToCampaign }: { onRumorToCampaign: (p: World
               <Eyebrow>Acertijo extra</Eyebrow>
               <p className="narr narr-i mt-2">{p.extra.riddle}</p>
               <div className="mt-3 flex gap-2">
-                <input className="input" value={extraAnswer} onChange={(e) => setExtraAnswer(e.target.value)} placeholder="Tu respuesta" />
-                <button className="btn-primary" onClick={() => { if (p.extra && checkAnswer({ answers: [p.extra.answer] }, extraAnswer)) { p.rewardExtra(); setExtraAnswer(''); setExtraMsg('Correcto: +8 de experiencia de taberna.'); } else setExtraMsg(p.extra?.hint ? `No es eso. Pista: ${p.extra.hint}` : 'No es eso.'); }}>Responder</button>
+                <input className="input" value={extraAnswer} onChange={(e) => setExtraAnswer(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && checkExtra()} placeholder="Tu respuesta" aria-label="Respuesta al acertijo extra" enterKeyHint="send" />
+                <button className="btn-primary" disabled={!extraAnswer.trim()} onClick={checkExtra}>Responder</button>
               </div>
             </div>
           ) : (
             <button className="btn flex w-full items-center justify-center gap-2" disabled={busy} onClick={() => void genExtra()}><IconSparkle size={16} />{busy ? 'El tabernero piensa…' : 'Pedir un acertijo extra (usa tu clave)'}</button>
           )}
-          {extraMsg && <p className="mt-2 text-sm text-mute">{extraMsg}</p>}
+          {extraMsg && <p className="mt-2 text-sm text-mute" role="status">{extraMsg}</p>}
         </section>
       )}
 

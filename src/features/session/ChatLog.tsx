@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { scrollBehavior } from '@/ui/scroll';
+import { copyText } from '@/services/clipboard';
 import type { Message } from '@/core/schemas/state';
 import { flag } from '@/core/flags';
 import { useTts } from '@/services/tts';
@@ -36,7 +38,7 @@ function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option
       <p className="label">Votación</p>
       <p className="narr mb-2">{p.question}</p>
       {p.options.map((o, i) => (
-        <button key={i} className="relative mb-1.5 block w-full overflow-hidden rounded-xl border border-line px-3 py-2 text-left text-sm" onClick={() => onVote?.(p.id, i)}>
+        <button key={i} aria-label={`${o}: ${p.votes[i] ?? 0} votos`} className="relative mb-1.5 block w-full overflow-hidden rounded-xl border border-line px-3 py-2 text-left text-sm" onClick={() => onVote?.(p.id, i)}>
           <span className="absolute inset-y-0 left-0 bg-world/20" style={{ width: `${((p.votes[i] ?? 0) / total) * 100}%` }} />
           <span className="relative flex justify-between"><span>{o}</span><span className="text-mute">{p.votes[i] ?? 0}</span></span>
         </button>
@@ -52,9 +54,26 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
   const follow = useSettings((s) => s.ttsFollow ?? false);
   const messages = all.filter((m) => !m.meta?.vote); // los votos se muestran en el recuento, no como mensajes
   const end = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const [behind, setBehind] = useState(false);
+  const toEnd = () => end.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'end' });
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length]);
+    const node = end.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(([e]) => {
+      atEnd.current = !!e?.isIntersecting;
+      if (atEnd.current) setBehind(false);
+    }, { rootMargin: '0px 0px 160px 0px' });
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [mode]);
+  // Solo baja solo si ya estabas al final (o el mensaje es tuyo): releer una escena no se interrumpe.
+  const last = messages[messages.length - 1];
+  useEffect(() => {
+    if (atEnd.current || (last?.role === 'player' && last.authorId === meId)) toEnd();
+    else setBehind(true);
+  }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const jump = behind && <button type="button" className="chip chip-on sticky bottom-2 mx-auto block" onClick={toEnd}>Ver lo nuevo</button>;
   const lastNarr = [...messages].reverse().find((m) => m.role === 'narrator');
   // Botones con área táctil cómoda; stopPropagation evita que el contenedor (lectura inmersiva, gestos) se coma el toque.
   const tools = (m: Message) => {
@@ -65,6 +84,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
       <span className="flex items-center gap-1 text-mute">
         {flag('tts') && onSpeak && <button type="button" className={`${btn} ${speaking ? 'text-world' : ''}`} aria-pressed={speaking} aria-label={speaking ? 'Detener lectura' : 'Narrar en voz alta'} onClick={(e) => { e.stopPropagation(); onSpeak(m); }}><IconSpeaker size={16} />{speaking ? (preparing ? 'Preparando…' : 'Detener') : 'Narrar'}</button>}
         {flag('tts') && speaking && <button type="button" className={`${btn} ${follow ? 'text-world' : ''}`} aria-pressed={follow} aria-label="Seguir texto al narrar" onClick={(e) => { e.stopPropagation(); useSettings.getState().set({ ttsFollow: !follow }); }}>Seguir</button>}
+        <button type="button" className={btn} aria-label="Copiar pasaje" onClick={(e) => { e.stopPropagation(); void copyText(m.text, 'Pasaje copiado.'); }}>Copiar</button>
         {onMark && <button type="button" className={`${btn} ${marked ? 'text-world' : ''}`} aria-pressed={marked} aria-label={marked ? 'Quitar marcador' : 'Marcar pasaje'} onClick={(e) => { e.stopPropagation(); onMark(m); }}><IconBookmark size={16} className={marked ? 'fill-current' : ''} />{marked ? 'Marcado' : 'Marcar'}</button>}
       </span>
     );
@@ -76,7 +96,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
 
   if (mode === 'novela') {
     return (
-      <article className="mx-auto" style={{ maxWidth: 'var(--col-w, 640px)' }}>
+      <article aria-live="polite" aria-relevant="additions" className="mx-auto" style={{ maxWidth: 'var(--col-w, 640px)' }}>
         {messages.map((m, i) => {
           if (m.meta?.poll) return <PollCard key={m.id} p={polls.find((x) => x.id === m.meta!.poll!.id) ?? { ...m.meta.poll, votes: [], voters: 0 }} onVote={onVote} />;
           if (m.kind === 'roll') return <RollChip key={m.id} m={m} />;
@@ -101,12 +121,13 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
           );
         })}
         <div ref={end} />
+        {jump}
       </article>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" aria-live="polite" aria-relevant="additions">
       {messages.map((m) => {
         if (m.meta?.poll) return <PollCard key={m.id} p={polls.find((x) => x.id === m.meta!.poll!.id) ?? { ...m.meta.poll, votes: [], voters: 0 }} onVote={onVote} />;
         if (m.kind === 'roll') {
@@ -132,6 +153,7 @@ export function ChatLog({ messages: all, meId, mode, polls = [], markedIds, onSp
         );
       })}
       <div ref={end} />
+      {jump}
     </div>
   );
 }

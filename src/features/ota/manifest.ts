@@ -26,7 +26,7 @@ export const nativeGet: HttpGet = async (url) => {
   return { status: r.status, data: parse(r.data) };
 };
 export const webGet: HttpGet = async (url) => {
-  const r = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
+  const r = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout?.(15_000) });
   return { status: r.status, data: parse(await r.text()) };
 };
 

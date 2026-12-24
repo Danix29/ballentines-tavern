@@ -4,6 +4,8 @@ import { branchTree } from '@/core/branches';
 import { db, type CampaignRow, type HofRow, type JournalEntry } from '@/services/storage/db';
 import type { Character } from '@/core/schemas/state';
 import { useProfile } from '@/store/profile';
+import { log } from '@/core/logger';
+import { useToast } from '@/services/notify';
 import { IconCompass, IconTrash } from '@/ui/icons';
 import { Eyebrow } from '@/ui/kit';
 
@@ -21,11 +23,13 @@ export function ChroniclesTab() {
   const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [allRows, setAllRows] = useState<CampaignRow[]>([]);
   useEffect(() => {
-    void db.myCharacters.toArray().then(setChars);
-    void db.campaigns.filter((c) => !!c.archived).toArray().then(setArchived);
-    void db.hof.orderBy('id').toArray().then((r) => setHof(r.sort((a, b) => b.endedAt - a.endedAt)));
-    void db.journal.toArray().then((r) => setJournal(r.sort((a, b) => b.createdAt - a.createdAt).slice(0, 30)));
-    void db.campaigns.toArray().then(setAllRows);
+    void Promise.all([
+      db.myCharacters.toArray().then(setChars),
+      db.campaigns.filter((c) => !!c.archived).toArray().then(setArchived),
+      db.hof.orderBy('id').toArray().then((r) => setHof(r.sort((a, b) => b.endedAt - a.endedAt))),
+      db.journal.toArray().then((r) => setJournal(r.sort((a, b) => b.createdAt - a.createdAt).slice(0, 30))),
+      db.campaigns.toArray().then(setAllRows),
+    ]).catch((e: Error) => { log.error('db', e.message); useToast.getState().show('No se pudo leer el archivo de crónicas.'); });
   }, [v]);
 
   const n = Math.max(1, chars.length);
@@ -56,7 +60,7 @@ export function ChroniclesTab() {
           <p className="narr narr-i">«{m.text}»</p>
           <footer className="mt-1 flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-mute">
             <span>{m.author} · {m.campaign}</span>
-            <button aria-label="Quitar momento" onClick={() => p.removeMoment(m.id)}><IconTrash size={14} /></button>
+            <button className="-m-2 p-2" aria-label="Quitar momento" onClick={() => { p.removeMoment(m.id); useToast.getState().show('Momento quitado.', { label: 'Deshacer', run: () => useProfile.getState().restoreMoment(m) }); }}><IconTrash size={14} /></button>
           </footer>
         </blockquote>
       ))}

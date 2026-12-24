@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { RHYTHM_HINT, RHYTHM_LABEL, rhythmOf, type Rhythm } from '@/core/hybrid';
 import { AmbientBackdrop } from '@/ui/AmbientBackdrop';
 import { IconBack, IconKey } from '@/ui/icons';
+import { humanError } from '@/core/humanError';
+import { useBack } from '@/services/back';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
 import type { SessionBackend, SessionSnapshot } from './backend';
 
@@ -10,6 +12,7 @@ export function Lobby({ snap, backend, onStart, onExit }: { snap: SessionSnapsho
   const room = snap.room;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  useBack(onExit, true, false);
   if (!room) return null;
   const isHost = room.hostId === backend.myId;
   const rhythm = rhythmOf(snap.config, room.pace);
@@ -21,7 +24,7 @@ export function Lobby({ snap, backend, onStart, onExit }: { snap: SessionSnapsho
     try {
       await onStart();
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(humanError(e));
       setBusy(false);
     }
   };
@@ -30,7 +33,7 @@ export function Lobby({ snap, backend, onStart, onExit }: { snap: SessionSnapsho
     <div className="relative flex h-full flex-col">
       <AmbientBackdrop />
       <header className="relative z-10 flex items-center gap-1 px-3 py-3">
-        <button className="flex h-9 w-9 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la sala"><IconBack size={20} /></button>
+        <button className="flex h-11 w-11 items-center justify-center rounded-full text-mute" onClick={onExit} aria-label="Salir de la sala"><IconBack size={20} /></button>
         <p className="text-[11px] uppercase tracking-[0.16em] text-mute">Sala de espera</p>
       </header>
       <main className="relative z-10 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
@@ -64,13 +67,13 @@ export function Lobby({ snap, backend, onStart, onExit }: { snap: SessionSnapsho
           <p className="label">Ritmo de la mesa</p>
           <div className="flex flex-wrap gap-2">
             {(['hibrido', 'directo', 'esperar'] as Rhythm[]).map((r) => (
-              <button key={r} disabled={!isHost} className={`chip ${rhythm === r ? 'chip-on' : ''} disabled:opacity-60`} onClick={() => void backend.setRhythm?.(r).catch((e: Error) => setErr(e.message))}>{RHYTHM_LABEL[r]}</button>
+              <button key={r} disabled={!isHost} aria-pressed={rhythm === r} className={`chip ${rhythm === r ? 'chip-on' : ''} disabled:opacity-60`} onClick={() => void backend.setRhythm?.(r).catch((e: Error) => setErr(e.message))}>{RHYTHM_LABEL[r]}</button>
             ))}
           </div>
           <p className="mt-2 text-xs text-mute">{RHYTHM_HINT[rhythm]}</p>
         </section>
 
-        {err && <p className="text-sm text-danger">{err}</p>}
+        {err && <p className="text-sm text-danger" role="alert">{err}</p>}
         {isHost ? (
           <button className="btn-primary w-full py-3.5 text-[15px]" disabled={busy} onClick={() => void start()}>{busy ? 'Empezando…' : 'Iniciar partida'}</button>
         ) : (

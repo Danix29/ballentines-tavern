@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { kv } from '@/services/storage/prefs';
+import { restoreTray } from './trayMemory';
 import { evalExpression, type ExpressionResult } from '@/core/rules/formula';
 import { Screen } from '@/ui/kit';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
@@ -17,6 +19,7 @@ import { SHELF_PX, addDie, canAdvantage, describeTray, removeAt, sidesOf, toExpr
 
 /** Alto que tapa la banda de resultados. */
 const BAND_PX = 70;
+const TRAY_KEY = 'bt.dice.tray';
 const rand = (s: number) => 1 + Math.floor(Math.random() * s);
 const statsOf = (r: ExpressionResult) => rollStats(r.terms.map((t) => ({ sides: t.term.sides, values: t.values, kept: t.kept })), r.constant, r.total);
 /** Índices (en orden de tirada) de los dados que cuentan: los descartados se atenúan en la mesa. */
@@ -36,7 +39,8 @@ const keptDice = (r: ExpressionResult): number[] => {
 
 /** Mesa de dados libre: se eligen dados básicos, se ven en la bandejita y se lanzan sobre la mesa. */
 export function FreeRoller({ onBack }: { onBack: () => void }) {
-  const [tray, setTray] = useState<BasicDie[]>(['d20']);
+  const [tray, setTray] = useState<BasicDie[]>(() => restoreTray(kv.getItem(TRAY_KEY)));
+  useEffect(() => { kv.setItem(TRAY_KEY, JSON.stringify(tray)); }, [tray]);
   const [modifier, setModifier] = useState(0);
   const [advantage, setAdvantage] = useState<Advantage>('none');
   const [result, setResult] = useState<{ roll: ExpressionResult; label: string; mode: FrameMode } | null>(null);

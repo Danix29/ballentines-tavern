@@ -3,6 +3,7 @@ import { SETTINGS, type SettingTemplate } from '@/core/templates';
 import { TONES, type Tone } from '@/core/schemas/state';
 import { applyWorldAccent } from '@/core/world';
 import { useMyWorlds } from '@/store/myWorlds';
+import { useToast } from '@/services/notify';
 import { WorldArt } from '@/ui/art/worlds';
 import { IconArrow, IconPlus, IconShare, IconTrash } from '@/ui/icons';
 import { Modal } from '@/ui/kit';
@@ -24,7 +25,12 @@ const fromTemplate = (t: SettingTemplate): Entry => ({ id: t.id, settingId: t.id
 
 export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => void; onCreate: () => void }) {
   const mine = useMyWorlds((s) => s.worlds);
-  const removeWorld = useMyWorlds((s) => s.remove);
+  const removeMine = useMyWorlds((s) => s.remove);
+  const removeWorld = (id: string) => {
+    const gone = mine.find((w) => w.id === id);
+    removeMine(id);
+    if (gone) useToast.getState().show(`«${gone.name}» eliminado.`, { label: 'Deshacer', run: () => useMyWorlds.getState().restore(gone) });
+  };
   const [mode, setMode] = useState<'main' | 'mine'>('main');
   const [sel, setSel] = useState(1);
   const [about, setAbout] = useState(false);
@@ -82,7 +88,7 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-2 desk:grid-cols-3">
         {entries.map((e, i) => (
           <div key={e.id} className={`relative overflow-hidden rounded-2xl border ${i === sel ? 'border-world/60' : 'border-line'}`}>
-            <button className="block w-full text-left" onClick={() => setSel(i)} aria-label={`Elegir ${e.name}`}>
+            <button className="block w-full text-left" onClick={() => setSel(i)} aria-label={`Elegir ${e.name}`} aria-pressed={i === sel}>
               <WorldArt settingId={e.settingId} coverKey={e.coverKey} className="h-36 w-full" />
               <div className="absolute inset-0 bg-gradient-to-t from-bg/90 via-transparent to-transparent" />
               <span className="display absolute left-3 top-1 text-5xl leading-none text-transparent" style={{ WebkitTextStroke: '1px rgba(255,255,255,0.55)' }}>{i + 1}</span>

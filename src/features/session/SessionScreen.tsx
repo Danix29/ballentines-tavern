@@ -37,6 +37,7 @@ import { startRoomMatch } from './flows';
 import { PANEL_TABS, PanelBody, SidePanel } from './panels';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
 import { cancelTurn, collectPendingInput, directorDeps, isWhisperRunning, triggerDirector } from './turnService';
+import { useBack } from '@/services/back';
 import { useAutoDirector } from './useAutoDirector';
 import { writeJournal } from './journal';
 import type { TurnInput } from './director';
@@ -77,18 +78,33 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
   const [passIdx, setPassIdx] = useState(0);
   const [privacy, setPrivacy] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [slow, setSlow] = useState(false);
   const [sceneImg, setSceneImg] = useState<string | null>(null);
   const lastTyping = useRef(0);
   const lastChapter = useRef<number | null>(null);
   const lastNarrCount = useRef<number | null>(null);
   const me = useMemo(() => ({ id: backend?.myId ?? '', name: nickname }), [backend?.myId, nickname]);
   useAutoDirector(me);
+  useBack(onExit, true, false);
+  useBack(() => setPanel(null), !!panel);
+  useBack(() => setImmersive(false), immersive);
+  useBack(() => closeProjection(), projecting);
+  useBack(() => undefined, !!rollPlan || !!extraRoll || privacy, false);
   const swipe = useSwipe((dir) => setPanel(dir === 'left' ? 'Ficha' : 'Relojes'));
 
+  // El reloj solo corre durante la cuenta atrás: sin esto toda la partida se repintaba cada segundo.
   useEffect(() => {
+    if (!wait) return;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [wait]);
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), 15_000);
+    return () => clearTimeout(t);
+  }, [busy]);
   useEffect(() => void backend?.announceKey(keyRing.hasAny()), [backend]);
   // Apertura vacía (la escena inicial falló, p. ej. por un 503): al entrar se vuelve a generar sola.
   const campaignId = snap?.campaignId;
@@ -354,13 +370,13 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
 
         {!immersive && (
           <div className="no-scrollbar relative z-10 flex gap-2 overflow-x-auto px-4 py-2">
-            {(['ic', 'ooc'] as const).map((t) => <button key={t} className={`chip shrink-0 ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t === 'ic' ? 'En personaje' : 'Mesa (OOC)'}</button>)}
+            {(['ic', 'ooc'] as const).map((t) => <button key={t} aria-pressed={tab === t} className={`chip shrink-0 ${tab === t ? 'chip-on' : ''}`} onClick={() => setTab(t)}>{t === 'ic' ? 'En personaje' : 'Mesa (OOC)'}</button>)}
             {tab === 'ic' && split.length > 0 && (['todos', ...split.map((g) => g.id)] as string[]).map((id) => <button key={id} className={`chip shrink-0 ${sceneTab === id ? 'chip-on' : ''}`} onClick={() => setSceneTab(id)}>{id === 'todos' ? 'Todas las escenas' : (split.find((g) => g.id === id)?.name ?? id)}</button>)}
           </div>
         )}
 
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4" {...swipe}>
-          {sceneImg && <img src={sceneImg} alt="Escena ilustrada" className="mb-4 w-full rounded-2xl" onClick={() => setSceneImg(null)} />}
+          {sceneImg && <button type="button" className="mb-4 block w-full" aria-label="Cerrar la ilustración" onClick={() => setSceneImg(null)}><img src={sceneImg} alt="Escena ilustrada" decoding="async" className="w-full rounded-2xl" /></button>}
           <ErrorBoundary compact label="historia">
             <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg), { style: SETTINGS.find((t) => t.id === snap.config.settingId)?.tagline })} />
           </ErrorBoundary>
@@ -370,7 +386,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               <p className="display mt-2 text-4xl tabular-nums">{Math.max(0, Math.ceil((wait - now) / 1000))}</p>
               <button className="btn mt-3 !py-2 text-xs" onClick={cancelTurn}>Cancelar</button>
             </div>
-          ) : turnIndicator({ busy, error, awaiting: room?.turnState === 'awaiting_ai', allFailed, waiting: false }) === 'writing' && <p className="mt-4 animate-pulse text-center text-sm italic text-mute">El Director está escribiendo…</p>}
+          ) : turnIndicator({ busy, error, awaiting: room?.turnState === 'awaiting_ai', allFailed, waiting: false }) === 'writing' && <p className="mt-4 animate-pulse text-center text-sm italic text-mute" role="status">{slow ? 'El Director sigue escribiendo; las escenas largas tardan un poco más…' : 'El Director está escribiendo…'}</p>}
           {typing.length > 0 && <p className="mt-2 text-xs text-mute">{typing.join(', ')} escribiendo…</p>}
           {(error || allFailed) && (
             <div className="card mt-4 border-danger/50 text-sm">
@@ -409,13 +425,13 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
                   </div>
                 ) : <p className="mx-4 mb-1 text-[11px] uppercase tracking-[0.12em] text-mute">Consulta al Director: ajusta ritmo o corrige detalles sin romper la inmersión</p>)}
                 {tab === 'ic' ? (
-                  <Composer reversed={left} prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(null); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} />
+                  <Composer key="ic" draftKey={`${snap.campaignId}.ic`} reversed={left} prefill={prefill} placeholder={isPass ? `Turno de ${authorName}…` : `¿Qué hace ${authorName}?`} disabled={busy} onSend={(t) => { setPrefill(null); void sendIC(t); }} onTyping={() => { if (remote && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void backend.setTyping(); } }} />
                 ) : (
-                  <Composer reversed={left} prefill={oocPrefill} focusSignal={focusSignal} placeholder={remote && !whisperPrivate ? 'Escribe al grupo…' : 'Susurra al Director…'} disabled={false} onSend={(t) => { setOocPrefill(null); void sendOOC(t); }} />
+                  <Composer key="ooc" draftKey={`${snap.campaignId}.ooc`} reversed={left} prefill={oocPrefill} focusSignal={focusSignal} placeholder={remote && !whisperPrivate ? 'Escribe al grupo…' : 'Susurra al Director…'} disabled={false} onSend={(t) => { setOocPrefill(null); void sendOOC(t); }} />
                 )}
               </>
             )}
-            <p className="px-4 pb-1 text-center text-[10px] uppercase tracking-[0.14em] text-mute">{tokensIn + tokensOut} tokens · {calls} llamadas</p>
+            <p className="px-4 pb-1 text-center text-[10px] uppercase tracking-[0.14em] text-mute">{(tokensIn + tokensOut).toLocaleString('es-ES')} tokens · {calls} llamadas</p>
             </div>
           </div>
         )}
@@ -429,7 +445,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
       )}
 
       {privacy && (
-        <button className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-bg px-6 text-center" onClick={() => setPrivacy(false)}>
+        <button className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-bg px-6 text-center" onClick={() => setPrivacy(false)} autoFocus>
           <p className="text-[11px] uppercase tracking-[0.16em] text-mute">Pantalla de privacidad</p>
           <p className="display my-4 text-5xl leading-tight">Pasa el móvil a {snap.characters[passIdx]?.name}</p>
           <p className="text-sm text-mute">Toca cuando esté listo</p>
