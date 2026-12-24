@@ -1,10 +1,11 @@
 import { applyTurn, describeChanges } from '@/core/applyTurn';
 import { generateSummary, generateTurn, type DirectorDeps } from '@/core/gemini/director';
 import { buildSummaryPrompt, buildSystemPrompt, buildTurnPrompt } from '@/core/gemini/prompts';
-import { buildSections, formatMessage, pendingForSummary, type WorldExtras } from '@/core/memory/memory';
+import { buildSections, formatMessage, nextSummary, type WorldExtras } from '@/core/memory/memory';
 import { computeReputation, computeWorldClock, formatWorldClock, pendingHelpFor } from '@/core/derive';
 import type { Message } from '@/core/schemas/state';
 import type { GeminiTurn } from '@/core/schemas/gemini';
+import { sameName } from '@/core/names';
 import { log } from '@/core/logger';
 import { presenceSummary, rhythmOf } from '@/core/hybrid';
 import { useSettings } from '@/store/settings';
@@ -66,10 +67,17 @@ export interface TurnInput {
   scripted?: GeminiTurn;
 }
 
+export interface TurnOptions {
+  /** Estado de la partida en este momento: mientras el Director escribe, la mesa puede haber cambiado cosas. */
+  latest?: () => SessionSnapshot;
+  /** Si se indica, el resumen se entrega aquí en vez de retrasar el final del turno. */
+  background?: (job: () => Promise<void>) => void;
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Ejecuta un turno completo del Director: prompt → Gemini → persistencia de narración y estado. */
-export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnapshot, deps: DirectorDeps, input: TurnInput, narrator: { id: string; name: string }): Promise<GeminiTurn> {
+export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnapshot, deps: DirectorDeps, input: TurnInput, narrator: { id: string; name: string }, { latest = () => snap, background }: TurnOptions = {}): Promise<GeminiTurn> {
   const { config } = snap;
   const viewerId = input.whisper?.id;
   // Los modelos de Ajustes mandan sobre lo guardado en la campaña: el cambio se aplica al instante a partidas en curso.
@@ -105,7 +113,8 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
 
   // Los susurros no mutan el estado compartido (evita filtrar secretos a la mesa).
   if (!isPrivate) {
-    const before = { characters: snap.characters, clocks: snap.clocks, entities: snap.entities };
+    const { characters, clocks, entities } = latest(); // no `snap`: pisaría lo editado durante el turno
+    const before = { characters, clocks, entities };
     const after = applyTurn(before, turn, input.activeCharacterName);
     await Promise.all([
       ...after.clocks.filter((c, i) => !same(c, before.clocks[i])).map((c) => backend.saveClock(c)),
@@ -116,31 +125,37 @@ export async function runDirectorTurn(backend: SessionBackend, snap: SessionSnap
     if (events.length) {
       await backend.postMessage({ campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'system', authorId: backend.myId, authorName: 'Crónica', text: events.join(' · '), visibility: 'public', recipientId: null, chapter: config.chapter });
     }
-    if (!input.scripted) await maybeSummarize(backend, snap, deps, turn.endChapter);
     // En salas remotas el capítulo lo incrementa release_ai_turn(p_end_chapter) de forma atómica (el titular del lock puede no ser el anfitrión).
-    if (turn.endChapter && backend.kind === 'local') await backend.saveConfig({ ...config, chapter: config.chapter + 1 });
+    if (turn.endChapter && backend.kind === 'local') await backend.saveConfig({ ...latest().config, chapter: config.chapter + 1 });
+    if (!input.scripted) {
+      const job = () => summarize(backend, latest, deps, config.chapter, turn.endChapter).then(() => undefined);
+      if (background) background(job);
+      else await job();
+    }
   }
   return turn;
 }
 
-async function maybeSummarize(backend: SessionBackend, snap: SessionSnapshot, deps: DirectorDeps, force: boolean) {
-  const { config } = snap;
-  const pending = force
-    ? snap.messages.filter((m) => m.kind === 'msg' && m.visibility === 'public' && m.chapter === config.chapter)
-    : pendingForSummary(snap.messages, config.recentTurns, config.chapter);
-  if (pending.length === 0) return;
+/** Condensa lo que haga falta. Si falla no se pierde nada: lo que quede sin contar se detecta en el turno siguiente. */
+export async function summarize(backend: SessionBackend, latest: () => SessionSnapshot, deps: DirectorDeps, chapter: number, closing: boolean): Promise<boolean> {
+  const snap = latest();
+  const job = nextSummary(snap.messages, snap.config.recentTurns, chapter, closing);
+  if (!job) return false;
   try {
-    const { system, prompt } = buildSummaryPrompt(pending.map(formatMessage), config.chapter);
-    const res = await generateSummary(deps, { model: useSettings.getState().fastModel || config.fastModel, system, prompt, temperature: 0.3 });
+    const { system, prompt } = buildSummaryPrompt(job.messages.map(formatMessage), job.chapter);
+    const res = await generateSummary(deps, { model: useSettings.getState().fastModel || snap.config.fastModel, system, prompt, temperature: 0.3 });
     await backend.postMessage({
       campaignId: snap.campaignId, channel: 'ic', role: 'system', kind: 'summary', authorId: backend.myId, authorName: 'Crónica',
-      text: res.summary, visibility: 'public', recipientId: null, chapter: config.chapter,
+      text: res.summary, visibility: 'public', recipientId: null, chapter: job.chapter, meta: { covers: job.covers },
     });
+    const known = latest().entities;
     for (const ne of res.newEntities) {
-      if (snap.entities.some((e) => e.kind === ne.kind && e.name.toLowerCase() === ne.name.toLowerCase())) continue;
+      if (known.some((e) => e.kind === ne.kind && sameName(e.name, ne.name))) continue;
       await backend.saveEntity({ id: crypto.randomUUID(), kind: ne.kind, name: ne.name, summary: ne.summary, active: true });
     }
+    return true;
   } catch (e) {
     log.warn('summary', 'Resumen omitido (se reintentará)', (e as Error).message);
+    return false;
   }
 }

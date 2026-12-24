@@ -174,6 +174,8 @@ export const MessageMeta = z.object({
   /** Estado de mesa compartido (combate, mapa, notas) y reacciones: datos, no conversación. */
   shared: z.object({ key: z.string(), data: z.any() }).optional(),
   react: z.object({ to: z.string(), label: z.string() }).optional(),
+  /** Tramo de la historia (fechas de los mensajes) que cuenta un resumen. */
+  covers: z.object({ from: z.number(), to: z.number() }).optional(),
   /** Efecto de sonido lanzado por el anfitrión. */
   sfx: z.string().optional(),
   /** Imagen pequeña incrustada en la charla de mesa. */

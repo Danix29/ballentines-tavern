@@ -93,7 +93,7 @@ describe('asignación por uso', () => {
 });
 
 describe('rotación automática en el mismo turno', () => {
-  it('ante 429 pasa a la siguiente activa sin error, deja la primera en pausa y lo registra como info', async () => {
+  it('ante 429 pasa a la siguiente activa sin error, deja la primera en pausa para ese modelo y lo registra como info', async () => {
     clearLogs();
     const { r, a } = ring();
     const used: string[] = [];
@@ -105,7 +105,9 @@ describe('rotación automática en el mismo turno', () => {
     const text = await callWithRotation({ ring: r, generate }, { model: 'm', prompt: 'p' });
     expect(text).toBe('OK');
     expect(used).toEqual([K('a'), K('b')]);
-    expect(r.status(a.id)).toBe('pausa');
+    expect(r.available('text', 'm').map((k) => k.id)).not.toContain(a.id);
+    expect(r.pausedModels(a.id)).toEqual(['m']);
+    expect(r.status(a.id)).toBe('activa'); // sigue sirviendo a los demás modelos
     const rot = getLogs().find((l) => l.msg.includes('rotando'));
     expect(rot?.level).toBe('info');
     expect(JSON.stringify(getLogs())).not.toContain(K('a'));

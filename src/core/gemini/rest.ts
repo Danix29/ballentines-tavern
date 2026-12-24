@@ -8,16 +8,30 @@ export interface GeminiBody {
 }
 interface Part { text?: string; thought?: boolean; inlineData?: { data?: string; mimeType?: string } }
 export interface GeminiReply {
-  candidates?: { content?: { parts?: Part[] } }[];
+  candidates?: { finishReason?: string; content?: { parts?: Part[] } }[];
+  promptFeedback?: { blockReason?: string };
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
-  error?: { code?: number; message?: string; status?: string };
+  error?: { code?: number; message?: string; status?: string; details?: unknown[] };
 }
 
 export class GeminiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly retryMs?: number) {
     super(message);
     this.name = 'GeminiError';
   }
+}
+
+/** Motivos de corte por contenido: repetir la misma petición no sirve. */
+const BLOCKED = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'RECITATION', 'SPII']);
+export const blockReasonOf = (r: GeminiReply): string | undefined => r.promptFeedback?.blockReason ?? [r.candidates?.[0]?.finishReason].find((f) => !!f && BLOCKED.has(f));
+
+/** Cuánto pide esperar un 429. La cuota diaria no vuelve en segundos: se deja una hora. */
+export function retryDelayMs(details: unknown[] | undefined): number | undefined {
+  if (!Array.isArray(details)) return undefined;
+  if (/PerDay/i.test(JSON.stringify(details))) return 3_600_000;
+  const delay = details.map((d) => (d as { retryDelay?: unknown } | null)?.retryDelay).find((d) => typeof d === 'string');
+  const s = parseFloat(String(delay));
+  return Number.isFinite(s) && s > 0 ? Math.round(s * 1000) : undefined;
 }
 
 export const userText = (text: string) => ({ parts: [{ text }], role: 'user' as const });
@@ -38,7 +52,7 @@ async function call(apiKey: string, model: string, method: string, body: GeminiB
   } catch {
     /* cuerpo que no es JSON: se usa tal cual */
   }
-  throw new GeminiError(res.status, describe(detail, res.status));
+  throw new GeminiError(res.status, describe(detail, res.status), retryDelayMs(detail?.details));
 }
 
 export const generateContent = async (apiKey: string, model: string, body: GeminiBody, signal: AbortSignal): Promise<GeminiReply> =>
@@ -61,7 +75,7 @@ export async function* streamContent(apiKey: string, model: string, body: Gemini
         const data = block.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5)).join('\n').trim();
         if (!data) continue;
         const reply = JSON.parse(data) as GeminiReply;
-        if (reply.error) throw new GeminiError(reply.error.code ?? 500, describe(reply.error, reply.error.code ?? 500));
+        if (reply.error) throw new GeminiError(reply.error.code ?? 500, describe(reply.error, reply.error.code ?? 500), retryDelayMs(reply.error.details));
         yield reply;
       }
       if (done) return;

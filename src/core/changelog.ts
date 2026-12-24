@@ -5,6 +5,17 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.0',
+    notes: [
+      'El Director recuerda toda la historia: antes se le escapaban tramos enteros en capítulos largos. Las partidas en curso se ponen al día solas.',
+      'Nuevo en Más: «Qué recuerda el Director», para leer sus resúmenes y corregirlos en tus partidas locales.',
+      'Con una sola clave, si un modelo agota su cuota responde el siguiente. Ilustrar ya no deja sin cuota a la narración.',
+      'Lo que cambies en tu ficha o en los ajustes mientras el Director escribe ya no se pierde.',
+      'Menos esperas: no hay que aguardar a los resúmenes, y los pequeños errores de una respuesta se corrigen en tu móvil.',
+      'Aguanta los cortes breves de red y explica cuándo el filtro de contenido ha bloqueado una escena.',
+    ],
+  },
+  {
     version: '1.3.1',
     notes: [
       'La app arranca bastante más rápido y descarga un tercio menos antes de mostrarse.',

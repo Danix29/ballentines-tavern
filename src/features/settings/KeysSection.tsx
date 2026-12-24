@@ -82,6 +82,7 @@ export function KeysSection() {
       {keys.length === 0 && <p className="narr narr-i text-mute">Aún no hay ninguna clave.</p>}
       {keys.map((k, i) => {
         const st = keyRing.status(k.id);
+        const resting = keyRing.pausedModels(k.id);
         return (
           <div key={k.id} className="mb-3 rounded-2xl border border-line p-3">
             <div className="flex items-center gap-2">
@@ -98,6 +99,7 @@ export function KeysSection() {
             <p className={`mt-1.5 text-[11px] uppercase tracking-[0.14em] ${STATUS_TONE[st]}`}>
               {i === 0 && st === 'activa' ? 'Prioritaria · ' : ''}{STATUS_LABEL[st]}{st === 'pausa' ? ` · vuelve en ${fmt(keyRing.cooldownLeftMs(k.id))}` : ''}
             </p>
+            {st === 'activa' && resting.length > 0 && <p className="mt-1 text-xs text-mute">Cuota agotada por ahora en {resting.join(', ')}. Responden los demás modelos.</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button className="chip flex items-center gap-1.5" disabled={testing === k.id} onClick={() => void test(k.id)}><IconCheck size={13} />{testing === k.id ? 'Probando…' : 'Probar clave'}</button>
               <button className="chip flex items-center gap-1.5" onClick={() => { keyRing.setEnabled(k.id, k.enabled === false); refresh(); }}><IconPower size={13} />{k.enabled === false ? 'Activar' : 'Desactivar'}</button>

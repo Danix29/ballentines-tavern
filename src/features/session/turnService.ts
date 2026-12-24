@@ -1,4 +1,4 @@
-import { geminiGenerate } from '@/core/gemini/client';
+import { classifyError, geminiGenerate } from '@/core/gemini/client';
 import type { DirectorDeps } from '@/core/gemini/director';
 import { runWithTurnLock, type RunOutcome } from '@/core/turnLock';
 import type { Message } from '@/core/schemas/state';
@@ -14,8 +14,8 @@ import { keyRing, useRuntime } from '@/store/runtime';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { showDraft } from './draft';
-import { runDirectorTurn, type TurnInput } from './director';
-import type { SessionSnapshot } from './backend';
+import { runDirectorTurn, summarize, type TurnInput } from './director';
+import type { SessionBackend, SessionSnapshot } from './backend';
 
 export const directorDeps = (signal?: AbortSignal, deadline?: number, onNarration?: (text: string) => void): DirectorDeps => ({ ring: keyRing, generate: geminiGenerate, signal, deadline, onNarration, onMetrics: (m) => useRuntime.getState().metric(m) });
 
@@ -34,6 +34,35 @@ export function collectPendingInput(snap: SessionSnapshot): TurnInput {
   // Apertura fallida (0 escenas del Director): se regenera la escena inicial en vez de quedarse sin acciones.
   if (!lastNarr && actions.length === 0 && rolls.length === 0) actions = [OPENING_ACTION];
   return { actions, ooc, rollReport: rolls.length ? rolls.join('\n') : undefined };
+}
+
+/** Corte breve (cambio de wifi a datos): merece otro intento. Sin red declarada no se hace esperar a nadie. */
+export const isBlip = (e: unknown): boolean => (e as Error | null)?.name !== 'AbortError' && classifyError(e) === 'network' && !(typeof navigator !== 'undefined' && navigator.onLine === false);
+
+/** Estado actual si la partida sigue abierta. */
+const currentOf = (backend: SessionBackend, fallback: SessionSnapshot) => (): SessionSnapshot => {
+  const s = useSession.getState();
+  return s.backend === backend && s.snap ? s.snap : fallback;
+};
+
+let summarizing = false;
+/** Un resumen a la vez y sin retener el turno; lo que se salte se detecta en el siguiente. */
+function inBackground(job: () => Promise<void>): void {
+  if (summarizing) return;
+  summarizing = true;
+  void job().catch((e: Error) => log.warn('summary', e.message)).finally(() => { summarizing = false; });
+}
+
+/** Pone al día la memoria a petición de la mesa. Devuelve si ha escrito algún resumen. */
+export async function updateMemory(): Promise<boolean> {
+  const { backend, snap } = useSession.getState();
+  if (!backend || !snap || summarizing) return false;
+  summarizing = true;
+  try {
+    return await summarize(backend, currentOf(backend, snap), directorDeps(), snap.config.chapter, false);
+  } finally {
+    summarizing = false;
+  }
 }
 
 let running = false;
@@ -99,8 +128,8 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
       input.scripted = demoTurn(played, active?.name ?? snap.characters[0]?.name ?? me.name, { action: input.actions.at(-1)?.text, roll: input.rollReport });
     }
     const live = !input.whisper && (useSettings.getState().liveNarration ?? true) ? showDraft : undefined;
-    const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal, budgetEnd, live), { activeCharacterName: active?.name, ...input }, me), {
-      isRetryable: (e) => e instanceof DirectorBusyError,
+    const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal, budgetEnd, live), { activeCharacterName: active?.name, ...input }, me, { latest: currentOf(backend, snap), background: backend.kind === 'local' ? inBackground : undefined }), {
+      isRetryable: (e) => e instanceof DirectorBusyError || isBlip(e),
       signal,
       deadline: budgetEnd,
       onWait: (until) => useSession.getState().setWait(until),

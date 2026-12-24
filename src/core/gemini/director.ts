@@ -1,7 +1,7 @@
 import { classifyError, type Generate, type GenRequest } from './client';
 import { partialNarration } from './partial';
 import type { KeyRing } from './keys';
-import { GeminiTurn, SummaryResult, extractJson } from '../schemas/gemini';
+import { GeminiTurn, SummaryResult, extractJson, salvageTurn } from '../schemas/gemini';
 import type { z } from 'zod';
 import { log } from '../logger';
 import { FALLBACK_SUGGESTION, markModelCooldown, modelCascade } from '../models';
@@ -56,7 +56,7 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
   if (!deps.ring.hasAny()) throw new NoKeysError();
   const tried = new Set<string>();
   for (;;) {
-    const key = deps.ring.available(req.usage ?? 'text').find((k) => !tried.has(k.id));
+    const key = deps.ring.available(req.usage ?? 'text', req.model).find((k) => !tried.has(k.id));
     if (!key) throw new QuotaExhaustedError();
     tried.add(key.id);
     const t0 = Date.now();
@@ -70,7 +70,7 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
       if (kind === 'quota') {
         // Rotación silenciosa: el jugador no ve error; queda constancia discreta en el diagnóstico.
         log.info('gemini', `Límite alcanzado con «${key.label}»; rotando a la siguiente clave activa`, { model: req.model });
-        deps.ring.markExhausted(key.id);
+        deps.ring.pauseModel(key.id, req.model, (e as { retryMs?: number }).retryMs);
         continue;
       }
       log.warn('gemini', `Fallo (${kind}) con ${key.label}`, { model: req.model, msg: (e as Error).message });
@@ -120,27 +120,52 @@ export async function generateStructured<T extends z.ZodType>(
   req: GenRequest,
   repairModel: string,
   models?: readonly string[],
+  /** Arreglo local de un JSON legible que no cumple el contrato: ahorra la llamada de reparación. */
+  salvage?: (json: unknown) => z.infer<T> | null,
 ): Promise<{ data: z.infer<T> | null; raw: string; repaired: boolean }> {
   const raw = models ? await callWithCascade(deps, { ...req, json: true }, models) : await callWithRotation(deps, { ...req, json: true });
-  const first = tryParse(schema, raw);
+  const first = tryParse(schema, raw, salvage);
   if (first.ok) return { data: first.data, raw, repaired: false };
   log.warn('gemini', 'JSON inválido; intentando reparación', { error: first.error.slice(0, 300) });
-  const repairPrompt = `El siguiente JSON no cumple el contrato. Error: ${first.error}\n\nDevuelve ÚNICAMENTE el JSON corregido, sin texto adicional.\n\nJSON original:\n${raw.slice(0, 6000)}`;
+  const repairPrompt = `El siguiente JSON no cumple el contrato. Error: ${first.error}\n\nDevuelve ÚNICAMENTE el JSON corregido, sin texto adicional.\n\nJSON original:\n${raw.slice(0, 24_000)}`;
   const repairReq = { model: repairModel, prompt: repairPrompt, json: true, temperature: 0.1, system: req.system };
-  const fixedRaw = models ? await callWithCascade(deps, repairReq, [repairModel, ...models.filter((m) => m !== repairModel)]) : await callWithRotation(deps, repairReq);
-  const second = tryParse(schema, fixedRaw);
+  let fixedRaw: string;
+  try {
+    fixedRaw = models ? await callWithCascade(deps, repairReq, [repairModel, ...models.filter((m) => m !== repairModel)]) : await callWithRotation(deps, repairReq);
+  } catch (e) {
+    if (deps.signal?.aborted) throw e;
+    log.warn('gemini', 'No se pudo pedir la reparación', (e as Error).message);
+    return { data: null, raw, repaired: true }; // la escena ya está escrita: quien llama decide qué se aprovecha
+  }
+  const second = tryParse(schema, fixedRaw, salvage);
   if (second.ok) return { data: second.data, raw: fixedRaw, repaired: true };
   log.error('gemini', 'Reparación fallida', { error: second.error.slice(0, 300) });
-  return { data: null, raw: fixedRaw || raw, repaired: true };
+  return { data: null, raw, repaired: true };
 }
 
-function tryParse<T extends z.ZodType>(schema: T, raw: string): { ok: true; data: z.infer<T> } | { ok: false; error: string } {
+function tryParse<T extends z.ZodType>(schema: T, raw: string, salvage?: (json: unknown) => z.infer<T> | null): { ok: true; data: z.infer<T> } | { ok: false; error: string } {
   try {
-    const parsed = schema.safeParse(extractJson(raw));
-    return parsed.success ? { ok: true, data: parsed.data } : { ok: false, error: parsed.error.message };
+    const json = extractJson(raw);
+    const parsed = schema.safeParse(json);
+    if (parsed.success) return { ok: true, data: parsed.data };
+    const saved = salvage?.(json);
+    if (saved) log.info('gemini', 'Respuesta con errores menores corregida en el dispositivo', { error: parsed.error.message.slice(0, 200) });
+    return saved ? { ok: true, data: saved } : { ok: false, error: parsed.error.message };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+}
+
+/** Lo aprovechable de una respuesta que no se pudo reparar. Nunca enseña JSON a la mesa. */
+function lastResort(raw: string): GeminiTurn | null {
+  try {
+    const saved = salvageTurn(extractJson(raw), true);
+    if (saved) return saved;
+  } catch {
+    /* JSON cortado: queda la narración */
+  }
+  const plain = partialNarration(raw) || raw.replace(/```(?:json)?|```/g, '').trim();
+  return plain && !plain.startsWith('{') ? GeminiTurn.parse({ narration: plain }) : null;
 }
 
 /** Turno principal. Si todo falla, degrada a narración plana en vez de perder la respuesta. */
@@ -149,7 +174,7 @@ export async function generateTurn(deps: DirectorDeps, req: GenRequest, repairMo
   const live = onNarration ? { ...req, onText: (t: string) => onNarration(partialNarration(t)) } : req;
   let result;
   try {
-    result = await generateStructured(deps, GeminiTurn, live, repairModel, modelCascade(req.model));
+    result = await generateStructured(deps, GeminiTurn, live, repairModel, modelCascade(req.model), salvageTurn);
   } catch (e) {
     onNarration?.('');
     throw e;
@@ -159,10 +184,10 @@ export async function generateTurn(deps: DirectorDeps, req: GenRequest, repairMo
     onNarration?.(data.narration); // el borrador queda igual que la escena definitiva hasta que esta se publica
     return data;
   }
-  const plain = raw.replace(/```(?:json)?|```/g, '').trim();
-  onNarration?.(plain);
-  if (!plain) throw new Error('Gemini devolvió una respuesta vacía');
-  return GeminiTurn.parse({ narration: plain });
+  const turn = lastResort(raw);
+  onNarration?.(turn?.narration ?? '');
+  if (!turn) throw new Error('El Director no ha podido responder. Puedes reintentarlo.');
+  return turn;
 }
 
 export async function generateSummary(deps: DirectorDeps, req: GenRequest): Promise<SummaryResult> {

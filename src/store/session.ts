@@ -65,6 +65,10 @@ export const useSession = create<SessionState>((set, get) => ({
             snap.messages = snap.messages.filter((m) => m.id !== e.row.id);
             break;
           }
+          if (e.edited) {
+            snap.messages = snap.messages.map((m) => (m.id === e.row.id ? e.row : m));
+            break;
+          }
           if (snap.messages.some((m) => m.id === e.row.id)) return s;
           snap.messages = insertByTime(snap.messages, e.row);
           break;

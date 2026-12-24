@@ -68,6 +68,10 @@ export class LocalBackend implements SessionBackend {
     await db.messages.delete(id);
     this.emit({ table: 'messages', row: { id } as Message, deleted: true });
   }
+  async editMessage(m: Message): Promise<void> {
+    await db.messages.put({ ...m, campaignId: this.campaignId });
+    this.emit({ table: 'messages', row: m, edited: true });
+  }
   async saveClock(c: Clock) {
     await db.clocks.put({ ...c, campaignId: this.campaignId });
     this.emit({ table: 'clocks', row: c });

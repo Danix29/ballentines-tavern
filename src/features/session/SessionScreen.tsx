@@ -3,6 +3,7 @@ import { castNames } from './cast';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { combineAdvantage, type RollOutcome } from '@/core/rules/d20';
 import { getEngine } from '@/core/rules/engine';
+import { matchCharacter } from '@/core/names';
 import { indexMessages } from '@/core/sessionIndex';
 import { TRAIT_LABEL, type Character, type Message, type RollRecord, type TraitKey, type WorldEntity } from '@/core/schemas/state';
 import { pendingHelpFor, polls as derivePolls, sceneFor, computeWorldClock, formatClockShort } from '@/core/derive';
@@ -200,7 +201,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
 
   const startRoll = () => {
     if (!pendingRoll) return;
-    const ch = snap.characters.find((c) => c.name.toLowerCase() === (pendingRoll.character ?? '').toLowerCase()) ?? active;
+    const ch = matchCharacter(snap.characters, pendingRoll.character) ?? active;
     if (!ch) return;
     const trait = pendingRoll.trait as TraitKey;
     const helped: 'advantage' | 'none' = pendingHelpFor(messages, ch.name) ? 'advantage' : 'none';

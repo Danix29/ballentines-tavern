@@ -21,6 +21,7 @@ export const ACTION_GROUPS: { title: string; items: ActionItem[] }[] = [
       { id: 'reescribir', label: 'Reescribir la última escena', hint: 'Con la indicación que quieras', icon: 'IconBook', Screen: L(() => import('./DirectorModals'), 'RegenerateModal') },
       { id: 'ritmo', label: 'Ritmo de la escena', hint: 'Acción, conversación, misterio…', icon: 'IconClock', Screen: L(() => import('./DirectorModals'), 'PaceModal') },
       { id: 'misiones', label: 'Misiones', hint: 'Lo que la mesa tiene pendiente', icon: 'IconCompass', Screen: L(() => import('./CampaignModals'), 'QuestsModal') },
+      { id: 'memoria', label: 'Qué recuerda el Director', hint: 'Lee y corrige sus resúmenes', icon: 'IconBook', Screen: L(() => import('./Memory'), 'MemoryModal') },
       { id: 'fijados', label: 'Memoria fijada', hint: 'Hechos que el Director no puede olvidar', icon: 'IconSparkle', Screen: L(() => import('./CampaignModals'), 'PinnedModal') },
       { id: 'facciones', label: 'Planes de las facciones', hint: 'Un reloj para cada una', icon: 'IconClock', Screen: L(() => import('./WorldModals'), 'FactionsModal') },
       { id: 'codice', label: 'Códice', hint: 'Personajes, lugares y objetos del mundo', icon: 'IconBook', Screen: L(() => import('./DirectorModals'), 'CodexModal') },
