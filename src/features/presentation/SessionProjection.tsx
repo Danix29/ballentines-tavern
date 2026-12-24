@@ -10,6 +10,7 @@ import type { SessionBackend, SessionSnapshot } from '@/features/session/backend
 import { hostProjection } from './channel';
 import { hostTokenFor } from './hostToken';
 import { openProjectionRoom } from './projectionRoom';
+import { castNames } from '@/features/session/cast';
 import { PresentationScreen } from './PresentationScreen';
 
 export interface SessionProjectionProps {
@@ -49,7 +50,7 @@ export default function SessionProjection(p: SessionProjectionProps) {
   const hostCommand = (cmd: HostCommand) => {
     const cur = latest.current;
     if (cmd === 'retry') return cur.onRetry?.();
-    if (cmd === 'narrator') return useTts.getState().speakingId ? stopSpeaking() : void speakMessage(cur.narration.id, cur.narration.text, (m) => useToast.getState().show(m));
+    if (cmd === 'narrator') return useTts.getState().speakingId ? stopSpeaking() : void speakMessage(cur.narration.id, cur.narration.text, (m) => useToast.getState().show(m), { cast: castNames(cur.snap) });
     void runAdvance(cur.backend, cmd === 'force', (m) => useToast.getState().show(m), friendlyMessage);
   };
   useEffect(() => {
@@ -109,6 +110,7 @@ export default function SessionProjection(p: SessionProjectionProps) {
 
   return (
     <PresentationScreen
+      cast={castNames(snap)}
       title={snap.config.title}
       subtitle={`Capítulo ${snap.config.chapter}`}
       settingId={snap.config.settingId}

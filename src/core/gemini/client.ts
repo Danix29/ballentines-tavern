@@ -11,6 +11,8 @@ export interface GenRequest {
   json?: boolean;
   temperature?: number;
   maxOutputTokens?: number;
+  /** Si se indica, la respuesta se pide por partes y recibe el texto acumulado. '' al empezar cada intento. */
+  onText?: (text: string) => void;
 }
 export interface GenResult {
   text: string;
@@ -72,23 +74,46 @@ export async function withAbortTimeout<T>(run: (signal: AbortSignal) => Promise<
   }
 }
 
+interface StreamChunk { text?: string; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }
+
+/** Junta una respuesta por partes. Si el envío por partes falla de forma desconocida antes de empezar, pide la respuesta entera. */
+export async function streamedResult(open: () => Promise<AsyncIterable<StreamChunk>>, whole: () => Promise<GenResult>, onText: (text: string) => void): Promise<GenResult> {
+  const out: GenResult = { text: '', tokensIn: 0, tokensOut: 0 };
+  try {
+    for await (const c of await open()) {
+      out.tokensIn = c.usageMetadata?.promptTokenCount ?? out.tokensIn;
+      out.tokensOut = c.usageMetadata?.candidatesTokenCount ?? out.tokensOut;
+      if (!c.text) continue;
+      out.text += c.text;
+      onText(out.text);
+    }
+  } catch (e) {
+    if (out.text || classifyError(e) !== 'other') throw e;
+    return whole();
+  }
+  return out;
+}
+
 export const geminiGenerate: Generate = async (apiKey, req) => {
   const ai = await sdk(apiKey);
-  const res = await withAbortTimeout(
-    (signal) =>
-      ai.models.generateContent({
+  return withAbortTimeout(
+    (signal) => {
+      const params = {
         model: req.model,
         contents: req.prompt,
         config: { systemInstruction: req.system, responseMimeType: req.json ? 'application/json' : undefined, temperature: req.temperature ?? 0.9, maxOutputTokens: req.maxOutputTokens, abortSignal: signal },
-      }),
+      };
+      const whole = async (): Promise<GenResult> => {
+        const res = await ai.models.generateContent(params);
+        return { text: res.text ?? '', tokensIn: res.usageMetadata?.promptTokenCount ?? 0, tokensOut: res.usageMetadata?.candidatesTokenCount ?? 0 };
+      };
+      const { onText } = req;
+      // Tras cancelar o agotar el tiempo, un trozo rezagado no debe volver a pintarse.
+      return onText ? streamedResult(() => ai.models.generateContentStream(params), whole, (t) => !signal.aborted && onText(t)) : whole();
+    },
     req.timeoutMs ?? TIMEOUT_MS,
     req.signal,
   );
-  return {
-    text: res.text ?? '',
-    tokensIn: res.usageMetadata?.promptTokenCount ?? 0,
-    tokensOut: res.usageMetadata?.candidatesTokenCount ?? 0,
-  };
 };
 
 export interface ImageResult {

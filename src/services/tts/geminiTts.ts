@@ -81,39 +81,46 @@ export async function synthesize(req: TtsRequest, voiceName: string, signal: Abo
   }
 }
 
-let controller: AbortController | null = null;
+/** Audios pidiéndose ahora: el tramo que se está preparando no se pide dos veces. */
+const pending = new Map<string, { audio: Promise<Blob>; abort: () => void }>();
+const voiceOf = (req: TtsRequest): string => req.cue?.gemini ?? (useSettings.getState().ttsGeminiVoice || 'Charon');
+
+async function audioFor(req: TtsRequest): Promise<Blob> {
+  const voice = voiceOf(req);
+  const key = await cacheKey(voice, req.style ?? '', req.text);
+  const hit = await getCached(key);
+  if (hit) return hit;
+  const running = pending.get(key);
+  if (running) return running.audio;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Sin conexión');
+  if (!keyRing.hasAny()) throw new Error('Sin API Key');
+  const own = new AbortController();
+  const timeout = setTimeout(() => own.abort(), TIMEOUT_MS);
+  const audio = synthesize(req, voice, own.signal).finally(() => {
+    clearTimeout(timeout);
+    if (pending.get(key)?.audio === audio) pending.delete(key);
+  });
+  pending.set(key, { audio, abort: () => own.abort() });
+  const blob = await audio;
+  await putCached(key, blob).catch((e: Error) => log.warn('tts', 'No se pudo guardar el audio en caché', e.message));
+  return blob;
+}
 
 /** Capa 1: caché local y, si hace falta, Gemini TTS. Lanza para que la cascada pase a la voz del dispositivo. */
 export const geminiProvider: TtsProvider = {
   id: 'gemini',
   prime: unlockAudio,
   isAvailable: () => (useSettings.getState().ttsAi ?? true) && typeof Audio !== 'undefined',
+  prepare: (req) => void audioFor(req).catch(() => undefined),
   async speak(req, ctx) {
-    const voice = useSettings.getState().ttsGeminiVoice || 'Charon';
-    const key = await cacheKey(voice, req.style ?? '', req.text);
-    let blob = await getCached(key);
+    const blob = await audioFor(req);
     if (ctx.isStale()) return;
-    if (!blob) {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Sin conexión');
-      if (!keyRing.hasAny()) throw new Error('Sin API Key');
-      const own = new AbortController();
-      controller = own;
-      const timeout = setTimeout(() => own.abort(), TIMEOUT_MS);
-      try {
-        blob = await synthesize(req, voice, own.signal);
-      } finally {
-        clearTimeout(timeout);
-        if (controller === own) controller = null;
-      }
-      await putCached(key, blob).catch((e: Error) => log.warn('tts', 'No se pudo guardar el audio en caché', e.message));
-      if (ctx.isStale()) return;
-    }
     await playBlob(blob, ctx.onPlaying, (audio) => trackAudio(audio, req.text, req.wordOffset ?? 0));
     cancelLoop();
   },
   stop() {
-    controller?.abort();
-    controller = null;
+    pending.forEach((p) => p.abort());
+    pending.clear();
     stopPlayer();
   },
 };

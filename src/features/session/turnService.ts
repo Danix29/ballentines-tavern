@@ -12,10 +12,12 @@ import { DEMO_SCENES, demoTurn, scenesPlayed } from '@/core/demo';
 import { AbortedError, runWithPatience } from '@/core/patience';
 import { keyRing, useRuntime } from '@/store/runtime';
 import { useSession } from '@/store/session';
+import { useSettings } from '@/store/settings';
+import { showDraft } from './draft';
 import { runDirectorTurn, type TurnInput } from './director';
 import type { SessionSnapshot } from './backend';
 
-export const directorDeps = (signal?: AbortSignal, deadline?: number): DirectorDeps => ({ ring: keyRing, generate: geminiGenerate, signal, deadline, onMetrics: (m) => useRuntime.getState().metric(m) });
+export const directorDeps = (signal?: AbortSignal, deadline?: number, onNarration?: (text: string) => void): DirectorDeps => ({ ring: keyRing, generate: geminiGenerate, signal, deadline, onNarration, onMetrics: (m) => useRuntime.getState().metric(m) });
 
 /** Reúne lo pendiente desde el último mensaje público del Director. */
 export function collectPendingInput(snap: SessionSnapshot): TurnInput {
@@ -96,7 +98,8 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
       if (typeof document !== 'undefined') await new Promise((r) => setTimeout(r, 900)); // da tiempo a leer lo que acabas de hacer
       input.scripted = demoTurn(played, active?.name ?? snap.characters[0]?.name ?? me.name, { action: input.actions.at(-1)?.text, roll: input.rollReport });
     }
-    const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal, budgetEnd), { activeCharacterName: active?.name, ...input }, me), {
+    const live = !input.whisper && (useSettings.getState().liveNarration ?? true) ? showDraft : undefined;
+    const turn = await runWithPatience(() => runDirectorTurn(backend, snap, directorDeps(signal, budgetEnd, live), { activeCharacterName: active?.name, ...input }, me), {
       isRetryable: (e) => e instanceof DirectorBusyError,
       signal,
       deadline: budgetEnd,
@@ -135,7 +138,7 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
     return 'failed_error';
   } finally {
     disarm();
-    if (isWhisper) { whisperRunning = false; whisperController = null; } else { running = false; controller = null; }
+    if (isWhisper) { whisperRunning = false; whisperController = null; } else { running = false; controller = null; showDraft(''); }
     if (!otherActive()) {
       useSession.getState().setWait(null);
       useRuntime.getState().set({ lockState: 'libre' });

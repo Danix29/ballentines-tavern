@@ -55,7 +55,8 @@ export function stopDevice(): void {
 }
 
 async function speakNative(req: TtsRequest, ctx: TtsContext): Promise<void> {
-  const { voice, rate, pitch } = prefs();
+  const { voice, rate, pitch: base0 } = prefs();
+  const pitch = base0 * (req.cue?.pitch ?? 1);
   await TextToSpeech.stop().catch(() => undefined);
   const index = voice ? (await TextToSpeech.getSupportedVoices().catch(() => ({ voices: [] }))).voices.findIndex((v) => v.voiceURI === voice) : -1;
   ctx.onPlaying();
@@ -96,7 +97,7 @@ async function speakWeb(req: TtsRequest, ctx: TtsContext, onDone: () => void, on
     const u = new SpeechSynthesisUtterance(p.text);
     u.lang = 'es-ES';
     if (voice) u.voice = voice;
-    u.pitch = p.dialogue ? pitch * 1.15 : pitch;
+    u.pitch = pitch * (req.cue?.pitch ?? (p.dialogue ? 1.15 : 1));
     u.rate = rate;
     u.onstart = () => { started = true; clearTimeout(watchdog); follow.start(i); };
     u.onboundary = (e) => { if (e.name === 'word') follow.boundary(i, e.charIndex); };

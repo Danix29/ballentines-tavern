@@ -7,6 +7,7 @@ import { WorldArt } from '@/ui/art/worlds';
 import { Modal } from '@/ui/kit';
 import { CreditsCard } from './CreditsCard';
 import { ImportModal } from './ImportModal';
+import { usePwa } from '@/services/pwa';
 import { PacksSection } from './PacksSection';
 import { SourcesModal } from './SourcesModal';
 import { StoryDetail } from './StoryDetail';
@@ -44,6 +45,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
   const [entry, setEntry] = useState<StoryCatalogEntry>();
   const [modal, setModal] = useState<'import' | 'sources' | null>(null);
   const [msg, setMsg] = useState('');
+  const openedFile = usePwa((s) => s.openedFile);
   const [busy, setBusy] = useState(false);
   const sources = useSettings((s) => s.customCatalogUrls);
   const officialOff = useSettings((s) => s.officialCatalogOff);
@@ -171,6 +173,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
           {msg && <p className="mt-2 text-xs text-danger">{msg}</p>}
         </Modal>
       )}
+      {openedFile !== null && <ImportModal initial={openedFile} onClose={() => usePwa.setState({ openedFile: null })} onSaved={reload} />}
       {modal === 'import' && <ImportModal onClose={() => setModal(null)} onSaved={reload} />}
       {modal === 'sources' && <SourcesModal busy={busy} status={msg} onRefresh={() => void update(true)} onClose={() => setModal(null)} />}
     </div>

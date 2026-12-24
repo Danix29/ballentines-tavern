@@ -1,5 +1,5 @@
 import { AutoTextarea } from '@/ui/AutoTextarea';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MAX_CARTRIDGE_BYTES, parseAndValidateCartridge, type StoryCartridge } from '@/core/schemas/story';
 import { copyText } from '@/services/clipboard';
 import { pickTextFile } from '@/services/storage/files';
@@ -8,7 +8,7 @@ import { CreditsCard } from './CreditsCard';
 import { CONVERTER_PROMPT, saveStory } from './library';
 
 /** Importador local: archivo o texto pegado, con vista previa de créditos antes de guardar. */
-export function ImportModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export function ImportModal({ initial, onClose, onSaved }: { initial?: string; onClose: () => void; onSaved: () => void }) {
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<StoryCartridge>();
   const [msg, setMsg] = useState('');
@@ -21,6 +21,7 @@ export function ImportModal({ onClose, onSaved }: { onClose: () => void; onSaved
       setMsg((e as Error).message);
     }
   };
+  useEffect(() => { if (initial) check(initial); }, [initial]);
   const save = () => void saveStory(preview!, 'imported').then(() => { onSaved(); onClose(); }).catch((e: Error) => setMsg(e.message));
   const pick = () => void pickTextFile().then((t) => { setText(t.length > MAX_CARTRIDGE_BYTES ? '' : t); check(t); }).catch((e: Error) => setMsg(e.message));
   return (

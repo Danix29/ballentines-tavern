@@ -1,3 +1,5 @@
+import { WritingNotice } from './WritingNotice';
+import { castNames } from './cast';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { combineAdvantage, type RollOutcome } from '@/core/rules/d20';
 import { getEngine } from '@/core/rules/engine';
@@ -306,7 +308,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4" {...swipe}>
           {sceneImg && <button type="button" className="mb-4 block w-full" aria-label="Cerrar la ilustración" onClick={() => setSceneImg(null)}><img src={sceneImg} alt="Escena ilustrada" decoding="async" className="w-full rounded-2xl" /></button>}
           <ErrorBoundary compact label="historia">
-            <ChatLog reactions={reactions} onReact={(to, label) => void backend.postMessage({ campaignId: snap.campaignId, channel: 'ooc', role: 'system', kind: 'system', authorId: backend.myId, authorName: nickname, text: label, visibility: 'public', recipientId: null, chapter: snap.config.chapter, meta: { react: { to, label } } }).catch(() => undefined)} messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg), { style: SETTINGS.find((t) => t.id === snap.config.settingId)?.tagline })} />
+            <ChatLog reactions={reactions} onReact={(to, label) => void backend.postMessage({ campaignId: snap.campaignId, channel: 'ooc', role: 'system', kind: 'system', authorId: backend.myId, authorName: nickname, text: label, visibility: 'public', recipientId: null, chapter: snap.config.chapter, meta: { react: { to, label } } }).catch(() => undefined)} messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg), { style: SETTINGS.find((t) => t.id === snap.config.settingId)?.tagline, cast: castNames(snap) })} />
           </ErrorBoundary>
           {wait ? (
             <div className="card mt-4 text-center" role="status" aria-live="polite">
@@ -314,7 +316,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               <p className="display mt-2 text-4xl tabular-nums">{Math.max(0, Math.ceil((wait - now) / 1000))}</p>
               <button className="btn mt-3 !py-2 text-xs" onClick={cancelTurn}>Cancelar</button>
             </div>
-          ) : turnIndicator({ busy, error, awaiting: room?.turnState === 'awaiting_ai', allFailed, waiting: false }) === 'writing' && <p className="mt-4 animate-pulse text-center text-sm italic text-mute" role="status">{slow ? 'El Director sigue escribiendo; las escenas largas tardan un poco más…' : 'El Director está escribiendo…'}</p>}
+          ) : turnIndicator({ busy, error, awaiting: room?.turnState === 'awaiting_ai', allFailed, waiting: false }) === 'writing' && <WritingNotice slow={slow} recent={visible.slice(-6).map((m) => m.text)} />}
           {typing.length > 0 && <p className="mt-2 text-xs text-mute">{typing.join(', ')} escribiendo…</p>}
           {(error || allFailed) && (
             <div className="card mt-4 border-danger/50 text-sm">

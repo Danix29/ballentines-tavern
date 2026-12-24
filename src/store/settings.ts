@@ -42,6 +42,10 @@ export interface Settings {
   ttsPitch: number;
   /** Voz sin conexión activa ('' = ninguna). */
   ttsPiperVoice?: string;
+  /** Cada personaje del relato con su voz (sin valor = desactivado). */
+  ttsNpcVoices?: boolean;
+  /** Enseña la escena mientras se escribe (sin valor = activado). */
+  liveNarration?: boolean;
   /** Catálogos comunitarios adicionales (solo https://). */
   customCatalogUrls?: string[];
   /** El usuario ha desactivado el catálogo oficial (sin valor = activo, también al actualizar). */
@@ -102,6 +106,8 @@ export const DEFAULT_SETTINGS: Settings = {
   customCatalogUrls: [],
   officialCatalogOff: false,
   ttsFollow: false,
+  ttsNpcVoices: false,
+  liveNarration: true,
   adaptiveAmbient: false,
   diceTint: '',
   autoBackup: 'semanal',

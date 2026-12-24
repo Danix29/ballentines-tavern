@@ -1,4 +1,5 @@
 import { classifyError, type Generate, type GenRequest } from './client';
+import { partialNarration } from './partial';
 import type { KeyRing } from './keys';
 import { GeminiTurn, SummaryResult, extractJson } from '../schemas/gemini';
 import type { z } from 'zod';
@@ -45,6 +46,8 @@ export interface DirectorDeps {
   deadline?: number;
   ring: KeyRing;
   generate: Generate;
+  /** Narración que va llegando ('' = no hay borrador que enseñar). */
+  onNarration?: (text: string) => void;
   onMetrics?: (m: { model: string; latencyMs: number; tokensIn: number; tokensOut: number }) => void;
 }
 
@@ -57,6 +60,7 @@ export async function callWithRotation(deps: DirectorDeps, req: GenRequest): Pro
     if (!key) throw new QuotaExhaustedError();
     tried.add(key.id);
     const t0 = Date.now();
+    req.onText?.(''); // cada intento empieza de cero
     try {
       const res = await deps.generate(key.key, { signal: deps.signal, ...req });
       deps.onMetrics?.({ model: req.model, latencyMs: Date.now() - t0, tokensIn: res.tokensIn, tokensOut: res.tokensOut });
@@ -141,9 +145,22 @@ function tryParse<T extends z.ZodType>(schema: T, raw: string): { ok: true; data
 
 /** Turno principal. Si todo falla, degrada a narración plana en vez de perder la respuesta. */
 export async function generateTurn(deps: DirectorDeps, req: GenRequest, repairModel: string): Promise<GeminiTurn> {
-  const { data, raw } = await generateStructured(deps, GeminiTurn, req, repairModel, modelCascade(req.model));
-  if (data) return data;
+  const { onNarration } = deps;
+  const live = onNarration ? { ...req, onText: (t: string) => onNarration(partialNarration(t)) } : req;
+  let result;
+  try {
+    result = await generateStructured(deps, GeminiTurn, live, repairModel, modelCascade(req.model));
+  } catch (e) {
+    onNarration?.('');
+    throw e;
+  }
+  const { data, raw } = result;
+  if (data) {
+    onNarration?.(data.narration); // el borrador queda igual que la escena definitiva hasta que esta se publica
+    return data;
+  }
   const plain = raw.replace(/```(?:json)?|```/g, '').trim();
+  onNarration?.(plain);
   if (!plain) throw new Error('Gemini devolvió una respuesta vacía');
   return GeminiTurn.parse({ narration: plain });
 }

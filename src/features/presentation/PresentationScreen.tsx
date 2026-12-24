@@ -21,6 +21,8 @@ export interface PresentationProps {
   settingId: string;
   image?: string | null;
   narration: { id: string; text: string };
+  /** Nombres que pueden hablar con voz propia. */
+  cast?: readonly string[];
   /** Zona de decisión conjunta (compositor o botones). */
   joint: ReactNode;
   /** Zona cuando cada jugador decide desde su móvil. */
@@ -78,7 +80,7 @@ export function PresentationScreen(p: PresentationProps) {
     if (p.code && p.hostToken) void qrSvg(hostQrUrl(p.code, p.hostToken)).then(setHostSvg).catch(() => setHostSvg(''));
   }, [p.code, p.hostToken]);
 
-  const narrate = () => void speakMessage(p.narration.id, p.narration.text, (m) => useToast.getState().show(m), { style: world?.tagline });
+  const narrate = () => void speakMessage(p.narration.id, p.narration.text, (m) => useToast.getState().show(m), { style: world?.tagline, cast: p.cast });
   const setMode = (m: DecisionMode) => usePresentation.setState({ mode: m });
 
   return (
