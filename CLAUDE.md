@@ -61,6 +61,11 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - `services/ambient.ts`: mezcla por capas y capa de tensión (`core/tension.ts`). `services/sfx.ts`: efectos; viajan en `meta.sfx`.
 - `docs/MEJORAS_GRANDES.md`: lista de 100 mejoras; las pendientes llevan su motivo.
 
+## Mapa añadido en 1.3.0
+- `core/gemini/partial.ts`: narración de un JSON a medias; `client.ts` (`streamedResult`) pide la respuesta por partes y vuelve a la entera si falla antes de empezar. El borrador vive en `features/session/draft.ts` y lo pinta `WritingNotice.tsx`.
+- `core/voices.ts` (puro): reparte el relato por hablante y asigna voz estable; `services/tts/index.ts` lee tramo a tramo.
+- `core/stories/publish.ts` + `stories/PublishModal.tsx`: propuesta prerrellenada en GitHub, sin sesión ni envío automático. `services/pwa.ts` (`consumeLaunch`): archivos abiertos con la PWA de escritorio.
+
 ## Mapa añadido en 0.9.3
 - `core/tone.ts` (perfil de 5 ejes, preguntas, prompt) y `core/factions.ts`: puros. `features/creator/` monta Nueva campaña en tarjetas.
 - `ui/AutoTextarea.tsx` es el único `<textarea>` de la app (hay test); `ui/Disclosure.tsx` para apartados plegables.

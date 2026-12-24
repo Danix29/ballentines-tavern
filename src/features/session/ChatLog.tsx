@@ -3,6 +3,7 @@ import { useSameList, useStable } from '@/ui/useStable';
 import { scrollBehavior } from '@/ui/scroll';
 import { copyText } from '@/services/clipboard';
 import type { Message } from '@/core/schemas/state';
+import { readLive } from './draft';
 import { REACTIONS, isInlineImage, isPlumbing } from '@/core/shared';
 import { flag } from '@/core/flags';
 import { useTts } from '@/services/tts';
@@ -111,6 +112,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
   };
   const known = useRef<Set<string> | null>(null);
   known.current ??= new Set(all.map((m) => m.id)); // lo que ya estaba al abrir no se anima
+  for (const m of all) if (m.role === 'narrator' && readLive(m.text)) known.current.add(m.id); // ya se leyó en directo
   const enter = (m: Message) => (known.current!.has(m.id) ? '' : ' scene-in');
   const older = hidden > 0 && <button type="button" className="chip mx-auto mb-4 block" onClick={() => setLimit(limit + WINDOW)}>Ver {Math.min(WINDOW, hidden)} anteriores</button>;
   const feel = (m: Message) => {

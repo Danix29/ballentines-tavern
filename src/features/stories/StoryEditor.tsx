@@ -9,6 +9,7 @@ import { Disclosure } from '@/ui/Disclosure';
 import { Field, Modal } from '@/ui/kit';
 import { saveDraft } from './drafts';
 import { saveStory } from './library';
+import { PublishModal } from './PublishModal';
 
 const ENDINGS = [['', 'Sigue'], ['victory', 'Victoria'], ['neutral', 'Agridulce'], ['defeat', 'Derrota']] as const;
 
@@ -50,6 +51,7 @@ export function StoryEditor({ initial, onClose, onSaved }: { initial: StoryCartr
   const [cart, setCart] = useState(initial);
   const [at, setAt] = useState(initial.startNodeId);
   const [msg, setMsg] = useState('');
+  const [publish, setPublish] = useState(false);
   const commit = (c: StoryCartridge) => { setCart(c); saveDraft(c); setMsg(''); };
   const node = cart.nodes[at] ?? cart.nodes[cart.startNodeId]!;
   const problems = storyProblems(cart);
@@ -77,6 +79,8 @@ export function StoryEditor({ initial, onClose, onSaved }: { initial: StoryCartr
         <button className="btn-primary flex-1" disabled={problems.length > 0} onClick={play}>Guardar en Mis historias</button>
         <button className="btn" disabled={problems.length > 0} onClick={() => void saveAndShare(`${cart.id}.btstory.json`, JSON.stringify(cart, null, 1)).catch((e: Error) => setMsg(e.message))}>Exportar</button>
       </div>
+      <button className="btn mt-2 w-full" disabled={problems.length > 0} onClick={() => setPublish(true)}>Publicar en la biblioteca</button>
+      {publish && <PublishModal cart={cart} onClose={() => setPublish(false)} />}
       {msg && <p className="mt-2 text-xs text-danger" role="alert">{msg}</p>}
     </Modal>
   );

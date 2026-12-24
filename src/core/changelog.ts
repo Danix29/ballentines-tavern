@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.0',
+    notes: [
+      'La escena aparece mientras el Director la escribe: ya no esperas a que termine para empezar a leer. Se apaga en Ajustes > Lectura.',
+      'Voces para los personajes: cada uno habla con la suya al narrar en voz alta. Se activa en Ajustes > Narrador (voz).',
+      'Publica tus historias: el editor abre en GitHub la propuesta ya escrita, y la envías tú desde tu cuenta.',
+      'En el ordenador, con la app instalada, puedes abrir archivos de historia directamente con ella.',
+    ],
+  },
+  {
     version: '1.2.0',
     notes: [
       'Partida de muestra: aprende a jugar en cuatro escenas, sin clave ni conexión.',

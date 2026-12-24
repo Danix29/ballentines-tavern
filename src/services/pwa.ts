@@ -9,7 +9,25 @@ export interface InstallPrompt extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-export const usePwa = create<{ prompt: InstallPrompt | null; updateReady: (() => void) | null; installed: boolean }>(() => ({ prompt: null, updateReady: null, installed: false }));
+export const usePwa = create<{ prompt: InstallPrompt | null; updateReady: (() => void) | null; installed: boolean; /** Historia abierta desde el explorador de archivos. */ openedFile: string | null }>(() => ({ prompt: null, updateReady: null, installed: false, openedFile: null }));
+
+interface LaunchFile { getFile(): Promise<{ size: number; text(): Promise<string> }> }
+interface LaunchQueue { setConsumer(run: (params: { files?: readonly LaunchFile[] }) => Promise<void>): void }
+const MAX_OPENED = 5 * 1024 * 1024;
+
+/** Escritorio: archivo abierto con la app instalada («Abrir con…»). La pestaña Historias lo revisa antes de guardar nada. */
+export function consumeLaunch(queue: LaunchQueue): void {
+  queue.setConsumer(async ({ files }) => {
+    if (!files?.[0]) return;
+    try {
+      const file = await files[0].getFile();
+      if (file.size > MAX_OPENED) throw new Error('El archivo es demasiado grande para ser una historia.');
+      usePwa.setState({ openedFile: await file.text() });
+    } catch (e) {
+      useToast.getState().show(e instanceof Error ? e.message : 'No se pudo abrir el archivo.');
+    }
+  });
+}
 
 export const isStandalone = (): boolean =>
   typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true);
@@ -62,6 +80,8 @@ export async function initPwa(production: boolean = import.meta.env.PROD): Promi
     });
     window.addEventListener('appinstalled', () => usePwa.setState({ prompt: null, installed: true }));
     usePwa.setState({ installed: isStandalone() });
+    const queue = (window as { launchQueue?: LaunchQueue }).launchQueue;
+    if (queue) consumeLaunch(queue);
     void navigator.storage?.persist?.().catch(() => undefined); // evita que el navegador borre las partidas
     if (production && 'serviceWorker' in navigator) await register();
   } catch (e) {

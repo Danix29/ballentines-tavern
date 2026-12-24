@@ -42,8 +42,8 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 33. [x] Memoria fijada: hechos que el Director no puede olvidar
 34. [x] Regenerar la última respuesta con indicaciones
 35. [x] Varias propuestas de escena para elegir
-36. [ ] Respuesta del Director en streaming — **pendiente:** el Director responde con JSON validado; mostrarlo a medias exige otro contrato y una clave para probarlo.
-37. [ ] Voces distintas por PNJ — **pendiente:** el relato no marca quién habla; requiere cambiar el contrato y probarlo con una clave.
+36. [x] Respuesta del Director en streaming (la escena se lee mientras se escribe; el resto del turno se valida al final)
+37. [x] Voces distintas por PNJ (deduce quién habla por el relato; sin un nombre claro lee el narrador)
 38. [x] Objetivos y misiones con estado
 39. [x] Calendario del mundo con eventos programados
 40. [x] Modo cooperativo sin Director IA (anfitrión narra)
@@ -75,7 +75,7 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 62. [x] Valoración y reseñas de historias
 63. [x] Logros por historia
 64. [x] Finales descubiertos y mapa de ramas
-65. [ ] Publicar historias desde la app — **pendiente:** necesita que cada jugador inicie sesión en GitHub o un servidor intermedio.
+65. [x] Publicar historias desde la app (abre en GitHub la propuesta ya escrita; la envía cada persona desde su cuenta)
 66. [x] Atlas del mundo con lugares conectados
 67. [x] Facciones con relojes propios
 68. [x] Generador de mundo completo
@@ -102,7 +102,7 @@ Hoja de ruta. `[x]` = hecha y en `main`; `[ ]` = pendiente. Una mejora solo se m
 85. [x] Gestor de almacenamiento y limpieza
 86. [ ] Widget de Android (requiere APK) — **pendiente:** requiere APK nuevo.
 87. [ ] Compartir hacia la app (requiere APK) — **pendiente:** requiere APK nuevo.
-88. [ ] Aplicación de escritorio — **pendiente:** la web ya se instala en el escritorio desde Chrome o Edge; un ejecutable propio pide firma de pago.
+88. [x] Aplicación de escritorio (instalable desde Chrome o Edge; una vez instalada abre archivos de historia)
 89. [ ] Versión en inglés — **pendiente:** hay que traducir toda la interfaz, los prompts y las historias: es un proyecto aparte.
 90. [x] Tutorial interactivo
 

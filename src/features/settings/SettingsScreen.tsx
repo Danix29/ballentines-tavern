@@ -52,6 +52,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             <Field label={`Tamaño de letra: ${s.fontSize}px`}><input type="range" min={14} max={26} value={s.fontSize} onChange={(e) => s.set({ fontSize: Number(e.target.value) })} className="w-full" /></Field>
             <Field label={`Interlineado: ${s.lineHeight.toFixed(2)}`}><input type="range" min={1.3} max={2} step={0.05} value={s.lineHeight} onChange={(e) => s.set({ lineHeight: Number(e.target.value) })} className="w-full" /></Field>
             <Field label={`Ancho de columna: ${s.columnWidth}px`}><input type="range" min={420} max={900} step={20} value={s.columnWidth} onChange={(e) => s.set({ columnWidth: Number(e.target.value) })} className="w-full" /></Field>
+            <Toggle label="Escena en directo" hint="Lee la escena mientras el Director la escribe." value={s.liveNarration ?? true} onChange={(v) => s.set({ liveNarration: v })} />
             <Toggle label="Alto contraste" value={s.highContrast} onChange={(v) => s.set({ highContrast: v })} />
             <Toggle label="Fuente para dislexia" value={s.dyslexiaFont} onChange={(v) => s.set({ dyslexiaFont: v })} />
           </Disclosure>
