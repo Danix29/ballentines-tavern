@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { foldName } from '../names';
 import { Advantage, Difficulty, EntityKind, TraitKey } from './state';
 
 /** Contrato JSON que Gemini debe devolver cada turno. Ver docs/STATE_CONTRACT.md. */
@@ -51,6 +52,37 @@ export const GeminiTurn = z.object({
   endChapter: z.boolean().default(false),
 });
 export type GeminiTurn = z.infer<typeof GeminiTurn>;
+
+const LIMITS: Record<string, [number, number]> = { delta: [-10, 10], trust: [-10, 10], affection: [-10, 10], fear: [-10, 10], x: [-30, 30], y: [-30, 30], segments: [3, 12], hours: [0, 240] };
+const ENUMS = new Set(['trait', 'difficulty', 'advantage', 'kind']);
+
+/** Deslices típicos del modelo: números fuera de rango o entre comillas, valores fijos con tildes o mayúsculas. */
+function tidy(v: unknown, key = ''): unknown {
+  if (Array.isArray(v)) return v.map((x) => tidy(x));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x, k)]));
+  const range = LIMITS[key];
+  if (range && v !== null && v !== '' && Number.isFinite(Number(v))) return Math.min(range[1], Math.max(range[0], key === 'hours' ? Number(v) : Math.round(Number(v))));
+  if (typeof v === 'string' && ENUMS.has(key)) return foldName(v);
+  return typeof v === 'string' && key === 'reason' ? v.slice(0, 200) : v;
+}
+
+/**
+ * Turno válido a partir de uno con errores menores, sin gastar otra llamada: corrige lo evidente y descarta lo irrecuperable.
+ * Devuelve null si no hay narración, o si se perdería la tirada pedida (salvo con `dropRoll`).
+ */
+export function salvageTurn(raw: unknown, dropRoll = false): GeminiTurn | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = tidy(raw) as Record<string, unknown>;
+  if (typeof src.narration !== 'string' || !src.narration.trim()) return null;
+  const out: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(GeminiTurn.shape) as [string, z.ZodType][]) {
+    const value = src[key];
+    if (Array.isArray(value)) out[key] = value.filter((item) => schema.safeParse([item]).success).slice(0, key === 'suggestedActions' ? 4 : undefined);
+    else if (schema.safeParse(value).success) out[key] = value;
+    else if (key === 'rollRequest' && !dropRoll) return null;
+  }
+  return GeminiTurn.parse(out);
+}
 
 export const SummaryResult = z.object({
   summary: z.string().min(1),

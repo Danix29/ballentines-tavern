@@ -71,6 +71,12 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - `src/screens.ts` + `ui/screen.ts`: toda pantalla perezosa nueva va aquí con `screen()`, no con `lazy()`. `core/toneNeutral.ts` y `core/day.ts` existen para no arrastrar Zod ni los acertijos al arranque.
 - `services/storage/sizes.ts` y `scenes.ts`: recuentos por índice. Medidas en `docs/RENDIMIENTO.md`.
 
+## Mapa añadido en 1.4.0
+- `core/memory/memory.ts`: `nextSummary` decide qué resumir a partir de `meta.covers` (tramo que cuenta cada resumen); `pickSummaries` limita lo que viaja al prompt. Todo resumen nuevo debe llevar `covers`.
+- `core/schemas/gemini.ts` (`salvageTurn`): arregla en local un turno con errores menores antes de pedir reparación. `core/names.ts`: comparar nombres siempre con `sameName`/`matchCharacter`.
+- `KeyRing.pauseModel`: la cuota se agota por clave **y modelo**. `markExhausted` queda para la prueba de clave y el TTS.
+- `runDirectorTurn` lee el estado con `latest()` tras la respuesta: nunca guardar a partir del `snap` inicial.
+
 ## Mapa añadido en 0.9.3
 - `core/tone.ts` (perfil de 5 ejes, preguntas, prompt) y `core/factions.ts`: puros. `features/creator/` monta Nueva campaña en tarjetas.
 - `ui/AutoTextarea.tsx` es el único `<textarea>` de la app (hay test); `ui/Disclosure.tsx` para apartados plegables.

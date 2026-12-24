@@ -49,7 +49,7 @@ export async function generateImage(key: string, prompt: string, opts?: ImageOpt
   if (!flag('imageGeneration')) throw new Error('La generación de imágenes está pausada por feature flag');
   if (!s.imagesEnabled) throw new Error('La generación de imágenes está desactivada en Ajustes');
   let lastErr: unknown = new Error('No hay API Key de Gemini');
-  for (const k of keyRing.available('image')) {
+  for (const k of keyRing.available('image', s.imageModel)) {
     try {
       const res = await geminiImage(k.key, s.imageModel, prompt);
       const blob = await compressImage(res.base64, res.mime, opts?.maxSide ?? 512, opts?.quality ?? 0.8);
@@ -57,7 +57,7 @@ export async function generateImage(key: string, prompt: string, opts?: ImageOpt
       return blob;
     } catch (e) {
       lastErr = e;
-      if (classifyError(e) === 'quota') keyRing.markExhausted(k.id);
+      if (classifyError(e) === 'quota') keyRing.pauseModel(k.id, s.imageModel, (e as { retryMs?: number }).retryMs); // la narración sigue con su cuota
       else break;
     }
   }

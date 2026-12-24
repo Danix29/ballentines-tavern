@@ -49,7 +49,7 @@ export interface SessionSnapshot {
 }
 
 export type ChangeEvent =
-  | { table: 'messages'; row: Message; deleted?: boolean }
+  | { table: 'messages'; row: Message; deleted?: boolean; edited?: boolean }
   | { table: 'clocks'; row: Clock }
   | { table: 'entities'; row: WorldEntity }
   | { table: 'characters'; row: Character }
@@ -73,6 +73,8 @@ export interface SessionBackend {
   postMessage(m: NewMessage): Promise<Message>;
   /** Borra un mensaje propio (revertir un mensaje cuyo turno falló). Solo partidas locales. */
   deleteMessage?(id: string): Promise<void>;
+  /** Corrige el texto de un mensaje (resúmenes de la memoria). Solo partidas locales. */
+  editMessage?(m: Message): Promise<void>;
   /** Anfitrión: cambia el ritmo de la mesa en caliente (config.rhythm + rooms.pace). */
   setRhythm?(r: Rhythm): Promise<void>;
   saveClock(c: Clock): Promise<void>;

@@ -1,4 +1,4 @@
-import { generateContent, partsOf, streamContent, textOf, userText, type GeminiBody } from './rest';
+import { GeminiError, blockReasonOf, generateContent, partsOf, streamContent, textOf, userText, type GeminiBody, type GeminiReply } from './rest';
 
 export interface GenRequest {
   /** Qué clave preferida usar (narración/texto o imágenes). Por defecto 'text'. */
@@ -38,6 +38,14 @@ export function classifyError(e: unknown): ErrorKind {
   if (msg.includes('timeout') || msg.includes('timed out')) return 'timeout';
   if (msg.includes('failed to fetch') || msg.includes('network')) return 'network';
   return 'other';
+}
+
+/** El filtro de contenido de Gemini ha cortado la respuesta. */
+export class BlockedError extends Error {
+  constructor(readonly reason: string) {
+    super('El filtro de contenido de Gemini ha bloqueado esta escena. Prueba a contarlo de otra forma.');
+    this.name = 'BlockedError';
+  }
 }
 
 const TIMEOUT_MS = 40_000;
@@ -83,11 +91,24 @@ export async function streamedResult(open: () => Promise<AsyncIterable<StreamChu
       onText(out.text);
     }
   } catch (e) {
-    if (out.text || classifyError(e) !== 'other') throw e;
+    if (out.text || e instanceof BlockedError || classifyError(e) !== 'other') throw e;
     return whole();
   }
   return out;
 }
+
+/** Texto de una respuesta, o el error que corresponde si el filtro la ha cortado. */
+function readText(r: GeminiReply): string {
+  const reason = blockReasonOf(r);
+  if (reason) throw new BlockedError(reason);
+  return textOf(r);
+}
+
+/** Sin texto no hay nada que reparar: cuenta como modelo saturado y responde el siguiente. */
+const notEmpty = (r: GenResult): GenResult => {
+  if (!r.text.trim()) throw new GeminiError(503, 'Gemini devolvió una respuesta vacía');
+  return r;
+};
 
 export const geminiGenerate: Generate = (apiKey, req) => {
   const body: GeminiBody = {
@@ -96,17 +117,17 @@ export const geminiGenerate: Generate = (apiKey, req) => {
     generationConfig: { temperature: req.temperature ?? 0.9, ...(req.json ? { responseMimeType: 'application/json' } : {}), ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}) },
   };
   return withAbortTimeout(
-    (signal) => {
+    async (signal) => {
       const whole = async (): Promise<GenResult> => {
         const r = await generateContent(apiKey, req.model, body, signal);
-        return { text: textOf(r), tokensIn: r.usageMetadata?.promptTokenCount ?? 0, tokensOut: r.usageMetadata?.candidatesTokenCount ?? 0 };
+        return { text: readText(r), tokensIn: r.usageMetadata?.promptTokenCount ?? 0, tokensOut: r.usageMetadata?.candidatesTokenCount ?? 0 };
       };
       const open = async function* (): AsyncGenerator<StreamChunk> {
-        for await (const r of streamContent(apiKey, req.model, body, signal)) yield { text: textOf(r), usageMetadata: r.usageMetadata };
+        for await (const r of streamContent(apiKey, req.model, body, signal)) yield { text: readText(r), usageMetadata: r.usageMetadata };
       };
       const { onText } = req;
       // Tras cancelar o agotar el tiempo, un trozo rezagado no debe volver a pintarse.
-      return onText ? streamedResult(async () => open(), whole, (t) => !signal.aborted && onText(t)) : whole();
+      return notEmpty(await (onText ? streamedResult(async () => open(), whole, (t) => !signal.aborted && onText(t)) : whole()));
     },
     req.timeoutMs ?? TIMEOUT_MS,
     req.signal,

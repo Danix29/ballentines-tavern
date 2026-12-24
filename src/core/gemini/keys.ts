@@ -21,6 +21,7 @@ export type KeyUsage = 'text' | 'image';
 /** Cubo de cuota: el audio (TTS) agota su límite por separado y nunca pausa texto ni imágenes. */
 export type KeyScope = KeyUsage | 'tts';
 const slot = (id: string, scope: KeyScope): string => (scope === 'tts' ? `tts:${id}` : id);
+const modelSlot = (id: string, model: string): string => `${id}@${model}`;
 export type KeyStatus = 'activa' | 'pausa' | 'invalida' | 'desactivada';
 export interface KeyAssignment {
   /** Clave preferida para narración y texto (null = automática por prioridad). */
@@ -98,9 +99,7 @@ export class KeyRing {
   }
   remove(id: string): void {
     this.save(this.list().filter((k) => k.id !== id));
-    this.cooldown.delete(id);
-    this.cooldown.delete(slot(id, 'tts'));
-    this.persistCooldowns();
+    this.forget(id);
     const a = this.getAssignment();
     this.kv.setItem(ASSIGN_KEY, JSON.stringify({ text: a.text === id ? null : a.text, image: a.image === id ? null : a.image }));
   }
@@ -109,10 +108,22 @@ export class KeyRing {
     this.cooldown.set(slot(id, scope), this.now() + ms);
     this.persistCooldowns();
   }
-  clearCooldown(id: string): void {
-    this.cooldown.delete(id);
-    this.cooldown.delete(slot(id, 'tts'));
+  /** La cuota de Gemini va por modelo: la clave descansa solo para ese y sigue sirviendo a los demás. */
+  pauseModel(id: string, model: string, ms = DEFAULT_COOLDOWN_MS): void {
+    this.cooldown.set(modelSlot(id, model), this.now() + ms);
     this.persistCooldowns();
+  }
+  /** Modelos cuya cuota está agotada ahora mismo con esta clave. */
+  pausedModels(id: string): string[] {
+    const prefix = modelSlot(id, '');
+    return [...this.cooldown].filter(([k, until]) => k.startsWith(prefix) && until > this.now()).map(([k]) => k.slice(prefix.length));
+  }
+  private forget(id: string): void {
+    for (const k of [...this.cooldown.keys()]) if (k === id || k === slot(id, 'tts') || k.startsWith(modelSlot(id, ''))) this.cooldown.delete(k);
+    this.persistCooldowns();
+  }
+  clearCooldown(id: string): void {
+    this.forget(id);
   }
   markInvalid(id: string): void {
     this.patch(id, { invalid: true });
@@ -146,12 +157,12 @@ export class KeyRing {
     this.kv.setItem(ASSIGN_KEY, JSON.stringify({ ...this.getAssignment(), [usage]: id }));
   }
 
-  /** Claves utilizables ahora para un uso, en orden de intento: la preferida primero y el resto por prioridad. */
-  available(usage: KeyScope = 'text'): StoredKey[] {
+  /** Claves utilizables ahora para un uso (y un modelo), en orden de intento: la preferida primero y el resto por prioridad. */
+  available(usage: KeyScope = 'text', model = ''): StoredKey[] {
     const usable =
       usage === 'tts'
         ? this.list().filter((k) => k.enabled !== false && !k.invalid && (this.cooldown.get(slot(k.id, 'tts')) ?? 0) <= this.now())
-        : this.list().filter((k) => this.status(k.id) === 'activa');
+        : this.list().filter((k) => this.status(k.id) === 'activa' && (this.cooldown.get(modelSlot(k.id, model)) ?? 0) <= this.now());
     const a = this.getAssignment();
     const preferred = usage === 'image' ? (a.image ?? a.text) : a.text;
     const first = usable.find((k) => k.id === preferred);

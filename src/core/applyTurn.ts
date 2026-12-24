@@ -1,5 +1,6 @@
 import type { Character, Clock, WorldEntity } from './schemas/state';
 import type { GeminiTurn } from './schemas/gemini';
+import { matchCharacter, sameName as same } from './names';
 
 export interface WorldState {
   characters: Character[];
@@ -8,7 +9,6 @@ export interface WorldState {
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Aplica las mutaciones de estado de un turno de Gemini. Pura: no modifica la entrada. */
 export function applyTurn(state: WorldState, turn: GeminiTurn, activeCharacterName?: string, newId: () => string = () => crypto.randomUUID()): WorldState {
@@ -23,7 +23,7 @@ export function applyTurn(state: WorldState, turn: GeminiTurn, activeCharacterNa
   }
 
   const characters = state.characters.map((c) => ({ ...c, bonds: c.bonds.map((b) => ({ ...b })), compass: { ...c.compass }, scars: [...c.scars], milestones: [...c.milestones], titles: [...c.titles] }));
-  const find = (name?: string) => characters.find((c) => (name ? same(c.name, name) : activeCharacterName ? same(c.name, activeCharacterName) : false));
+  const find = (name?: string) => matchCharacter(characters, name || activeCharacterName);
 
   for (const bc of turn.bondChanges) {
     const ch = find(bc.character);
