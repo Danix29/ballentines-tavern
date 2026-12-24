@@ -87,13 +87,14 @@ function AppInner() {
   const nick = s.nickname || 'Viajero';
 
   useEffect(() => {
+    document.documentElement.dataset.saver = s.powerSave ? '1' : '0';
     applyTheme(s.theme, s.customAccent, s.highContrast, { contrast: s.customContrast, border: s.customBorder });
     const r = document.documentElement;
     r.style.setProperty('--narr-size', `${s.fontSize}px`);
     r.style.setProperty('--narr-lh', String(s.lineHeight));
     r.style.setProperty('--col-w', `${s.columnWidth}px`);
     r.dataset.dyslexia = s.dyslexiaFont ? '1' : '0';
-  }, [s.theme, s.customAccent, s.highContrast, s.fontSize, s.lineHeight, s.dyslexiaFont, s.columnWidth, s.customContrast, s.customBorder]);
+  }, [s.theme, s.customAccent, s.highContrast, s.fontSize, s.lineHeight, s.dyslexiaFont, s.columnWidth, s.customContrast, s.customBorder, s.powerSave]);
 
   // Pantalla encendida (se recupera al volver a primer plano).
   useEffect(() => {

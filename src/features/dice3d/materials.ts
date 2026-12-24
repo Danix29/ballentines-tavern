@@ -146,3 +146,21 @@ export const MATERIAL_RECIPES: Record<DiceSetId, MaterialRecipe> = {
 };
 
 export const materialRecipe = (id: DiceSetId): MaterialRecipe => MATERIAL_RECIPES[id] ?? MATERIAL_RECIPES.obsidiana;
+
+/** Versión del set en un color elegido por el usuario: conserva relieve y brillo, y la tinta se adapta para que se lea. */
+export function tintedRecipe(base: MaterialRecipe, hex: string): MaterialRecipe {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return base;
+  const n = parseInt(hex.slice(1), 16);
+  const light = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 140;
+  const edge = [16, 8, 0].reduce((v, s) => v | (Math.min(255, Math.round(((n >> s) & 255) * 0.5 + (light ? 20 : 120))) << s), 0);
+  return {
+    ...base,
+    map: (ctx, w, h, r) => {
+      fill(ctx, w, h, hex);
+      blots(ctx, w, h, r, 10, 'rgba(255,255,255,0.12)', w / 5);
+      blots(ctx, w, h, r, 8, 'rgba(0,0,0,0.18)', w / 5);
+    },
+    emissive: undefined, halo: undefined, edge,
+    ink: light ? '#17110a' : '#ffffff', bevel: light ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.85)',
+  };
+}

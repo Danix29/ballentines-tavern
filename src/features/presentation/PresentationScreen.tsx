@@ -105,12 +105,12 @@ export function PresentationScreen(p: PresentationProps) {
       )}
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center gap-4 px-4 landscape:flex-row landscape:items-stretch">
-        <div className="h-32 w-full shrink-0 overflow-hidden rounded-2xl landscape:h-auto landscape:w-[34%]">
+        <div key={p.image ?? p.settingId} className="drift scene-in h-32 w-full shrink-0 overflow-hidden rounded-2xl landscape:h-auto landscape:w-[34%]">
           {p.image ? <img src={p.image} alt="" decoding="async" className="h-full w-full object-cover" /> : <WorldArt settingId={p.settingId} className="h-full w-full" />}
         </div>
         <div className="relative min-h-0 w-full flex-1 overflow-y-auto">
           <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(closest-side at 50% 40%, rgb(${world?.accent ?? '217 160 66'} / 0.14), transparent)` }} aria-hidden="true" />
-          <div className="relative flex min-h-full items-center justify-center">
+          <div key={p.narration.id} className="scene-in relative flex min-h-full items-center justify-center">
             <p className="narr mx-auto max-w-[44ch] text-center" style={{ fontSize: 'var(--proj-narr)', lineHeight: PROJECTION_LINE_HEIGHT }}><FollowText id={p.narration.id} text={p.narration.text} /></p>
           </div>
         </div>

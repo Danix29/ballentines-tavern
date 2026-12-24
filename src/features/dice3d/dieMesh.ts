@@ -1,7 +1,7 @@
 /** Malla visual de un dado: cuerpo PBR, aristas biseladas y numerales grabados. */
 import * as THREE from 'three';
 import { faceUpAxis, type DieShape, type DieType } from './geometry';
-import { materialRecipe, type MaterialRecipe } from './materials';
+import { materialRecipe, tintedRecipe, type MaterialRecipe } from './materials';
 import type { Painter } from './paint';
 import type { ResourceBin } from './resources';
 import type { DiceSetId } from './sets';
@@ -30,10 +30,11 @@ function numeral(label: string, r: MaterialRecipe): Painter {
   };
 }
 
-export function buildDie(shape: DieShape, type: DieType, setId: DiceSetId, tens: boolean, saver: boolean, bin: ResourceBin): { group: THREE.Group; own: { dispose(): void }[] } {
-  const r = materialRecipe(setId);
+export function buildDie(shape: DieShape, type: DieType, setId: DiceSetId, tens: boolean, saver: boolean, bin: ResourceBin, tint = ''): { group: THREE.Group; own: { dispose(): void }[] } {
+  const r = tint ? tintedRecipe(materialRecipe(setId), tint) : materialRecipe(setId);
+  const look = setId + tint; // las texturas se guardan por aspecto
   const size = saver ? 128 : 256;
-  const tex = (kind: 'map' | 'bump' | 'rough' | 'emissive', paint: Painter) => bin.texture(`${setId}:${kind}`, size, size, paint, kind === 'map' || kind === 'emissive');
+  const tex = (kind: 'map' | 'bump' | 'rough' | 'emissive', paint: Painter) => bin.texture(`${look}:${kind}`, size, size, paint, kind === 'map' || kind === 'emissive');
   const params: THREE.MeshStandardMaterialParameters = {
     map: tex('map', r.map),
     color: tens ? 0xa8a8b4 : 0xffffff,
@@ -62,7 +63,7 @@ export function buildDie(shape: DieShape, type: DieType, setId: DiceSetId, tens:
   for (const f of shape.faces) {
     const label = type === 'd10' && f.value === 10 ? '0' : String(f.value);
     const plane = new THREE.PlaneGeometry(f.size * 1.05, f.size * 1.05);
-    const mat = new THREE.MeshBasicMaterial({ map: bin.texture(`${setId}:n${label}`, 128, 128, numeral(label, r), true), transparent: true, depthWrite: false, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ map: bin.texture(`${look}:n${label}`, 128, 128, numeral(label, r), true), transparent: true, depthWrite: false, toneMapped: false });
     own.push(plane, mat);
     const m = new THREE.Mesh(plane, mat);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), f.normal);

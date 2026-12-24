@@ -30,3 +30,15 @@ export async function shrinkForChat(file: File): Promise<string> {
   }
   throw new Error('La imagen es demasiado grande.');
 }
+
+/** Píxeles de una miniatura de 48 px: de sobra para hallar su color y sin cargar la foto entera en memoria. */
+export async function pixelsOf(file: File, side = 48): Promise<Uint8ClampedArray> {
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement('canvas');
+  c.width = c.height = side;
+  const g = c.getContext('2d');
+  if (!g) throw new Error('Sin lienzo');
+  g.drawImage(bmp, 0, 0, side, side);
+  bmp.close();
+  return g.getImageData(0, 0, side, side).data;
+}

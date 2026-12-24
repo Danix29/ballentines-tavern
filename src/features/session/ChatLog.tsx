@@ -109,6 +109,9 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
       </span>
     );
   };
+  const known = useRef<Set<string> | null>(null);
+  known.current ??= new Set(all.map((m) => m.id)); // lo que ya estaba al abrir no se anima
+  const enter = (m: Message) => (m.id === last?.id && !known.current!.has(m.id) ? ' scene-in' : '');
   const older = hidden > 0 && <button type="button" className="chip mx-auto mb-4 block" onClick={() => setLimit(limit + WINDOW)}>Ver {Math.min(WINDOW, hidden)} anteriores</button>;
   const feel = (m: Message) => {
     const row = reactions?.get(m.id);
@@ -134,7 +137,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
           if (m.role === 'system') return <p key={m.id} className="my-3 text-center text-xs italic text-mute">{m.text}</p>;
           if (m.role === 'narrator') {
             return (
-              <section key={m.id} id={`msg-${m.id}`} className="msg-cv">
+              <section key={m.id} id={`msg-${m.id}`} className={`msg-cv${enter(m)}`}>
                 {m.id !== firstNarrId && <Divider className="my-7" />}
                 <p className="narr dropcap"><FollowText id={m.id} text={m.text} /></p>
                 <div className="mt-2 flex items-center justify-end">{tools(m)}</div>
@@ -175,7 +178,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
         if (m.role === 'system') return <div key={m.id} className="rounded-2xl border border-dashed border-line p-3 text-center text-xs italic text-mute">{m.text}</div>;
         const narrator = m.role === 'narrator';
         return (
-          <div key={m.id} id={`msg-${m.id}`} className={`msg-cv rounded-2xl border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
+          <div key={m.id} id={`msg-${m.id}`} className={`msg-cv${enter(m)} rounded-2xl border p-4 ${narrator ? 'border-world/40 bg-world/5' : m.authorId === meId ? 'ml-8 border-white/20' : 'mr-8 border-line'}`}>
             <p className="mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-mute">
               <span>{narrator ? 'Director' : m.authorName}{m.visibility === 'private' ? ' · privado' : ''}</span>
               {narrator ? tools(m) : null}

@@ -54,6 +54,7 @@ export function DiceStage({ onBoard, onThrow, onError, onEffect, setId: setProp,
       fpsCap: useSettings.getState().powerSave ? 30 : 60,
       saver: useSettings.getState().powerSave,
       set: setId,
+      tint: useSettings.getState().diceTint ?? '',
       tray: trayId,
       shelf: !!shelfRef.current,
       onHaptic: (k) => {

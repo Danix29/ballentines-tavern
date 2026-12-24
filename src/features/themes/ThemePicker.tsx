@@ -1,3 +1,6 @@
+import { accentFromPixels } from '@/core/palette';
+import { pickImageFile, pixelsOf } from '@/services/pickImage';
+import { useToast } from '@/services/notify';
 import { useSettings } from '@/store/settings';
 import { Field } from '@/ui/kit';
 import { THEMES, hexToRgbTriplet, type Theme, type ThemeId } from './themes';
@@ -35,6 +38,17 @@ function ThemeCard({ theme, active, onPick }: { theme: Theme; active: boolean; o
 export function ThemePicker() {
   const s = useSettings();
   const custom = s.theme === 'custom';
+  const fromImage = async () => {
+    try {
+      const file = await pickImageFile();
+      if (!file) return;
+      const hex = accentFromPixels(await pixelsOf(file));
+      if (!hex) return useToast.getState().show('Esa imagen no tiene un color que destaque.');
+      s.set({ theme: 'custom', customAccent: hex });
+    } catch {
+      useToast.getState().show('No se ha podido leer la imagen.');
+    }
+  };
   const accent = hexToRgbTriplet(s.customAccent);
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -46,6 +60,7 @@ export function ThemePicker() {
         </span>
         <span className="h-8 w-8 rounded-full border-2 border-white/40" style={{ background: rgb(accent) }} />
       </button>
+      <button type="button" className="btn col-span-full" onClick={() => void fromImage()}>Crear tema desde una imagen</button>
       {custom && (
         <div className="col-span-full rounded-2xl border border-line p-3">
           <Field label="Color de acento"><input type="color" value={s.customAccent} onChange={(e) => s.set({ customAccent: e.target.value })} className="h-10 w-full" /></Field>

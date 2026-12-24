@@ -68,7 +68,7 @@ export function WorldsTab({ onStart, onCreate }: { onStart: (p: WorldPick) => vo
     <div className="page">
       {current ? (
         <section className="relative -mx-4 overflow-hidden">
-          <WorldArt settingId={current.settingId} coverKey={current.coverKey} className="h-[440px] w-full md:h-[380px] desk:h-[440px]" />
+          <WorldArt settingId={current.settingId} coverKey={current.coverKey} className="drift h-[440px] w-full md:h-[380px] desk:h-[440px]" />
           <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-bg via-bg/80 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 px-5 pb-2 text-center">
             <h2 className="display text-[38px] leading-none">{current.name}</h2>
