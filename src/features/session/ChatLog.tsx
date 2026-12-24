@@ -3,12 +3,16 @@ import { useSameList, useStable } from '@/ui/useStable';
 import { scrollBehavior } from '@/ui/scroll';
 import { copyText } from '@/services/clipboard';
 import type { Message } from '@/core/schemas/state';
+import { REACTIONS, isInlineImage, isPlumbing } from '@/core/shared';
 import { flag } from '@/core/flags';
 import { useTts } from '@/services/tts';
 import { useSettings } from '@/store/settings';
 import { FollowText } from '@/ui/FollowText';
 import { Divider, IconBookmark, IconD20, IconSpeaker } from '@/ui/icons';
 import type { PollView } from '@/core/derive';
+
+/** Mensajes que se montan de entrada en un relato largo; el resto se pide con un botón. */
+const WINDOW = 120;
 
 export type ReadMode = 'novela' | 'tarjetas';
 
@@ -30,7 +34,13 @@ function RollChip({ m }: { m: Message }) {
   );
 }
 
-interface Props { messages: Message[]; meId: string; mode: ReadMode; markedIds?: Set<string>; onSpeak?: (m: Message) => void; polls?: PollView[]; onVote?: (pollId: string, option: number) => void; onPickAction?: (a: string) => void; onMark?: (m: Message) => void }
+/** Solo data URL de imagen: nunca se carga una dirección externa enviada por otra persona. */
+function ChatImage({ m }: { m: Message }) {
+  const src = m.meta?.image;
+  return src && isInlineImage(src) ? <img src={src} alt={`Imagen de ${m.authorName}`} loading="lazy" decoding="async" className="mt-2 max-h-72 rounded-xl" /> : null;
+}
+
+interface Props { messages: Message[]; meId: string; mode: ReadMode; markedIds?: Set<string>; onSpeak?: (m: Message) => void; polls?: PollView[]; onVote?: (pollId: string, option: number) => void; onPickAction?: (a: string) => void; onMark?: (m: Message) => void; reactions?: Map<string, Record<string, number>>; onReact?: (to: string, label: string) => void }
 
 function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option: number) => void }) {
   const total = Math.max(1, p.voters);
@@ -49,11 +59,19 @@ function PollCard({ p, onVote }: { p: PollView; onVote?: (pollId: string, option
   );
 }
 
-function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak, onVote, onPickAction, onMark }: Props) {
+function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak, onVote, onPickAction, onMark, reactions, onReact }: Props) {
   const speakingId = useTts((x) => x.speakingId);
   const preparing = useTts((x) => x.phase === 'loading');
   const follow = useSettings((s) => s.ttsFollow ?? false);
-  const messages = all.filter((m) => !m.meta?.vote); // los votos se muestran en el recuento, no como mensajes
+  const [limit, setLimit] = useState(WINDOW);
+  useEffect(() => {
+    const all = () => setLimit(Infinity); // saltar a un marcador antiguo exige tenerlo montado
+    window.addEventListener('bt:show-all', all);
+    return () => window.removeEventListener('bt:show-all', all);
+  }, []);
+  const talk = all.filter((m) => !isPlumbing(m));
+  const hidden = Math.max(0, talk.length - limit);
+  const messages = hidden ? talk.slice(hidden) : talk; // votos, reacciones y estado compartido no son conversación
   const end = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const [behind, setBehind] = useState(false);
@@ -91,6 +109,16 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
       </span>
     );
   };
+  const older = hidden > 0 && <button type="button" className="chip mx-auto mb-4 block" onClick={() => setLimit(limit + WINDOW)}>Ver {Math.min(WINDOW, hidden)} anteriores</button>;
+  const feel = (m: Message) => {
+    const row = reactions?.get(m.id);
+    return onReact && (
+      <details className="text-[11px] text-mute">
+        <summary className="cursor-pointer list-none py-1 text-right">{row ? Object.entries(row).map(([k, n]) => `${k} ${n}`).join(' · ') : 'Reaccionar'}</summary>
+        <div className="flex flex-wrap justify-end gap-1.5">{REACTIONS.map((r) => <button key={r} type="button" className="chip" onClick={(e) => { e.stopPropagation(); onReact(m.id, r); }}>{r}</button>)}</div>
+      </details>
+    );
+  };
   const chips = (m: Message) =>
     m.id === lastNarr?.id && m.meta?.suggestedActions?.length ? (
       <div className="mt-3 flex flex-wrap gap-2">{m.meta.suggestedActions.map((a) => <button key={a} className="chip" onClick={() => onPickAction?.(a)}>{a}</button>)}</div>
@@ -99,6 +127,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
   if (mode === 'novela') {
     return (
       <article aria-live="polite" aria-relevant="additions" className="mx-auto" style={{ maxWidth: 'var(--col-w, 640px)' }}>
+        {older}
         {messages.map((m) => {
           if (m.meta?.poll) return <PollCard key={m.id} p={polls.find((x) => x.id === m.meta!.poll!.id) ?? { ...m.meta.poll, votes: [], voters: 0 }} onVote={onVote} />;
           if (m.kind === 'roll') return <RollChip key={m.id} m={m} />;
@@ -110,6 +139,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
                 <p className="narr dropcap"><FollowText id={m.id} text={m.text} /></p>
                 <div className="mt-2 flex items-center justify-end">{tools(m)}</div>
                 {m.visibility === 'private' && <p className="text-[11px] uppercase tracking-[0.14em] text-mute">Susurro privado</p>}
+                {feel(m)}
                 {chips(m)}
               </section>
             );
@@ -118,6 +148,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
             <p key={m.id} className={`msg-cv my-4 border-l border-line pl-4 ${m.authorId === meId ? 'border-world/50' : ''}`}>
               <span className="mb-0.5 block text-[11px] uppercase tracking-[0.14em] text-mute">{m.authorName}{m.visibility === 'private' ? ' · privado' : ''}</span>
               <span className="narr narr-i">{m.text}</span>
+              <ChatImage m={m} />
             </p>
           );
         })}
@@ -129,6 +160,7 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
 
   return (
     <div className="space-y-3" aria-live="polite" aria-relevant="additions">
+      {older}
       {messages.map((m) => {
         if (m.meta?.poll) return <PollCard key={m.id} p={polls.find((x) => x.id === m.meta!.poll!.id) ?? { ...m.meta.poll, votes: [], voters: 0 }} onVote={onVote} />;
         if (m.kind === 'roll') {
@@ -149,6 +181,8 @@ function ChatLogBase({ messages: all, meId, mode, polls = [], markedIds, onSpeak
               {narrator ? tools(m) : null}
             </p>
             <p className={narrator ? 'narr' : 'text-[15px]'}>{narrator ? <FollowText id={m.id} text={m.text} /> : m.text}</p>
+            <ChatImage m={m} />
+            {narrator && feel(m)}
             {chips(m)}
           </div>
         );
@@ -170,5 +204,6 @@ export function ChatLog(props: Props) {
   const onVote = useStable((id: string, option: number) => props.onVote?.(id, option));
   const onPickAction = useStable((a: string) => props.onPickAction?.(a));
   const onMark = useStable((m: Message) => props.onMark?.(m));
-  return <Memo messages={messages} meId={props.meId} mode={props.mode} polls={props.polls} markedIds={markedIds} onSpeak={props.onSpeak && onSpeak} onVote={onVote} onPickAction={onPickAction} onMark={props.onMark && onMark} />;
+  const onReact = useStable((to: string, label: string) => props.onReact?.(to, label));
+  return <Memo reactions={props.reactions} onReact={props.onReact && onReact} messages={messages} meId={props.meId} mode={props.mode} polls={props.polls} markedIds={markedIds} onSpeak={props.onSpeak && onSpeak} onVote={onVote} onPickAction={onPickAction} onMark={props.onMark && onMark} />;
 }

@@ -37,6 +37,10 @@ import { startRoomMatch } from './flows';
 import { PANEL_TABS, PanelBody, SidePanel } from './panels';
 import { RoomShare } from '@/features/multiplayer/RoomShare';
 import { cancelTurn, collectPendingInput, directorDeps, isWhisperRunning, triggerDirector } from './turnService';
+import { itemBonus } from '@/core/inventory';
+import { loadPack } from '@/services/pack';
+import { countReactions } from '@/core/shared';
+import { kv } from '@/services/storage/prefs';
 import { useBack } from '@/services/back';
 import { useAutoDirector } from './useAutoDirector';
 import { writeJournal } from './journal';
@@ -52,6 +56,7 @@ type PanelTab = (typeof PANEL_TABS)[number];
 export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; onOpenSettings: () => void }) {
   const { snap, backend, busy, error, wait, activeCharacterId, setActive } = useSession();
   const openedFor = useRef<string | null>(null);
+  const illustrateRef = useRef<(() => Promise<unknown>) | null>(null);
   const nickname = useSettings((s) => s.nickname) || 'Viajero';
   const readMode = useSettings((s) => s.readMode);
   const hand = useSettings((s) => s.hand);
@@ -117,6 +122,13 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     openedFor.current = campaignId;
     void triggerDirector({ id: backend?.myId ?? '', name: nickname });
   }, [campaignId, localBackend, openingNeeded, backend?.myId, nickname]);
+  const chapterNow = snap?.config.chapter;
+  const seenChapter = useRef<{ id?: string; chapter?: number }>({});
+  useEffect(() => {
+    const prev = seenChapter.current;
+    seenChapter.current = { id: campaignId, chapter: chapterNow };
+    if (prev.id === campaignId && prev.chapter !== undefined && chapterNow !== undefined && chapterNow > prev.chapter && kv.getItem('bt.autoArt') === '1') void illustrateRef.current?.();
+  }, [campaignId, chapterNow]);
   const settingId = snap?.config.settingId;
   useEffect(() => {
     const world = SETTINGS.find((t) => t.id === settingId);
@@ -163,6 +175,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     if (!last?.meta?.rollRequest) return null;
     return messages.some((m) => m.kind === 'roll' && m.createdAt > last.createdAt) ? null : last.meta.rollRequest;
   }, [messages]);
+  const reactions = useMemo(() => countReactions(messages), [messages]);
   const pollViews = useMemo(() => derivePolls(messages), [messages]);
   const tokens = useMemo(() => (snap ? buildSections({ messages: snap.messages, entities: snap.entities, recentTurns: snap.config.recentTurns }, snap.config, snap.characters, snap.clocks).tokensEstimate : 0), [snap?.messages, snap?.entities, snap?.config, snap?.characters, snap?.clocks]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -260,7 +273,8 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     const trait = pendingRoll.trait as TraitKey;
     const helped: 'advantage' | 'none' = pendingHelpFor(messages, ch.name) ? 'advantage' : 'none';
     const adv = combineAdvantage([pendingRoll.advantage, engine.advantageFor(ch, trait, pendingRoll.reason), helped]);
-    setRollPlan({ ch, trait, reason: pendingRoll.reason, plan: { label: `${ch.name} · ${TRAIT_LABEL[trait]}`, modifier: engine.modifierFor(ch, trait), advantage: adv, difficulty: pendingRoll.difficulty, reason: pendingRoll.reason, system: snap.config.ruleSystem } });
+    const gear = itemBonus(loadPack(snap.campaignId, ch.id), trait);
+    setRollPlan({ ch, trait, reason: pendingRoll.reason, plan: { label: `${ch.name} · ${TRAIT_LABEL[trait]}${gear ? ` · ${gear.name} +${gear.value}` : ''}`, modifier: engine.modifierFor(ch, trait) + (gear?.value ?? 0), advantage: adv, difficulty: pendingRoll.difficulty, reason: pendingRoll.reason, system: snap.config.ruleSystem } });
   };
 
   const onRollDone = async (o: RollOutcome | null) => {
@@ -289,6 +303,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     }
   };
 
+  illustrateRef.current = illustrate;
   const updateCharacter = async (c: Character) => {
     await backend.saveCharacter(c);
     useSession.getState().apply({ table: 'characters', row: c });
@@ -297,12 +312,14 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     await backend.saveEntity(e);
     useSession.getState().apply({ table: 'entities', row: e });
   };
+  const canConfig = !remote || room?.hostId === backend.myId;
   const ctx: ActionCtx = {
     snap, backend, me, active, remote,
     post: (text, meta, channel = 'ic', kind = 'msg') => post(text, channel, 'public', meta ?? null, kind === 'system' ? 'system' : 'msg').then(() => undefined),
     trigger: (extra?: Partial<TurnInput>) => void (remote ? backend.requestTurn() : triggerDirector(me, { activeCharacterName: active?.name, ...extra })),
     updateCharacter, saveEntity,
-    patchConfig: (p) => useSession.getState().patchConfig(p),
+    canConfig,
+    patchConfig: (p) => (canConfig ? useSession.getState().patchConfig(p) : toast('Solo el anfitrión puede cambiar esto en una mesa online.')),
     onRoll: (plan) => new Promise((resolve) => setExtraRoll({ plan: { ...plan, advantage: 'none', difficulty: 'normal', system: snap.config.ruleSystem }, resolve })),
     close: () => setActions(false),
     goTo: (id) => goTo(id),
@@ -318,6 +335,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
     setActions(false);
     setSceneTab('todos');
     setTab('ic');
+    window.dispatchEvent(new Event('bt:show-all'));
     setTimeout(() => document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
   };
   const mark = (m: { id: string; text: string }) => {
@@ -380,7 +398,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
         <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4" {...swipe}>
           {sceneImg && <button type="button" className="mb-4 block w-full" aria-label="Cerrar la ilustración" onClick={() => setSceneImg(null)}><img src={sceneImg} alt="Escena ilustrada" decoding="async" className="w-full rounded-2xl" /></button>}
           <ErrorBoundary compact label="historia">
-            <ChatLog messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg), { style: SETTINGS.find((t) => t.id === snap.config.settingId)?.tagline })} />
+            <ChatLog reactions={reactions} onReact={(to, label) => void backend.postMessage({ campaignId: snap.campaignId, channel: 'ooc', role: 'system', kind: 'system', authorId: backend.myId, authorName: nickname, text: label, visibility: 'public', recipientId: null, chapter: snap.config.chapter, meta: { react: { to, label } } }).catch(() => undefined)} messages={visible} meId={backend.myId} mode={readMode} polls={pollViews} onVote={(pollId, option) => void post('Voto', 'ooc', 'public', { vote: { pollId, option } }, 'system').catch(() => undefined)} onPickAction={(a) => setPrefill(makePrefill(a))} onMark={mark} markedIds={markedIds} onSpeak={(m) => void speakMessage(m.id, m.text, (msg) => toast(msg), { style: SETTINGS.find((t) => t.id === snap.config.settingId)?.tagline })} />
           </ErrorBoundary>
           {wait ? (
             <div className="card mt-4 text-center" role="status" aria-live="polite">
@@ -399,7 +417,7 @@ export function SessionScreen({ onExit, onOpenSettings }: { onExit: () => void; 
               </div>
             </div>
           )}
-          {!keyRing.hasAny() && !spectator && <p className="card mt-4 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
+          {!keyRing.hasAny() && !spectator && !snap.config.humanGm && <p className="card mt-4 text-sm">Necesitas una API Key de Gemini para que tu móvil dirija turnos. <button className="underline" onClick={onOpenSettings}>Añadir clave</button></p>}
         </div>
 
         {!immersive && (

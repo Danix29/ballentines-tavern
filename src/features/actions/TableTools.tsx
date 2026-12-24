@@ -8,6 +8,7 @@ import { copyText } from '@/services/clipboard';
 import { kv } from '@/services/storage/prefs';
 import { AutoTextarea } from '@/ui/AutoTextarea';
 import { Field, Modal } from '@/ui/kit';
+import { ShareRow } from './ShareRow';
 import type { ActionCtx } from './types';
 
 export function SearchModal({ ctx }: { ctx: ActionCtx }) {
@@ -80,8 +81,9 @@ export function NotesModal({ ctx }: { ctx: ActionCtx }) {
   const [text, setText] = useState(() => kv.getItem(key) ?? '');
   return (
     <Modal title="Notas de mesa" onClose={ctx.close}>
-      <p className="mb-2 text-xs text-mute">Privadas: se quedan en este dispositivo y el Director no las lee. Se guardan solas.</p>
+      <p className="mb-2 text-xs text-mute">Privadas mientras no las compartas; el Director nunca las lee. Se guardan solas.</p>
       <AutoTextarea className="min-h-40" maxHeight={360} value={text} onChange={(v) => { setText(v); kv.setItem(key, v); }} placeholder="Secretos, nombres que no quieres olvidar, ideas…" aria-label="Notas de mesa" />
+      <ShareRow ctx={ctx} name="notas" data={text} onLoad={(d) => { const v = String(d); setText(v); kv.setItem(key, v); }} />
     </Modal>
   );
 }
@@ -93,7 +95,7 @@ export function SafetyModal({ ctx }: { ctx: ActionCtx }) {
   const [msg, setMsg] = useState('');
   const save = () => {
     ctx.patchConfig({ safety: { lines: parseTopics(lines), veils: parseTopics(veils) } });
-    setMsg('Guardado. El Director lo respetará desde el próximo turno.');
+    setMsg(ctx.canConfig ? 'Guardado. El Director lo respetará desde el próximo turno.' : 'No se ha guardado: pídeselo al anfitrión. La Tarjeta X sí puedes usarla.');
   };
   const xCard = async () => {
     try {

@@ -62,6 +62,8 @@ export async function triggerDirector(me: { id: string; name: string }, extra?: 
   const { backend } = useSession.getState();
   const isWhisper = !!extra?.whisper;
   if (!backend || (isWhisper ? whisperRunning : running)) return 'busy';
+  // Con narrador humano nadie llama a la IA: el turno queda a la espera de quien narra.
+  if (backend.kind === 'local' && useSession.getState().snap?.config.humanGm) return 'done';
   const ac = new AbortController();
   if (isWhisper) { whisperRunning = true; whisperController = ac; } else { running = true; userCancelled = false; controller = ac; }
   /** Un carril no apaga el indicador de ocupado mientras el otro siga activo. */
