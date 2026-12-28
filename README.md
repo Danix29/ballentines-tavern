@@ -1,3 +1,5 @@
+<p align="center">🇪🇸 <b>Español</b> · <a href="README.en.md">🇬🇧 English</a></p>
+
 <div align="center">
 
 <img src="public/icons/icon-192.png" alt="Ballentine's Tavern" width="96" />
@@ -9,12 +11,12 @@ Un Director IA con tu propia API Key, 16 libro-juegos sin conexión, dados 3D PB
 
 <p>
   <a href="https://danix29.github.io/ballentines-tavern/"><img src="https://img.shields.io/badge/PROBAR_DEMO_WEB_(PWA)-d98c42?style=for-the-badge&logo=googlechrome&logoColor=000000" alt="Probar Demo Web (PWA)" /></a>
-  <a href="https://github.com/Danix29/ballentines-tavern/releases/tag/apk-v1.0.2"><img src="https://img.shields.io/badge/DESCARGAR_APK_v1.0.2-1a1a1f?style=for-the-badge&logo=android&logoColor=a4c639" alt="Descargar APK Android v1.0.2" /></a>
+  <a href="https://github.com/Danix29/ballentines-tavern/releases/latest"><img src="https://img.shields.io/badge/DESCARGAR_APK_(LATEST)-1a1a1f?style=for-the-badge&logo=android&logoColor=a4c639" alt="Descargar APK Android v1.0.2" /></a>
   <a href="https://github.com/Danix29/ballentines-stories"><img src="https://img.shields.io/badge/CAT%C3%81LOGO_DE_HISTORIAS-1a1a1f?style=for-the-badge&logo=bookstack&logoColor=f0d290" alt="Catálogo de Historias" /></a>
 </p>
 
 <p>
-  <a href="https://github.com/Danix29/ballentines-tavern/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-1.0.2-d98c42?style=flat-square" alt="Versión 1.0.2" /></a>
+  <a href="https://github.com/Danix29/ballentines-tavern/releases/latest"><img src="https://img.shields.io/github/v/release/Danix29/ballentines-tavern?label=versi%C3%B3n&color=d98c42&style=flat-square" alt="Versión 1.0.2" /></a>
   <a href="https://github.com/Danix29/ballentines-tavern/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Danix29/ballentines-tavern/ci.yml?branch=main&style=flat-square&label=CI" alt="Estado CI" /></a>
   <img src="https://img.shields.io/badge/tests-494_passed-5adc8c?style=flat-square" alt="494 tests en verde" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0--only-e0a03c?style=flat-square" alt="Licencia GPL-3.0-only" /></a>
@@ -63,7 +65,7 @@ Quedarse a jugar una partida de rol entre amigos suele chocar con cuatro barrera
 
 ## Recorrido visual de la demo
 
-Todas las capturas están tomadas directamente sobre la [demo PWA en vivo](https://danix29.github.io/ballentines-tavern/) (versión `1.0.2`).
+Todas las capturas están tomadas directamente sobre la [demo PWA en vivo](https://danix29.github.io/ballentines-tavern/).
 
 ### Lectura offline y Biblioteca de 16 historias
 
@@ -116,7 +118,7 @@ Todas las capturas están tomadas directamente sobre la [demo PWA en vivo](https
 
 <a id="pilares-y-funcionalidades"></a>
 
-## Pilares y funcionalidades (`v1.0.2`)
+## Pilares y funcionalidades
 
 - **Director IA con Gemini (BYOK):** salidas JSON validadas con Zod + reparación automática, memoria en 3 capas, cascada de modelos con enfriamiento ante errores `429`/`503`/timeout, rotación entre varias claves locales y generación de portadas/retratos bajo demanda.
 - **Sistemas de reglas intercambiables:** `d20 ligero narrativo` (`1d20 + rasgo`, ventaja/desventaja `2d20`), `PbtA 2d6` (`10+` / `7–9` / `6-`) y modo `narrativo` puro. Además incluye relojes de tensión, brújula moral, vínculos con PNJ y 27+ acertijos diarios.
@@ -252,7 +254,7 @@ Una vez cargada, la app guarda los recursos y las 4 historias base en caché par
 <summary><strong>2. Instalar el APK en Android (con actualizaciones OTA sin cable)</strong></summary>
 <br />
 
-1. Descarga `app-debug.apk` desde la última release Android: **[`apk-v1.0.2`](https://github.com/Danix29/ballentines-tavern/releases/tag/apk-v1.0.2)**.
+1. Descarga `app-debug.apk` desde la última release Android: **[Última release (Android APK / OTA)](https://github.com/Danix29/ballentines-tavern/releases/latest)**.
 2. Instálalo en tu móvil Android (permitiendo instalar desde el navegador o explorador de archivos).
 3. Para futuras versiones web, no hace falta reinstalar el APK: ve a **Cuenta → Configuración → Actualizaciones → Buscar → Descargar → Reiniciar y aplicar**.
 </details>
