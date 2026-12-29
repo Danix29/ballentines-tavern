@@ -3,12 +3,14 @@ import { SafeHttpsUrl } from '@/core/schemas/story';
 import { useSettings } from '@/store/settings';
 import { useToast } from '@/services/notify';
 import { Modal } from '@/ui/kit';
-import { OFFICIAL_SOURCE, isOfficial, userSources } from './sources';
+import type { OfficialState } from './library';
+import { OFFICIAL_SOURCE, UNSIGNED_LABEL, VERIFIED_LABEL, isOfficial, userSources } from './sources';
 
 const MAX_SOURCES = 10;
+const OFFICIAL_LABEL: Record<OfficialState, string> = { verificada: VERIFIED_LABEL, rechazada: 'Firma no válida: no se usa lo recibido', 'sin-datos': 'Activa · firma aún sin comprobar' };
 
 /** Catálogos comunitarios adicionales (solo https://). */
-export function SourcesModal({ onClose, onRefresh, busy, status }: { onClose: () => void; onRefresh: () => void; busy: boolean; status: string }) {
+export function SourcesModal({ official, onClose, onRefresh, busy, status }: { official: OfficialState; onClose: () => void; onRefresh: () => void; busy: boolean; status: string }) {
   const custom = useSettings((s) => s.customCatalogUrls);
   const officialOff = useSettings((s) => s.officialCatalogOff) ?? false;
   const urls = userSources(custom);
@@ -35,13 +37,13 @@ export function SourcesModal({ onClose, onRefresh, busy, status }: { onClose: ()
       <div className="mb-3 flex items-center gap-2 rounded-2xl border border-line p-3">
         <span className="min-w-0 flex-1">
           <span className="block text-sm">{OFFICIAL_SOURCE.name}</span>
-          <span className="block text-xs text-mute">{officialOff ? 'Desactivada' : 'Activa · incluida en la app'}</span>
+          <span className={`block text-xs ${officialOff || official === 'sin-datos' ? 'text-mute' : official === 'verificada' ? 'text-good' : 'text-danger'}`}>{officialOff ? 'Desactivada' : OFFICIAL_LABEL[official]}</span>
         </span>
         <button className="chip shrink-0" aria-pressed={!officialOff} onClick={() => set({ officialCatalogOff: !officialOff, customCatalogUrls: urls })}>{officialOff ? 'Activar' : 'Desactivar'}</button>
       </div>
       {urls.map((u) => (
         <div key={u} className="mb-2 flex items-center gap-2">
-          <span className="min-w-0 flex-1 break-all text-xs">{u}</span>
+          <span className="min-w-0 flex-1 break-all text-xs">{u}<span className="block text-mute">{UNSIGNED_LABEL}</span></span>
           <button className="chip shrink-0" onClick={() => { set({ customCatalogUrls: urls.filter((x) => x !== u) }); useToast.getState().show('Fuente quitada.', { label: 'Deshacer', run: () => set({ customCatalogUrls: urls }) }); }}>Quitar</button>
         </div>
       ))}

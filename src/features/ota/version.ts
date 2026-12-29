@@ -1,3 +1,5 @@
+import { isSignature, type Signature } from '@/core/signature';
+
 export interface VersionManifest {
   version: string;
   channel: 'stable' | 'beta';
@@ -5,6 +7,8 @@ export interface VersionManifest {
   sha256: string;
   notes: string;
   publishedAt?: string;
+  /** Firma ML-DSA-44 de versión + canal + SHA-256. Falta en el respaldo por la API de GitHub. */
+  signature?: Signature;
 }
 
 /** Compara semver con prerelease: devuelve >0 si a > b. */
@@ -31,7 +35,7 @@ export function validateManifest(raw: unknown): VersionManifest {
   if (!m || typeof m.version !== 'string' || typeof m.url !== 'string' || typeof m.sha256 !== 'string') throw new Error('version.json inválido');
   if (!/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//.test(m.url)) throw new Error('URL de bundle no permitida (solo GitHub Releases)');
   if (!/^[a-f0-9]{64}$/i.test(m.sha256)) throw new Error('SHA-256 inválido');
-  return { version: m.version, channel: m.channel === 'beta' ? 'beta' : 'stable', url: m.url, sha256: m.sha256, notes: m.notes ?? '', publishedAt: m.publishedAt };
+  return { version: m.version, channel: m.channel === 'beta' ? 'beta' : 'stable', url: m.url, sha256: m.sha256, notes: m.notes ?? '', publishedAt: m.publishedAt, ...(isSignature(m.signature) ? { signature: { alg: m.signature.alg, value: m.signature.value } } : {}) };
 }
 
 export const manifestUrl = (repo: string, channel: 'stable' | 'beta'): string =>

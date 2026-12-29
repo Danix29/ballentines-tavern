@@ -5,6 +5,15 @@ export interface ChangelogEntry {
 /** Novedades que se muestran dentro de la app (complementan las notas de la Release OTA). */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.5.0',
+    notes: [
+      'Las actualizaciones van firmadas con ML-DSA-44, un algoritmo resistente a ordenadores cuánticos. Si la firma no es válida, no se instalan.',
+      'El Catálogo oficial también va firmado, y cada historia que descargas se comprueba contra él.',
+      'En Fuentes y en cada historia se ve si viene de la «Fuente oficial verificada (ML-DSA-44)» o de una «Fuente externa sin firmar».',
+      'Si dos fuentes traen la misma historia, siempre manda la oficial verificada.',
+    ],
+  },
+  {
     version: '1.4.0',
     notes: [
       'El Director recuerda toda la historia: antes se le escapaban tramos enteros en capítulos largos. Las partidas en curso se ponen al día solas.',

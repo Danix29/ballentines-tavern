@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { log } from '@/core/logger';
 import { isUpdateAvailable, type VersionManifest } from './version';
-import { NetworkUnavailableError, loadManifest, nativeGet, webGet, type HttpGet } from './manifest';
+import { NetworkUnavailableError, UntrustedUpdateError, assertTrusted, loadManifest, nativeGet, webGet, type HttpGet } from './manifest';
 
 /** Repositorio público con las Releases OTA (se puede sobrescribir con VITE_OTA_REPO). */
 export const OTA_REPO = import.meta.env.VITE_OTA_REPO || 'Danix29/ballentines-tavern';
@@ -13,7 +13,8 @@ export type OtaState =
   | { phase: 'idle' }
   | { phase: 'checking' }
   | { phase: 'uptodate'; version: string }
-  | { phase: 'available'; manifest: VersionManifest }
+  /** `verified`: firma ML-DSA-44 comprobada. Sin ella solo se avisa de que existe. */
+  | { phase: 'available'; manifest: VersionManifest; verified: boolean }
   | { phase: 'downloading'; percent: number; manifest: VersionManifest }
   | { phase: 'ready'; manifest: VersionManifest; bundleId: string }
   | { phase: 'error'; message: string };
@@ -31,12 +32,16 @@ export function checkForUpdate(channel: 'stable' | 'beta', current: string = __A
   if (running) return running;
   const p = (async (): Promise<OtaState> => {
     try {
-      const manifest = await loadManifest(OTA_REPO, channel, get);
-      const state: OtaState = isUpdateAvailable(current, manifest) ? { phase: 'available', manifest } : { phase: 'uptodate', version: current };
+      const { manifest, origin } = await loadManifest(OTA_REPO, channel, get);
+      const newer = isUpdateAvailable(current, manifest);
+      const verified = newer && origin === 'manifiesto';
+      if (verified) await assertTrusted(manifest, channel); // el verificador solo se descarga si hay algo que verificar
+      const state: OtaState = newer ? { phase: 'available', manifest, verified } : { phase: 'uptodate', version: current };
       cached = { key, at: Date.now(), state };
       return state;
     } catch (e) {
-      return { phase: 'error', message: e instanceof NetworkUnavailableError ? e.message : 'Las actualizaciones no están disponibles ahora mismo.' };
+      if (e instanceof UntrustedUpdateError) log.error('ota', 'Manifiesto rechazado: firma ausente o inválida');
+      return { phase: 'error', message: e instanceof NetworkUnavailableError || e instanceof UntrustedUpdateError ? e.message : 'Las actualizaciones no están disponibles ahora mismo.' };
     }
   })().finally(() => {
     inflight.delete(key);
@@ -50,9 +55,10 @@ export const resetOtaCache = (): void => {
   inflight.clear();
 };
 
-/** Descarga el bundle (verifica SHA-256) y lo deja preparado; applyUpdate lo activa. */
-export async function downloadUpdate(manifest: VersionManifest, onProgress: (p: number) => void): Promise<string> {
+/** Vuelve a comprobar la firma, descarga el bundle (el plugin verifica el SHA-256 firmado) y lo deja preparado; applyUpdate lo activa. */
+export async function downloadUpdate(manifest: VersionManifest, channel: 'stable' | 'beta', onProgress: (p: number) => void): Promise<string> {
   if (!isNative()) throw new Error('Las actualizaciones OTA solo funcionan en la app Android');
+  await assertTrusted(manifest, channel);
   const sub = await CapacitorUpdater.addListener('updaterEvent', (e) => {
     if (e.type === 'download') onProgress(e.data.percent);
   });

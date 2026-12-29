@@ -77,6 +77,11 @@ App Android (Capacitor + React/TS) de rol narrativo en **castellano**, Director 
 - `KeyRing.pauseModel`: la cuota se agota por clave **y modelo**. `markExhausted` queda para la prueba de clave y el TTS.
 - `runDirectorTurn` lee el estado con `latest()` tras la respuesta: nunca guardar a partir del `snap` inicial.
 
+## Mapa añadido en 1.5.0
+- `core/signature.ts` (bytes canónicos y contextos; lo importan también los scripts: sin alias ni dependencias), `core/verify.ts` (ML-DSA-44, siempre con `import()`), `core/publicKeys.ts` (generado).
+- OTA: sin firma válida no se instala. El CI firma con el secreto `OTA_SIGNING_SEED`. Las semillas (`*.seed`) nunca entran en el repo.
+- Catálogo oficial: tras cualquier cambio en `ballentines-stories`, el último paso es `node scripts/sign-catalog.mjs`. Límites en `docs/ARCHITECTURE.md`.
+
 ## Mapa añadido en 0.9.3
 - `core/tone.ts` (perfil de 5 ejes, preguntas, prompt) y `core/factions.ts`: puros. `features/creator/` monta Nueva campaña en tarjetas.
 - `ui/AutoTextarea.tsx` es el único `<textarea>` de la app (hay test); `ui/Disclosure.tsx` para apartados plegables.

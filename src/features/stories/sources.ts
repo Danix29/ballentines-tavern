@@ -12,6 +12,10 @@ const normalize = (url: string): string => {
   }
 };
 
+export const VERIFIED_LABEL = 'Fuente oficial verificada (ML-DSA-44)';
+export const UNSIGNED_LABEL = 'Fuente externa sin firmar';
+export const ORIGIN_LABEL = { oficial: VERIFIED_LABEL, integrada: 'Incluida en la app', externa: UNSIGNED_LABEL } as const;
+
 export const isOfficial = (url: string): boolean => normalize(url) === OFFICIAL_SOURCE.url;
 
 /** Fuentes del usuario sin la oficial: si la había pegado a mano, queda fundida con ella. */

@@ -44,6 +44,26 @@ export function manifestFromGithubRelease(json: unknown, channel: 'stable' | 'be
   return validateManifest({ version: version ?? tagVersion, channel, url: zip.browser_download_url, sha256: sha, notes: r.body ?? '', publishedAt: r.published_at });
 }
 
+/** El manifiesto no lleva una firma nuestra: ni se ofrece ni se instala. */
+export class UntrustedUpdateError extends Error {
+  constructor() {
+    super('La actualización no lleva una firma válida de Ballentine\'s Tavern y no se va a instalar.');
+    this.name = 'UntrustedUpdateError';
+  }
+}
+
+/** Comprueba firma y canal. El canal firmado debe ser el pedido: una beta no puede colarse como estable. */
+export async function assertTrusted(m: VersionManifest, channel: 'stable' | 'beta'): Promise<void> {
+  const { verifyOta } = await import('@/core/verify');
+  if (m.channel !== channel || !verifyOta(m)) throw new UntrustedUpdateError();
+}
+
+export interface LoadedManifest {
+  manifest: VersionManifest;
+  /** `aviso`: leído de la API de GitHub, que no trae firma. Sirve para avisar, no para instalar. */
+  origin: 'manifiesto' | 'aviso';
+}
+
 export class NetworkUnavailableError extends Error {
   constructor(offline: boolean) {
     super(offline ? 'Sin conexión a internet. Conéctate y vuelve a intentarlo.' : 'No se pudo contactar con GitHub para buscar actualizaciones.');
@@ -52,11 +72,11 @@ export class NetworkUnavailableError extends Error {
 }
 
 /** version.json primero; si falla (CORS, red, 404), respaldo con la API de GitHub. */
-export async function loadManifest(repo: string, channel: 'stable' | 'beta', get: HttpGet, online: () => boolean = () => navigator.onLine !== false): Promise<VersionManifest> {
+export async function loadManifest(repo: string, channel: 'stable' | 'beta', get: HttpGet, online: () => boolean = () => navigator.onLine !== false): Promise<LoadedManifest> {
   const errors: string[] = [];
   try {
     const r = await get(manifestUrl(repo, channel));
-    if (r.status === 200 && r.data) return validateManifest(r.data);
+    if (r.status === 200 && r.data) return { manifest: validateManifest(r.data), origin: 'manifiesto' };
     errors.push(`version.json HTTP ${r.status}`);
   } catch (e) {
     errors.push(`version.json: ${(e as Error).message}`);
@@ -64,7 +84,7 @@ export async function loadManifest(repo: string, channel: 'stable' | 'beta', get
   try {
     const api = channel === 'stable' ? `https://api.github.com/repos/${repo}/releases/latest` : `https://api.github.com/repos/${repo}/releases/tags/ota-beta-latest`;
     const r = await get(api);
-    if (r.status === 200) return manifestFromGithubRelease(r.data, channel);
+    if (r.status === 200) return { manifest: manifestFromGithubRelease(r.data, channel), origin: 'aviso' };
     errors.push(`API HTTP ${r.status}`);
   } catch (e) {
     errors.push(`API: ${(e as Error).message}`);

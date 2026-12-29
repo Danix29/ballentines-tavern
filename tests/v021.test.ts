@@ -7,6 +7,9 @@ import type { HttpGet } from '@/features/ota/manifest';
 import { withAbortTimeout } from '@/core/gemini/client';
 import { armBudget } from '@/features/session/turnService';
 import { createDieShape } from '@/features/dice3d/geometry';
+import { signManifest } from './helpers/signing';
+
+vi.mock('@/core/publicKeys', async () => (await import('./helpers/signing')).testPublicKeys);
 
 vi.mock('three', async (orig) => {
   const actual = await orig<typeof import('three')>(); // eslint-disable-line @typescript-eslint/consistent-type-imports
@@ -51,7 +54,7 @@ describe('crypto: validación del sobre antes de derivar la clave', () => {
 });
 
 describe('OTA: deduplicación por canal y bypass de caché', () => {
-  const manifest = { version: '9.9.9', channel: 'stable', url: 'https://github.com/o/r/releases/download/ota-v9.9.9/dist.zip', sha256: 'a'.repeat(64), notes: '' };
+  const manifest = signManifest({ version: '9.9.9', channel: 'stable', url: 'https://github.com/o/r/releases/download/ota-v9.9.9/dist.zip', sha256: 'a'.repeat(64), notes: '' });
   beforeEach(() => resetOtaCache());
   it('stable y beta no se bloquean entre sí; el mismo canal comparte una sola petición', async () => {
     const urls: string[] = [];

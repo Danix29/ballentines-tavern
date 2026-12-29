@@ -16,6 +16,9 @@ import { runDirectorTurn } from '@/features/session/director';
 import { collectPendingInput } from '@/features/session/turnService';
 import { buildReport } from '@/core/report';
 import { clearLogs, getLogs, log } from '@/core/logger';
+import { signManifest } from './helpers/signing';
+
+vi.mock('@/core/publicKeys', async () => (await import('./helpers/signing')).testPublicKeys);
 
 const memKV = (): KV => {
   const m = new Map<string, string>();
@@ -26,13 +29,13 @@ const ring = () => {
   r.add('test-key-A-aaaaaaaaaaaaaaaaaaaaaaaa');
   return r;
 };
-const manifest = { version: '9.9.9', channel: 'stable', url: 'https://github.com/Danix29/ballentines-tavern/releases/download/ota-v9.9.9/dist.zip', sha256: 'a'.repeat(64), notes: 'n' };
+const manifest = signManifest({ version: '9.9.9', channel: 'stable', url: 'https://github.com/Danix29/ballentines-tavern/releases/download/ota-v9.9.9/dist.zip', sha256: 'a'.repeat(64), notes: 'n' });
 const err503 = () => Object.assign(new Error('{"error":{"code":503,"status":"UNAVAILABLE","message":"high demand"}}'), { status: 503 });
 
 describe('OTA: CapacitorHttp, respaldo CORS y deduplicación', () => {
   it('usa version.json cuando responde', async () => {
     const get: HttpGet = vi.fn(async () => ({ status: 200, data: manifest }));
-    expect((await loadManifest('Danix29/ballentines-tavern', 'stable', get)).version).toBe('9.9.9');
+    expect((await loadManifest('Danix29/ballentines-tavern', 'stable', get)).manifest.version).toBe('9.9.9');
     expect(get).toHaveBeenCalledTimes(1);
   });
   it('si version.json falla (CORS) cae a la API de GitHub y toma el hash del digest', async () => {
@@ -43,7 +46,7 @@ describe('OTA: CapacitorHttp, respaldo CORS y deduplicación', () => {
       return { status: 200, data: { tag_name: 'ota-v9.9.9', body: 'Novedades', assets: [{ name: 'dist.zip', browser_download_url: manifest.url, digest: `sha256:${'b'.repeat(64)}` }] } };
     };
     const m = await loadManifest('Danix29/ballentines-tavern', 'stable', get);
-    expect(m).toMatchObject({ version: '9.9.9', sha256: 'b'.repeat(64), notes: 'Novedades' });
+    expect(m).toMatchObject({ manifest: { version: '9.9.9', sha256: 'b'.repeat(64), notes: 'Novedades' }, origin: 'aviso' });
     expect(calls[1]).toContain('api.github.com/repos/Danix29/ballentines-tavern/releases/latest');
   });
   it('rechaza releases sin dist.zip o sin hash, y URLs que no sean de GitHub Releases', () => {

@@ -17,6 +17,9 @@ import { PacksSection } from '@/features/stories/PacksSection';
 import { OFFICIAL_SOURCE, activeSources } from '@/features/stories/sources';
 import { DEFAULT_SETTINGS } from '@/store/settings';
 import { loadJson, saveJson } from '@/services/storage/prefs';
+import { signCatalog } from './helpers/signing';
+
+vi.mock('@/core/publicKeys', async () => (await import('./helpers/signing')).testPublicKeys);
 
 const read = (p: string) => fs.readFileSync(p, 'utf8');
 const local = () => new Response(read('public/stories/catalog.json'));
@@ -45,7 +48,7 @@ describe('0.9.5 · catálogo oficial', () => {
     expect(html).toContain('Reintentar');
   });
   it('al reintentar con red, quien viene de 0.9.3 recibe 16 historias y los 3 packs', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('./') ? local() : new Response(url === OFFICIAL_SOURCE.url ? official : '{"schemaVersion":1,"entries":[]}'))));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('./') ? local() : new Response(url === OFFICIAL_SOURCE.url ? signCatalog(official) : '{"schemaVersion":1,"entries":[]}'))));
     const r = await refreshCatalog(upgraded());
     expect([r.missing, r.entries.length, r.packs.length]).toEqual([[], 16, 3]);
     const html = renderToStaticMarkup(createElement(PacksSection, { packs: r.packs, entries: r.entries, have: new Set<string>(), onChange: () => undefined }));

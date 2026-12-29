@@ -13,9 +13,9 @@ import { SourcesModal } from './SourcesModal';
 import { StoryDetail } from './StoryDetail';
 import { NO_FILTERS, filterStories, paginate, type Filters, type StatusFilter, type StoryMeta } from './filter';
 import { WorkshopSection } from './WorkshopSection';
-import { deleteStory, downloadEntry, ensureBundled, hasCachedSource, offlineCatalog, refreshCatalog } from './library';
+import { deleteStory, downloadEntry, ensureBundled, hasCachedSource, offlineCatalog, refreshCatalog, type OfficialState } from './library';
 import { CatalogStatus, type CatalogState } from './CatalogStatus';
-import { OFFICIAL_SOURCE, activeSources } from './sources';
+import { OFFICIAL_SOURCE, ORIGIN_LABEL, activeSources } from './sources';
 
 const SOURCE_LABEL = { bundled: 'Integrada', imported: 'Importada', catalog: 'Descargada' } as const;
 const STATUS: [StatusFilter, string][] = [['todas', 'Todas'], ['descargadas', 'Descargadas'], ['pendientes', 'Por descargar']];
@@ -37,6 +37,7 @@ function Card({ item, tag, onOpen }: { item: StoryMeta; tag: string; onOpen: () 
 export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; onAI: () => void }) {
   const [mode, setMode] = useState<'mine' | 'library'>('library');
   const [status, setStatus] = useState<CatalogState>('ready');
+  const [official, setOfficial] = useState<OfficialState>('sin-datos');
   const [rows, setRows] = useState<StoryRow[]>([]);
   const [catalog, setCatalog] = useState<StoryCatalog>({ entries: [], packs: [] });
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -59,11 +60,12 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
     try {
       const { customCatalogUrls, officialCatalogOff } = useSettings.getState();
       const urls = activeSources(customCatalogUrls, officialCatalogOff);
-      if (urls.includes(OFFICIAL_SOURCE.url) && !hasCachedSource(OFFICIAL_SOURCE.url)) setStatus('loading');
+      if (urls.includes(OFFICIAL_SOURCE.url) && !(await hasCachedSource(OFFICIAL_SOURCE.url)) && turn === latest.current) setStatus('loading');
       const r = await refreshCatalog(urls);
       if (turn !== latest.current) return;
       setCatalog(r);
-      setStatus(r.missing.includes(OFFICIAL_SOURCE.url) ? 'failed' : 'ready');
+      setOfficial(r.official);
+      setStatus(r.official === 'rechazada' ? 'untrusted' : r.missing.includes(OFFICIAL_SOURCE.url) ? 'failed' : 'ready');
       const failed = r.failedSources ? ` No respondieron ${r.failedSources} fuentes.` : '';
       if (announce) setMsg(`${r.remote ? 'Biblioteca actualizada.' : 'Sin conexión: se muestra lo que ya tienes guardado.'}${failed}`);
     } catch (e) {
@@ -167,6 +169,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
       {entry && (
         <Modal title={entry.title} onClose={() => setEntry(undefined)}>
           <p className="narr mb-3">{entry.summary}</p>
+          {entry.origin && <p className={`mb-3 text-xs ${entry.origin === 'oficial' ? 'text-good' : 'text-mute'}`}>{ORIGIN_LABEL[entry.origin]}</p>}
           <CreditsCard credits={entry.credits} />
           {!entry.externalOnly && entry.cartridgeUrl && <button className="btn-primary mt-4 w-full" disabled={busy} onClick={() => download(entry)}>{busy ? 'Descargando…' : 'Descargar para jugar sin conexión'}</button>}
           {entry.externalOnly && <p className="mt-3 text-xs text-mute">Esta historia no se descarga desde la app: visita la web de su autor con los enlaces de arriba.</p>}
@@ -175,7 +178,7 @@ export function StoriesTab({ onPlay, onAI }: { onPlay: (runId: string) => void; 
       )}
       {openedFile !== null && <ImportModal initial={openedFile} onClose={() => usePwa.setState({ openedFile: null })} onSaved={reload} />}
       {modal === 'import' && <ImportModal onClose={() => setModal(null)} onSaved={reload} />}
-      {modal === 'sources' && <SourcesModal busy={busy} status={msg} onRefresh={() => void update(true)} onClose={() => setModal(null)} />}
+      {modal === 'sources' && <SourcesModal official={official} busy={busy} status={msg} onRefresh={() => void update(true)} onClose={() => setModal(null)} />}
     </div>
   );
 }

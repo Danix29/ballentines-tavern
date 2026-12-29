@@ -44,7 +44,9 @@ jobs:
           NOTES="${{ github.event.inputs.notes }}"
           if [ -z "$NOTES" ]; then NOTES="$(git log -n 15 --pretty='- %s' )"; fi
           printf '%s\n' "$NOTES" > NOTES.md
-      - name: Empaquetar bundle OTA
+      - name: Empaquetar y firmar bundle OTA (ML-DSA-44)
+        env:
+          OTA_SIGNING_SEED: ${{ secrets.OTA_SIGNING_SEED }}
         run: node scripts/make-ota.mjs --repo "${{ github.repository }}" --channel "${{ steps.meta.outputs.channel }}" --tag "${{ steps.meta.outputs.tag }}" --notes NOTES.md
       - name: Publicar Release
         run: |

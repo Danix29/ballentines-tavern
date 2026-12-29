@@ -9,6 +9,9 @@ import { OFFICIAL_SOURCE, activeSources, isOfficial, userSources } from '@/featu
 import { DEFAULT_SETTINGS } from '@/store/settings';
 import { loadJson, saveJson } from '@/services/storage/prefs';
 import { CHANGELOG } from '@/core/changelog';
+import { signCatalog } from './helpers/signing';
+
+vi.mock('@/core/publicKeys', async () => (await import('./helpers/signing')).testPublicKeys);
 
 const read = (p: string) => fs.readFileSync(p, 'utf8');
 const URL_ = OFFICIAL_SOURCE.url;
@@ -48,7 +51,7 @@ describe('0.9.4 · sin conexión', () => {
     expect(fetched.every((u) => u.startsWith('./'))).toBe(true);
   });
   it('lo descargado una vez sigue visible si la fuente falla', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('./') ? local() : new Response(catalog(url === URL_ ? ['remota'] : [])))));
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('./') ? local() : new Response(url === URL_ ? signCatalog(catalog(['remota'])) : catalog([])))));
     expect((await refreshCatalog([URL_])).entries.map((e) => e.id)).toContain('remota');
     offline();
     const r = await refreshCatalog([URL_]);

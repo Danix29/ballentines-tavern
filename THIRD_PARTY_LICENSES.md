@@ -8,6 +8,7 @@ Ballentine's Tavern se distribuye bajo **GPL-3.0-only** (ver [LICENSE](LICENSE))
 |---|---|---|---|
 | espeak-ng | GPL-3.0 | Fonemizador de la voz sin conexión (compilado a WebAssembly) | https://github.com/espeak-ng/espeak-ng |
 | @diffusionstudio/piper-wasm 1.0.0 | MIT (el binario incorpora espeak-ng, GPL-3.0) | Empaquetado WebAssembly del fonemizador | https://github.com/diffusionstudio/piper-wasm |
+| @noble/post-quantum 0.8.1 | MIT | Firmas ML-DSA-44 de actualizaciones y catálogo | https://github.com/paulmillr/noble-post-quantum |
 | onnxruntime-web | MIT | Inferencia del modelo de voz | https://github.com/microsoft/onnxruntime |
 
 ## Voces Piper en castellano

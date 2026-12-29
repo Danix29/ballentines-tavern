@@ -76,10 +76,12 @@ Three.js renderiza, `cannon-es` simula. `geometry.ts` construye cada dado (d4–
 ```mermaid
 flowchart LR
   T[tag ota-vX.Y.Z] --> W[ota-release.yml: typecheck+test+build]
-  W --> Z[make-ota.mjs: dist.zip + version.json con SHA-256]
+  W --> Z[make-ota.mjs: dist.zip + version.json con SHA-256 y firma ML-DSA-44]
   Z --> R[(GitHub Release público)]
   A[App: checkForUpdate] -->|GET version.json| R
-  A --> D[CapacitorUpdater.download + checksum]
+  A --> V{¿Firma válida?}
+  V -- no --> X[no se ofrece ni se instala]
+  V -- sí --> D[CapacitorUpdater.download + checksum]
   D --> S[set → recarga]
   S --> N{notifyAppReady en 10 s?}
   N -- sí --> OK[bundle confirmado]
@@ -87,3 +89,24 @@ flowchart LR
 ```
 Canales: `stable` = `releases/latest/download/version.json`; `beta` = release `ota-beta-latest` (versión con guion, p. ej. `0.2.0-beta.1`). La versión de `package.json` debe coincidir con el tag. El manifiesto solo admite URLs `https://github.com/<owner>/<repo>/releases/download/…`.
 Los cambios **nativos** (plugins, permisos, `capacitor.config.ts`) exigen un APK nuevo; solo el bundle web va por OTA.
+
+## Firmas ML-DSA-44 (FIPS 204)
+Dependencia: `@noble/post-quantum` (MIT). `core/signature.ts` define qué se firma (JSON canónico: claves ordenadas, sin espacios) y lo comparten la app y los scripts; `core/verify.ts` verifica y se carga con `import()` solo cuando hay algo que comprobar.
+
+| | Actualizaciones | Catálogo oficial |
+|---|---|---|
+| Se firma | versión + canal + SHA-256 de `dist.zip` | `catalog.json` entero, con el SHA-256 de cada historia |
+| Contexto | `ballentines-tavern/ota/v1` | `ballentines-stories/catalog/v1` |
+| Clave privada | secreto `OTA_SIGNING_SEED` de GitHub Actions | solo en el PC del autor |
+| Sin firma válida | no se instala | se usa la última copia verificada |
+
+- **Contexto propio:** una firma del catálogo no sirve para una actualización, ni al revés.
+- **OTA:** se verifica al detectar la versión y otra vez antes de descargar. El respaldo por la API de GitHub no trae firma: avisa de que hay versión nueva, pero no deja instalarla. `url` y `notes` no van firmados; la URL está limitada a GitHub Releases y el zip lo fija su hash.
+- **Catálogo:** el origen de cada entrada (`oficial`, `integrada`, `externa`) lo pone la app, nunca el catálogo. Ante un `id` repetido gana la oficial. Las fuentes externas funcionan sin firma y se muestran como tales.
+- **Claves** (`core/publicKeys.ts`): dos para la OTA, activa y reserva. Si la activa se pierde o se filtra, se cambia el secreto por la semilla de reserva y se publica una versión que quite la antigua. `scripts/pqc-keygen.mjs` las genera fuera del repositorio y no sobrescribe las existentes.
+- **Publicar el catálogo:** `node scripts/sign-catalog.mjs <repo> <semilla>` es siempre el último paso; `--check` lo comprueba.
+
+**Límites.** Quien controle la cuenta de GitHub o el flujo de publicación puede firmar una OTA. Las versiones anteriores a la 1.5.0 no verifican, y un APK antiguo recién instalado tampoco hasta actualizarse. La firma no impide servir un catálogo antiguo que en su día fue válido. `@noble/post-quantum` no tiene auditoría independiente ni garantiza tiempo constante, lo que afecta a firmar, no a verificar.
+
+## Copias cifradas
+`services/storage/crypto.ts` usa PBKDF2-SHA-256 (310 000 iteraciones) para derivar una clave **AES-GCM de 256 bits** no exportable, y así seguirá: es cifrado simétrico y ML-DSA solo firma. Frente a Grover, AES-256 conserva unos 128 bits de seguridad. En la práctica el límite es la contraseña: con el mínimo de 6 caracteres, lo que se adivina es la contraseña, no la clave.

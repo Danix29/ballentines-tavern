@@ -21,7 +21,7 @@ export function OtaPanel({ auto, bare }: { auto?: boolean; bare?: boolean }) {
   const install = async (m: Extract<OtaState, { phase: 'available' }>['manifest']) => {
     try {
       setState({ phase: 'downloading', percent: 0, manifest: m });
-      const bundleId = await downloadUpdate(m, (percent) => setState({ phase: 'downloading', percent, manifest: m }));
+      const bundleId = await downloadUpdate(m, otaChannel, (percent) => setState({ phase: 'downloading', percent, manifest: m }));
       setState({ phase: 'ready', manifest: m, bundleId });
     } catch (e) {
       setState({ phase: 'error', message: (e as Error).message });
@@ -39,8 +39,10 @@ export function OtaPanel({ auto, bare }: { auto?: boolean; bare?: boolean }) {
       {state.phase === 'available' && (
         <div className="mt-2">
           <p className="text-sm">Nueva versión <b>{state.manifest.version}</b></p>
+          {state.verified && <p className="text-xs text-good">Firma verificada (ML-DSA-44)</p>}
+          {!state.verified && isNative() && <p className="text-xs text-mute">Ahora mismo no se puede comprobar su firma, así que aún no se puede instalar. <button className="underline" onClick={() => void check(true)}>Volver a comprobar</button></p>}
           <div className="mt-2 flex gap-2">
-            <button className="btn-primary" disabled={!isNative()} onClick={() => void install(state.manifest)}>Descargar</button>
+            <button className="btn-primary" disabled={!isNative() || !state.verified} onClick={() => void install(state.manifest)}>Descargar</button>
             <button className="btn" onClick={() => setNotes(true)}>Novedades</button>
           </div>
           {notes && <Modal title={`Novedades ${state.manifest.version}`} onClose={() => setNotes(false)}><p className="narr !text-sm">{state.manifest.notes || 'Sin notas.'}</p></Modal>}

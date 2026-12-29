@@ -1,10 +1,11 @@
 import {
   MAX_CARTRIDGE_BYTES, MAX_CATALOG_BYTES, SafeHttpsUrl, StoryCatalogSchema, parseAndValidateCartridge,
-  type StoryCartridge, type StoryCatalog, type StoryCatalogEntry, type StoryPack, type StoryRow, type StorySource,
+  type StoryCartridge, type StoryCatalog, type StoryCatalogEntry, type StoryOrigin, type StoryPack, type StoryRow, type StorySource,
 } from '@/core/schemas/story';
 import { db } from '@/services/storage/db';
 import { kv } from '@/services/storage/prefs';
 import { log } from '@/core/logger';
+import { isOfficial } from './sources';
 
 export const REMOTE_BASE = 'https://raw.githubusercontent.com/Danix29/ballentines-tavern/main/public/stories/';
 export const LOCAL_BASE = './stories/';
@@ -73,20 +74,41 @@ const rebase = (c: StoryCatalog, catalogUrl: string): StoryCatalog => ({
   entries: c.entries.map((e) => (e.cartridgeUrl?.startsWith(LOCAL_BASE) ? { ...e, cartridgeUrl: new URL(e.cartridgeUrl.slice(LOCAL_BASE.length), catalogUrl).href } : e)),
 });
 
-export const loadLocalCatalog = async (): Promise<StoryCatalog> => parseFullCatalog(await fetchText(`${LOCAL_BASE}catalog.json`, MAX_CATALOG_BYTES));
+const tag = (c: StoryCatalog, origin: StoryOrigin): StoryCatalog => ({ ...c, entries: c.entries.map((e) => ({ ...e, origin })) });
 
-export interface Refreshed extends StoryCatalog { remote: boolean; failedSources: number; /** Fuentes caídas y sin copia guardada. */ missing: string[] }
+export const loadLocalCatalog = async (): Promise<StoryCatalog> => tag(parseFullCatalog(await fetchText(`${LOCAL_BASE}catalog.json`, MAX_CATALOG_BYTES)), 'integrada');
+
+/** El catálogo oficial ha llegado sin una firma válida: alterado, incompleto o a medio publicar. */
+export class UntrustedCatalogError extends Error {
+  constructor() {
+    super('La firma del Catálogo oficial no es válida.');
+    this.name = 'UntrustedCatalogError';
+  }
+}
+
+/** Lee una fuente. La oficial exige firma ML-DSA-44; las demás se aceptan sin ella y quedan marcadas como externas. */
+async function readSource(raw: string, url: string): Promise<StoryCatalog> {
+  const official = isOfficial(url);
+  if (official) {
+    const { verifyCatalog } = await import('@/core/verify');
+    if (!verifyCatalog(JSON.parse(raw))) throw new UntrustedCatalogError();
+  }
+  return tag(rebase(parseFullCatalog(raw), url), official ? 'oficial' : 'externa');
+}
+
+export type OfficialState = 'verificada' | 'rechazada' | 'sin-datos';
+export interface Refreshed extends StoryCatalog { /** Qué se sabe de la firma de la fuente oficial tras esta consulta. */ official: OfficialState; remote: boolean; failedSources: number; /** Fuentes caídas y sin copia guardada. */ missing: string[] }
 
 const EMPTY: StoryCatalog = { entries: [], packs: [] };
 const CACHE_PREFIX = 'bt.catalog:';
 const MAX_CACHED_CHARS = 512 * 1024;
 const safe = (urls: string[]) => urls.filter((u) => SafeHttpsUrl.safeParse(u).success);
 
-/** Última copia válida de una fuente, para verla sin conexión. */
-function cachedSource(url: string): StoryCatalog | undefined {
+/** Última copia válida de una fuente, para verla sin conexión. La oficial se vuelve a verificar: las copias de antes de la firma no valen. */
+async function cachedSource(url: string): Promise<StoryCatalog | undefined> {
   try {
     const raw = kv.getItem(CACHE_PREFIX + url);
-    return raw ? rebase(parseFullCatalog(raw), url) : undefined;
+    return raw ? await readSource(raw, url) : undefined;
   } catch {
     return undefined;
   }
@@ -94,17 +116,25 @@ function cachedSource(url: string): StoryCatalog | undefined {
 
 async function fetchSource(url: string): Promise<StoryCatalog> {
   const raw = await fetchText(url, MAX_CATALOG_BYTES);
-  const catalog = rebase(parseFullCatalog(raw), url);
+  const catalog = await readSource(raw, url);
   if (raw.length <= MAX_CACHED_CHARS) kv.setItem(CACHE_PREFIX + url, raw);
   return catalog;
 }
 
-export const hasCachedSource = (url: string): boolean => cachedSource(url) !== undefined;
+export const hasCachedSource = async (url: string): Promise<boolean> => (await cachedSource(url)) !== undefined;
+
+const TRUST: Record<StoryOrigin, number> = { oficial: 0, integrada: 1, externa: 2 };
+/** Ante un id repetido manda la fuente firmada: un catálogo sin firmar no puede suplantar una historia oficial. */
+const byTrust = (list: StoryCatalog[]): StoryCatalog[] => {
+  const rank = (c: StoryCatalog) => TRUST[c.entries[0]?.origin ?? 'externa'];
+  return [...list].sort((a, b) => rank(a) - rank(b));
+};
 
 /** Lo que se puede mostrar al instante, sin red: lo incluido en la app y las copias guardadas. */
 export async function offlineCatalog(sources: string[] = []): Promise<StoryCatalog> {
   const bundled = await loadLocalCatalog().catch(() => EMPTY);
-  return mergeCatalogs([bundled, ...safe(sources).flatMap((u) => cachedSource(u) ?? [])]);
+  const saved = await Promise.all(safe(sources).map(cachedSource));
+  return mergeCatalogs(byTrust([bundled, ...saved.flatMap((c) => c ?? [])]));
 }
 
 /** Catálogo principal (con respaldo al incluido en la app) más las fuentes; una caída usa su última copia. */
@@ -113,7 +143,7 @@ export async function refreshCatalog(sources: string[] = []): Promise<Refreshed>
   let remote = true;
   const [main, extra] = await Promise.all([
     fetchText(`${REMOTE_BASE}catalog.json`, MAX_CATALOG_BYTES)
-      .then(parseFullCatalog)
+      .then((raw) => tag(parseFullCatalog(raw), 'externa')) // viaja sin firma; lo que ya incluye la app sale de su copia
       .catch((e: Error) => {
         log.warn('stories', 'Catálogo remoto no disponible', e.message);
         remote = false;
@@ -123,9 +153,12 @@ export async function refreshCatalog(sources: string[] = []): Promise<Refreshed>
   ]);
   // El incluido en la app siempre se suma: si el remoto va por detrás, no desaparecen historias.
   const bundled = await loadLocalCatalog().catch(() => EMPTY);
-  const found = extra.flatMap((r, i) => (r.status === 'fulfilled' ? [r.value] : (cachedSource(urls[i]!) ?? [])));
-  const missing = urls.filter((u, i) => extra[i]!.status === 'rejected' && !hasCachedSource(u));
-  return { ...mergeCatalogs([main, bundled, ...found]), remote, failedSources: extra.filter((r) => r.status === 'rejected').length, missing };
+  const found = await Promise.all(extra.map((r, i) => (r.status === 'fulfilled' ? r.value : cachedSource(urls[i]!))));
+  const missing = urls.filter((_, i) => !found[i]);
+  const rejected = extra.some((r) => r.status === 'rejected' && r.reason instanceof UntrustedCatalogError);
+  if (rejected) log.error('stories', 'Catálogo oficial rechazado: firma ausente o inválida');
+  const official = rejected ? 'rechazada' : urls.some((u, i) => isOfficial(u) && found[i]) ? 'verificada' : 'sin-datos';
+  return { ...mergeCatalogs(byTrust([bundled, main, ...found.flatMap((c) => c ?? [])])), official, remote, failedSources: extra.filter((r) => r.status === 'rejected').length, missing };
 }
 
 export async function saveStory(cartridge: StoryCartridge, source: StorySource): Promise<void> {
@@ -144,6 +177,16 @@ export async function ensureBundled(): Promise<void> {
   }
 }
 
+/** La firma cubre el catálogo; este hash, el archivo. Una historia oficial sin hash firmado no se acepta. */
+async function checkHash(entry: StoryCatalogEntry, raw: string): Promise<void> {
+  if (!entry.cartridgeSha256) {
+    if (entry.origin === 'oficial') throw new Error('Esta historia oficial no trae su huella firmada y no se va a guardar.');
+    return;
+  }
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)));
+  if (Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('') !== entry.cartridgeSha256) throw new Error('El archivo no coincide con el del catálogo. Actualiza la biblioteca y vuelve a intentarlo.');
+}
+
 export async function downloadEntry(entry: StoryCatalogEntry, signal?: AbortSignal): Promise<void> {
   const url = entry.cartridgeUrl;
   if (!url || entry.externalOnly) throw new Error('Esta historia solo se obtiene desde la web de su autor.');
@@ -153,6 +196,7 @@ export async function downloadEntry(entry: StoryCatalogEntry, signal?: AbortSign
     const local = await fetchText(url, MAX_CARTRIDGE_BYTES, signal).catch(() => '');
     raw = local.trimStart().startsWith('{') ? local : await fetchText(REMOTE_BASE + url.slice(LOCAL_BASE.length), MAX_CARTRIDGE_BYTES, signal);
   } else raw = await fetchText(url, MAX_CARTRIDGE_BYTES, signal);
+  await checkHash(entry, raw);
   const cartridge = parseAndValidateCartridge(raw);
   if (cartridge.id !== entry.id) throw new Error('El archivo descargado no corresponde a esta historia.');
   signal?.throwIfAborted();

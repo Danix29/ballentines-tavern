@@ -86,9 +86,13 @@ export const StoryCatalogEntrySchema = z.object({
   credits: StoryCreditsSchema,
   cartridgeUrl: z.union([SafeHttpsUrl, z.string().regex(/^\.\/stories\/[a-z0-9-]+(\.btstory)?\.json$/)]).optional(),
   externalOnly: z.boolean().optional(),
+  /** SHA-256 del archivo de la historia: extiende la firma del catálogo a lo que se descarga. */
+  cartridgeSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   tags: Tags.optional(),
 });
-export type StoryCatalogEntry = z.infer<typeof StoryCatalogEntrySchema>;
+/** De dónde sale una entrada. Lo decide la app al leer cada fuente, nunca el propio catálogo. */
+export type StoryOrigin = 'oficial' | 'integrada' | 'externa';
+export type StoryCatalogEntry = z.infer<typeof StoryCatalogEntrySchema> & { origin?: StoryOrigin };
 export const StoryPackSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(1).max(120),
