@@ -17,4 +17,5 @@ android/capacitor-cordova-android-plugins
 ota-out
 gradle-build.log
 .claude/
+CLAUDE.md
 *.seed
